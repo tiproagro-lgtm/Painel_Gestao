@@ -97,69 +97,60 @@ export function invitation(job, meeting, state, smtp, start, end, to, calendarUi
   };
 }
 
-export function meetingInvitations(db, workspace, demo) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS meeting_invites (
-      id INTEGER PRIMARY KEY, meeting_id TEXT NOT NULL, uid TEXT NOT NULL, queued_at INTEGER NOT NULL,
-      next_attempt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pendente',
-      UNIQUE(meeting_id, uid)
-    );
-    CREATE INDEX IF NOT EXISTS invites_due ON meeting_invites(status, next_attempt);
-  `);
-  const columns = new Set(db.prepare('PRAGMA table_info(meeting_invites)').all().map((column) => column.name));
-  if (!columns.has('calendar_uid')) db.exec('ALTER TABLE meeting_invites ADD COLUMN calendar_uid TEXT');
-  if (!columns.has('calendar_recipient')) db.exec('ALTER TABLE meeting_invites ADD COLUMN calendar_recipient TEXT');
-  db.exec('CREATE INDEX IF NOT EXISTS invites_calendar ON meeting_invites(calendar_uid,calendar_recipient)');
+// As tabelas meeting_invites, calendar_replies e calendar_mail_cursor são criadas em db.js.
+export async function meetingInvitations(db, workspace, demo) {
   const smtp = demo ? null : smtpConfig();
   const user = process.env.SMTP_USER?.trim().toLowerCase();
   const calendarAuth = smtp && process.env.CALENDAR_RSVP !== '0' && process.env.SMTP_HOST?.trim() === 'smtp.gmail.com' &&
     user === smtp.from.toLowerCase() && process.env.SMTP_PASS ? { user, pass: process.env.SMTP_PASS } : null;
   const replies = calendarReplies(db, calendarAuth);
-  const add = db.prepare(`INSERT INTO meeting_invites (meeting_id, uid, queued_at, next_attempt) VALUES (?, ?, ?, ?)
+  const statement = (sql, method = 'run') => ({ [method]: (...params) => db[method](sql, ...params) });
+  const add = statement(`INSERT INTO meeting_invites (meeting_id, uid, queued_at, next_attempt) VALUES (?, ?, ?, ?)
     ON CONFLICT(meeting_id,uid) DO UPDATE SET queued_at=excluded.queued_at,next_attempt=excluded.next_attempt,attempts=0,
     status='pendente',calendar_uid=NULL,calendar_recipient=NULL`);
-  const remove = db.prepare('DELETE FROM meeting_invites WHERE meeting_id=? AND uid=?');
-  const claim = db.prepare(`UPDATE meeting_invites SET next_attempt=?, attempts=attempts+1 WHERE id=(
+  const remove = statement('DELETE FROM meeting_invites WHERE meeting_id=? AND uid=?');
+  const claim = statement(`UPDATE meeting_invites SET next_attempt=?, attempts=attempts+1 WHERE id=(
     SELECT id FROM meeting_invites WHERE status='pendente' AND next_attempt<=? ORDER BY next_attempt, id LIMIT 1
-  ) RETURNING *`);
-  const finish = db.prepare('UPDATE meeting_invites SET status=?, next_attempt=? WHERE id=? AND queued_at=? AND attempts=?');
-  const grouped = db.prepare('SELECT meeting_id, status, count(*) AS total FROM meeting_invites GROUP BY meeting_id,status');
-  const track = db.prepare('UPDATE meeting_invites SET calendar_uid=?,calendar_recipient=? WHERE id=? AND queued_at=? AND attempts=?');
-  const legacy = db.prepare("SELECT DISTINCT meeting_id FROM meeting_invites WHERE status='enviado' AND calendar_uid IS NULL");
-  const requeue = db.prepare(`UPDATE meeting_invites SET status='pendente',queued_at=?,next_attempt=?,attempts=0
+    FOR UPDATE SKIP LOCKED
+  ) RETURNING *`, 'get');
+  const finish = statement('UPDATE meeting_invites SET status=?, next_attempt=? WHERE id=? AND queued_at=? AND attempts=?');
+  const grouped = statement('SELECT meeting_id, status, count(*) AS total FROM meeting_invites GROUP BY meeting_id,status', 'all');
+  const track = statement('UPDATE meeting_invites SET calendar_uid=?,calendar_recipient=? WHERE id=? AND queued_at=? AND attempts=?');
+  const legacy = statement("SELECT DISTINCT meeting_id FROM meeting_invites WHERE status='enviado' AND calendar_uid IS NULL", 'all');
+  const requeue = statement(`UPDATE meeting_invites SET status='pendente',queued_at=?,next_attempt=?,attempts=0
     WHERE meeting_id=? AND status='enviado' AND calendar_uid IS NULL`);
 
-  function enqueue(before, after) {
+  async function enqueue(before, after) {
     if (demo) return;
     const prior = new Map(before.reunioes.map((meeting) => [meeting.id, new Set(meeting.participantes.map((person) => person.uid))]));
     const now = Date.now();
     for (const meeting of after.reunioes) {
       const old = prior.get(meeting.id) ?? new Set();
       for (const { uid } of meeting.participantes) {
-        if (!old.delete(uid)) add.run(meeting.id, uid, now, now);
+        if (!old.delete(uid)) await add.run(meeting.id, uid, now, now);
       }
-      for (const uid of old) { remove.run(meeting.id, uid); replies.drop(meeting.id, uid); }
+      for (const uid of old) { await remove.run(meeting.id, uid); await replies.drop(meeting.id, uid); }
       prior.delete(meeting.id);
     }
-    for (const [id, users] of prior) for (const uid of users) { remove.run(id, uid); replies.drop(id, uid); }
+    for (const [id, users] of prior) for (const uid of users) { await remove.run(id, uid); await replies.drop(id, uid); }
   }
 
-  function status(current) {
+  async function status(current) {
     const visible = new Set(current.state.reunioes.filter((meeting) =>
       ['Administrador', 'Gestor'].includes(current.user.perfil) || meeting.organizador === current.user.id).map((meeting) => meeting.id));
     const counts = Object.create(null);
-    for (const row of grouped.iterate()) {
+    for (const row of await grouped.all()) {
       if (visible.has(row.meeting_id)) {
         counts[row.meeting_id] ??= {};
         counts[row.meeting_id][row.status] = row.total;
       }
     }
     return { emailConvites: Boolean(smtp), convites: counts, fusoReunioes: zone,
-      respostasCalendario: replies.status(current.state),
-      convitesAntigos: replies.enabled ? legacy.all().map((row) => row.meeting_id).filter((id) => visible.has(id)) : [] };
+      respostasCalendario: await replies.status(current.state),
+      convitesAntigos: replies.enabled ? (await legacy.all()).map((row) => row.meeting_id).filter((id) => visible.has(id)) : [] };
   }
 
-  function resend(current, id) {
+  async function resend(current, id) {
     const meeting = current.state.reunioes.find((item) => item.id === id);
     if (!meeting) throw new HttpError(404, 'Reunião não encontrada.');
     if (!['Administrador', 'Gestor'].includes(current.user.perfil) &&
@@ -170,7 +161,7 @@ export function meetingInvitations(db, workspace, demo) {
     const now = Date.now();
     const end = DateTime.fromISO(meeting.data + 'T' + meeting.hora, { zone }).plus({ minutes: meeting.duracao });
     if (!end.isValid || end.toMillis() <= now) throw new HttpError(422, 'A reunião já terminou.');
-    if (!requeue.run(now, now, id).changes) throw new HttpError(409, 'Não há convites antigos para reenviar.');
+    if (!(await requeue.run(now, now, id)).changes) throw new HttpError(409, 'Não há convites antigos para reenviar.');
   }
 
   let running = false;
@@ -179,33 +170,33 @@ export function meetingInvitations(db, workspace, demo) {
     running = true;
     try {
       const now = Date.now();
-      const job = claim.get(now + 5 * minute, now);
+      const job = await claim.get(now + 5 * minute, now);
       if (!job) return;
       if (job.attempts > maxAttempts) {
-        finish.run('falhou', 0, job.id, job.queued_at, job.attempts);
+        await finish.run('falhou', 0, job.id, job.queued_at, job.attempts);
         return;
       }
-      const state = JSON.parse(workspace().data);
+      const state = JSON.parse((await workspace()).data);
       const meeting = state.reunioes.find((item) => item.id === job.meeting_id);
       const recipient = state.users.find((user) => user.id === job.uid && user.ativo);
       const start = meeting && DateTime.fromISO(meeting.data + 'T' + meeting.hora, { zone });
       const end = start?.plus({ minutes: meeting.duracao });
       if (!meeting || !recipient || !meeting.participantes.some((person) => person.uid === job.uid) || end?.toMillis() <= now) {
-        finish.run('expirado', 0, job.id, job.queued_at, job.attempts);
+        await finish.run('expirado', 0, job.id, job.queued_at, job.attempts);
         return;
       }
       try {
         if (!start.isValid || start.toFormat("yyyy-MM-dd'T'HH:mm") !== meeting.data + 'T' + meeting.hora) {
-          finish.run('falhou', 0, job.id, job.queued_at, job.attempts);
+          await finish.run('falhou', 0, job.id, job.queued_at, job.attempts);
           return;
         }
         const calendarUid = job.calendar_uid || (replies.enabled ? meeting.id + '@calendario.painel-do-gestor' : null);
-        if (calendarUid) track.run(calendarUid, recipient.email.toLowerCase(), job.id, job.queued_at, job.attempts);
+        if (calendarUid) await track.run(calendarUid, recipient.email.toLowerCase(), job.id, job.queued_at, job.attempts);
         await smtp.transport.sendMail(invitation(job, meeting, state, smtp, start, end, recipient, calendarUid));
-        finish.run('enviado', 0, job.id, job.queued_at, job.attempts);
+        await finish.run('enviado', 0, job.id, job.queued_at, job.attempts);
       } catch (error) {
         const retry = job.attempts < maxAttempts && !(error.responseCode >= 500 && error.responseCode < 600);
-        finish.run(retry ? 'pendente' : 'falhou', retry ? Date.now() + minute * 2 ** (job.attempts - 1) : 0,
+        await finish.run(retry ? 'pendente' : 'falhou', retry ? Date.now() + minute * 2 ** (job.attempts - 1) : 0,
           job.id, job.queued_at, job.attempts);
         console.error('Falha no envio de convite da reunião ' + job.meeting_id + ' (' + (error.code || 'SMTP') + ').');
       }

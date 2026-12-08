@@ -65,50 +65,43 @@ function calendarParts(node, parts = []) {
 
 export function calendarReplies(db, auth) {
   const enabled = Boolean(auth);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS calendar_replies (
-      meeting_id TEXT NOT NULL, uid TEXT NOT NULL, status TEXT NOT NULL,
-      replied_at INTEGER NOT NULL, received_at INTEGER NOT NULL,
-      PRIMARY KEY(meeting_id, uid)
-    );
-    CREATE TABLE IF NOT EXISTS calendar_mail_cursor (
-      id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, validity TEXT NOT NULL, last_uid INTEGER NOT NULL
-    );
-  `);
-  const target = db.prepare("SELECT meeting_id,uid,queued_at FROM meeting_invites WHERE calendar_uid=? AND calendar_recipient=? AND status IN ('pendente','enviado')");
-  const since = db.prepare("SELECT min(queued_at) AS oldest FROM meeting_invites WHERE calendar_uid IS NOT NULL AND status IN ('pendente','enviado')");
-  const expectedSenders = db.prepare("SELECT DISTINCT calendar_recipient FROM meeting_invites WHERE calendar_uid IS NOT NULL AND status IN ('pendente','enviado')");
-  const lookupCursor = db.prepare('SELECT * FROM calendar_mail_cursor WHERE id=1');
-  const setCursor = db.prepare(`INSERT INTO calendar_mail_cursor VALUES(1,?,?,?)
+  const statement = (sql, method = 'run') => ({ [method]: (...params) => db[method](sql, ...params) });
+  const target = statement("SELECT meeting_id,uid,queued_at FROM meeting_invites WHERE calendar_uid=? AND calendar_recipient=? AND status IN ('pendente','enviado')", 'get');
+  const since = statement("SELECT min(queued_at) AS oldest FROM meeting_invites WHERE calendar_uid IS NOT NULL AND status IN ('pendente','enviado')", 'get');
+  const expectedSenders = statement("SELECT DISTINCT calendar_recipient FROM meeting_invites WHERE calendar_uid IS NOT NULL AND status IN ('pendente','enviado')", 'all');
+  const lookupCursor = statement('SELECT * FROM calendar_mail_cursor WHERE id=1', 'get');
+  const setCursor = statement(`INSERT INTO calendar_mail_cursor VALUES(1,?,?,?)
     ON CONFLICT(id) DO UPDATE SET account=excluded.account,validity=excluded.validity,last_uid=excluded.last_uid
-    WHERE excluded.account<>account OR excluded.validity<>validity OR excluded.last_uid>last_uid`);
-  const save = db.prepare(`INSERT INTO calendar_replies (meeting_id,uid,status,replied_at,received_at) VALUES(?,?,?,?,?)
+    WHERE excluded.account<>calendar_mail_cursor.account OR excluded.validity<>calendar_mail_cursor.validity
+      OR excluded.last_uid>calendar_mail_cursor.last_uid`);
+  const save = statement(`INSERT INTO calendar_replies (meeting_id,uid,status,replied_at,received_at) VALUES(?,?,?,?,?)
     ON CONFLICT(meeting_id,uid) DO UPDATE SET status=excluded.status,replied_at=excluded.replied_at,received_at=excluded.received_at
-    WHERE excluded.replied_at>replied_at OR (excluded.replied_at=replied_at AND excluded.received_at>received_at)`);
-  const history = db.prepare(`SELECT mi.meeting_id,mi.uid,r.status,r.replied_at
+    WHERE excluded.replied_at>calendar_replies.replied_at OR (excluded.replied_at=calendar_replies.replied_at
+      AND excluded.received_at>calendar_replies.received_at)`);
+  const history = statement(`SELECT mi.meeting_id,mi.uid,r.status,r.replied_at
     FROM meeting_invites mi LEFT JOIN calendar_replies r ON r.meeting_id=mi.meeting_id AND r.uid=mi.uid
-    WHERE mi.calendar_uid IS NOT NULL AND (mi.status='enviado' OR r.status IS NOT NULL)`);
-  const drop = db.prepare('DELETE FROM calendar_replies WHERE meeting_id=? AND uid=?');
+    WHERE mi.calendar_uid IS NOT NULL AND (mi.status='enviado' OR r.status IS NOT NULL)`, 'all');
+  const drop = statement('DELETE FROM calendar_replies WHERE meeting_id=? AND uid=?');
   const formatter = new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short', timeStyle: 'short', timeZone: process.env.TZ || 'America/Fortaleza'
   });
 
-  function register(content, message) {
+  async function register(content, message) {
     const sender = verifiedGmailSender(message);
     if (!sender || sender === auth.user) return;
     const received = new Date(message.internalDate).getTime();
     if (!Number.isFinite(received)) return;
     const reply = parseCalendarReply(content, sender, auth.user, received);
     if (!reply) return;
-    const invite = target.get(reply.uid, sender);
+    const invite = await target.get(reply.uid, sender);
     if (invite && reply.at >= invite.queued_at - 60_000 && received >= invite.queued_at - 60_000) {
-      save.run(invite.meeting_id, invite.uid, reply.status, reply.at, received);
+      await save.run(invite.meeting_id, invite.uid, reply.status, reply.at, received);
     }
   }
 
-  function status(state) {
+  async function status(state) {
     const meetings = Object.create(null);
-    for (const row of history.iterate()) {
+    for (const row of await history.all()) {
       const meeting = state.reunioes.find((item) => item.id === row.meeting_id);
       if (!meeting?.participantes.some((person) => person.uid === row.uid)) continue;
       (meetings[row.meeting_id] ??= Object.create(null))[row.uid] = {
@@ -121,9 +114,11 @@ export function calendarReplies(db, auth) {
   let running = false;
   async function poll() {
     if (running) return;
-    const { oldest } = since.get();
-    if (oldest === null) return;
     running = true;
+    let oldest;
+    try { ({ oldest } = await since.get()); }
+    finally { if (oldest == null) running = false; }
+    if (oldest == null) return;
     const client = new ImapFlow({
       host: 'imap.gmail.com', port: 993, secure: true, auth, logger: false, disableAutoIdle: true,
       connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000
@@ -134,7 +129,7 @@ export function calendarReplies(db, auth) {
       await client.connect();
       lock = await client.getMailboxLock('INBOX', { readOnly: true });
       const validity = String(client.mailbox.uidValidity);
-      const previous = lookupCursor.get();
+      const previous = await lookupCursor.get();
       const last = previous?.account === auth.user && previous.validity === validity ? previous.last_uid : 0;
       const high = client.mailbox.uidNext - 1;
       if (last >= high) return;
@@ -142,7 +137,7 @@ export function calendarReplies(db, auth) {
       if (!Array.isArray(found)) throw new Error('IMAP não concluiu a busca');
       const ids = found.sort((a,b) => a-b).slice(0, 60);
       if (ids.length) {
-        const expected = new Set(expectedSenders.all().map((row) => row.calendar_recipient));
+        const expected = new Set((await expectedSenders.all()).map((row) => row.calendar_recipient));
         const messages = await client.fetchAll(ids, {
           envelope: true, internalDate: true, bodyStructure: true, headers: ['authentication-results']
         }, { uid: true });
@@ -152,11 +147,11 @@ export function calendarReplies(db, auth) {
           if (!parts.length) continue;
           const contents = await client.downloadMany(message.uid, parts, { uid: true, maxBytes });
           for (const part of Object.values(contents)) {
-            if (part.content?.length && part.content.length < maxBytes) register(part.content, message);
+            if (part.content?.length && part.content.length < maxBytes) await register(part.content, message);
           }
         }
       }
-      setCursor.run(auth.user, validity, found.length > ids.length ? ids.at(-1) : high);
+      await setCursor.run(auth.user, validity, found.length > ids.length ? ids.at(-1) : high);
     } finally {
       lock?.release();
       client.close();
