@@ -1,5 +1,11 @@
 const management = {u1:{gestor:'u8',areaGestao:'Gestão de Projetos e Operações',alcada:50000,substituto:'u3'},u2:{gestor:'u1'},u3:{gestor:'u8',areaGestao:'Tecnologia da Informação',alcada:30000,substituto:'u1'},u4:{gestor:'u1'},u5:{gestor:'u1'},u6:{gestor:'u1'},u7:{gestor:'u3',areaGestao:'Sistemas',alcada:10000},u8:{areaGestao:'Diretoria de Operações',alcada:500000}};
 
+export const demoDepartments = {
+  'Operações': ['Gestão de Projetos', 'Processos', 'Qualidade', 'Operações'],
+  'Administrativo': ['Financeiro', 'TI'],
+  'Diretoria': ['Diretoria']
+};
+
 export function demoState(){
   const today = new Date();
   const D = (n) => {

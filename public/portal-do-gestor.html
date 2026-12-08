@@ -214,6 +214,28 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .chip .av{width:22px;height:22px;font-size:9px;border:0}
 .checks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink);font-weight:400}
 .checks label{display:flex;gap:6px;align-items:center}
+.plist{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden;font-weight:400;color:var(--ink)}
+.plist-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;background:var(--soft);border-bottom:1px solid var(--line)}
+.plist-top input[type=search]{flex:1 1 180px;min-width:0}
+.plist-top .plist-cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.plist-body{max-height:280px;overflow-y:auto;overscroll-behavior:contain}
+.plist-body label{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+.plist-body label:last-child{border-bottom:0}
+.plist-body label:hover{background:var(--soft)}
+.plist-body label:has(input:checked){background:var(--brand-soft)}
+.plist-body input[type=checkbox]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--brand-fill)}
+.plist-body .av{flex:none}
+.plist-body .plist-nome{flex:1;min-width:0}
+.plist-body .plist-nome b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist-body .plist-nome span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist-vazio{padding:14px;text-align:center;color:var(--muted);font-size:13px}
+.est-linha{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.est-linha:last-child{border-bottom:0}
+.est-linha .grow{flex:1;min-width:0}
+.est-linha .acoes-linha{display:flex;gap:6px;flex:none}
+.est-grupo{margin-top:14px}
+.est-grupo:first-of-type{margin-top:4px}
+.est-grupo>h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 2px}
 .health{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .etp{margin-top:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -456,9 +478,9 @@ function fileName(file){
 function save(background=false,file){
   writes++;
   if(!background)bloquearInterface(true);
-  const {projetos,reunioes,acoes,metas,lidas}=structuredClone(db);
+  const {departamentos,areas,projetos,reunioes,acoes,metas,lidas}=structuredClone(db);
   const users=db.users.map(({trocarSenha,bloqueado,tentativas,ultimoAcesso,...user})=>user);
-  const data={users,projetos,reunioes,acoes,metas};
+  const data={departamentos,areas,users,projetos,reunioes,acoes,metas};
   const version=generation, position=++sequence;
   const run=queue.then(async()=>{
     if(version!==generation)return null;
@@ -525,7 +547,7 @@ function timeline(h){return h&&h.length?`<div class="timeline">${h.map(x=>`<div 
 const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'cards',reuTab:'proximas',dashProj:'',cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()},
   f:{q:'',projeto:'',quem:'',origem:'',reuniao:'',status:'',de:'',ate:''},fp:{q:'',status:''},modalTab:'w'};
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';fecharModal();render();window.scrollTo(0,0)}
-const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['calendario','📅','Calendário']];
+const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes'}[state.view]||state.view;
@@ -698,7 +720,7 @@ function formProjeto(id){
     <label class="f">Término real<input name="fimReal" type="date" value="${p.fimReal}"></label>
     <label class="f">Status<select name="status">${opts(ST_PROJ,p.status)}</select></label>
     <label class="f">Prioridade<select name="prioridade">${opts(PRIOS,p.prioridade)}</select></label>
-    <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Equipe</span><div class="checks">${db.users.filter(u=>u.ativo!==false||p.equipe.includes(u.id)).map(u=>`<label><input type="checkbox" name="equipe" value="${u.id}" ${p.equipe.includes(u.id)?'checked':''}>${esc(u.nome)}</label>`).join('')}</div></div></form>`,
+    <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Equipe</span>${listaPessoas('equipe',db.users.filter(u=>u.ativo!==false||p.equipe.includes(u.id)),p.equipe,'Equipe do projeto')}</div></form>`,
   `<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarProjeto('${id||''}')">Salvar</button>`);
 }
 async function salvarProjeto(id){const fd=new FormData(document.getElementById('fm'));const o=Object.fromEntries(fd);o.equipe=fd.getAll('equipe').filter(u=>u!==o.responsavel);
@@ -809,7 +831,7 @@ function formReuniao(id,projetoId){
     <label class="f">Recorrência<select name="recorrencia">${opts(['Diária','Semanal','Quinzenal','Mensal'],r.recorrencia,'Não se repete')}</select></label>
     <label class="f">Local ou link<input name="local" value="${esc(r.local)}" placeholder="Sala ou https://…"></label>
     <label class="f">Organizador<select name="organizador" ${isMgr()?'':'disabled'}>${optU(r.organizador)}</select></label>
-    <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Participantes</span><div class="checks">${db.users.filter(u=>u.ativo!==false||r.participantes.some(p=>p.uid===u.id)).map(u=>`<label><input type="checkbox" name="part" value="${u.id}" ${r.participantes.some(p=>p.uid===u.id)?'checked':''}>${esc(u.nome)}</label>`).join('')}</div></div>
+    <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Participantes</span>${listaPessoas('part',db.users.filter(u=>u.ativo!==false||r.participantes.some(p=>p.uid===u.id)),r.participantes.map(p=>p.uid),'Participantes da reunião')}</div>
     <label class="f full">Pauta<textarea name="pauta">${esc(r.pauta)}</textarea></label></form>`,
   `${id&&isMgr()?`<button class="btn danger" style="margin-right:auto" onclick="excluirReuniao('${id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarReuniao('${id||''}')">${id?'Salvar':'Agendar e convidar'}</button>`);
 }
@@ -1002,11 +1024,10 @@ function formMembro(id,modo){
   const g=ehGestor(u)||modo==='gestor';const subs=db.users.filter(x=>x.ativo!==false&&x.id!==id&&!ehGestor(x)&&x.perfil!=='Leitor');
   const admin=ME().perfil==='Administrador';const perfis=admin?PERFIS:PERFIS.filter(p=>p!=='Administrador');
   const nAb=id?db.acoes.filter(a=>a.quem===id&&aberta(a)).length:0;
-  const areas=[...new Set(db.users.map(x=>x.area).filter(Boolean))];
   abrirModal(modo==='usuario'?(id?'Editar usuário':'Novo usuário do sistema'):id?(g?'Editar gestor':'Editar membro da equipe'):(g?'Cadastrar gestor':'Cadastrar membro da equipe'),`<form id="fmb" class="grid g2">
     <label class="f full">Nome completo *<input name="nome" value="${esc(u.nome)}"></label>
     <label class="f">Cargo / função *<input name="cargo" value="${esc(u.cargo)}"></label>
-    <label class="f">Área / setor<input name="area" list="dlAreas" value="${esc(u.area||'')}" placeholder="Ex.: Qualidade"><datalist id="dlAreas">${areas.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+    <label class="f">Área / setor<select name="area">${optAreas(u.area)}</select>${dicaCadastroAreas()}</label>
     <label class="f">E-mail *<input name="email" type="email" value="${esc(u.email)}" placeholder="nome@empresa.com"></label>
     <label class="f">Telefone / WhatsApp<input type="tel" name="telefone" value="${esc(u.telefone||'')}" placeholder="(00) 00000-0000"></label>
     <label class="f">Perfil de acesso<select name="perfil" onchange="togGestor(this.value)" ${id===ME().id?'disabled':''}>${opts(!admin&&u.perfil==='Administrador'?PERFIS:perfis,u.perfil)}</select></label>
@@ -1015,7 +1036,7 @@ function formMembro(id,modo){
     <label class="f">Data de entrada<input name="entrada" type="date" value="${u.entrada||''}"></label>
     <div id="blocoGestor" class="full grid g2" style="${g?'':'display:none'};background:var(--brand-soft);padding:14px;border-radius:10px">
       <div class="full" style="font-weight:700;color:var(--brand)">🧭 Dados de gestão</div>
-      <label class="f">Área / departamento sob gestão<input name="areaGestao" value="${esc(u.areaGestao||'')}" placeholder="Ex.: Operações e Logística"></label>
+      <label class="f">Área / departamento sob gestão<input name="areaGestao" list="dlGestao" value="${esc(u.areaGestao||'')}" placeholder="Ex.: Operações e Logística"><datalist id="dlGestao">${[...(db.departamentos||[]),...(db.areas||[])].map(x=>`<option value="${esc(x.nome)}">`).join('')}</datalist></label>
       <label class="f">Alçada de aprovação (R$)<input name="alcada" type="number" min="0" step="1000" value="${esc(u.alcada||'')}" placeholder="Valor máximo que aprova sozinho"></label>
       <label class="f">Substituto nas ausências<select name="substituto">${optU(u.substituto||'','—')}</select></label>
       <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Equipe sob gestão</span><div class="checks">${subs.map(x=>`<label><input type="checkbox" name="subordinados" value="${x.id}" ${id&&x.gestor===id?'checked':''}>${esc(x.nome)}${x.gestor&&x.gestor!==id&&U(x.gestor).id?` <span class="muted">(hoje: ${esc(U(x.gestor).nome.split(' ')[0])})</span>`:''}</label>`).join('')||'<span class="muted">Nenhum membro cadastrado.</span>'}</div></div>
@@ -1055,7 +1076,7 @@ function vDepartamentos(){
     const resumo=[['Pessoas ativas',ativos],['Projetos ativos',projetos],['Ações abertas',abertas.length],['Ações atrasadas',atrasadas]];
     return `<section class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <h2 style="margin:0;overflow-wrap:anywhere">${esc(nome)}</h2>
+        <div style="min-width:0"><h2 style="margin:0;overflow-wrap:anywhere">${esc(nome)}</h2>${chave&&departamentoDaArea(nome)?`<div class="small muted">${esc(departamentoDaArea(nome).nome)}</div>`:''}</div>
         <button class="btn sm" data-area="${esc(chave)}" aria-label="Ver equipe · ${esc(nome)}" onclick="abrirEquipeDepartamento(this.dataset.area)">Ver equipe</button>
       </div>
       <div class="grid g2" style="gap:8px;margin:14px 0;padding:10px;background:var(--soft);border-radius:8px">
@@ -1065,6 +1086,133 @@ function vDepartamentos(){
     </section>`;
   }).join('')||'<div class="card empty">Nenhuma pessoa cadastrada.</div>'}</div>`;
 }
+/* ===================== Lista de pessoas (seleção) ===================== */
+function listaPessoas(nome,pessoas,marcados,rotulo){
+  const sel=new Set(marcados);
+  const lista=[...pessoas].sort((a,b)=>Number(a.ativo===false)-Number(b.ativo===false)||a.nome.localeCompare(b.nome,'pt-BR'));
+  const busca=lista.length>6;
+  return `<div class="plist" data-plist role="group" aria-label="${esc(rotulo)}">
+    <div class="plist-top">${busca?`<input type="search" placeholder="Buscar por nome, cargo ou área…" aria-label="Buscar pessoa" oninput="filtrarPlist(this)">`:''}
+      <button type="button" class="btn sm" onclick="marcarPlist(this,true)">Marcar ${busca?'visíveis':'todos'}</button>
+      <button type="button" class="btn sm" onclick="marcarPlist(this,false)">Limpar</button>
+      <span class="plist-cnt" aria-live="polite">${lista.filter(u=>sel.has(u.id)).length} de ${lista.length} selecionada(s)</span></div>
+    <div class="plist-body">${lista.map(u=>`<label data-busca="${esc(norm(u.nome+' '+(u.cargo||'')+' '+(u.area||'')))}"><input type="checkbox" name="${nome}" value="${u.id}" ${sel.has(u.id)?'checked':''} onchange="contarPlist(this)">${av(u.id)}<span class="plist-nome"><b>${esc(u.nome)}</b><span>${esc([u.cargo,u.area].filter(Boolean).join(' · ')||'—')}</span></span>${u.ativo===false?badge('Inativo','gray'):''}</label>`).join('')||'<div class="plist-vazio">Ninguém cadastrado.</div>'}
+      <div class="plist-vazio plist-nada" hidden>Ninguém encontrado.</div></div></div>`;
+}
+function contarPlist(el){
+  const box=el.closest('[data-plist]');const todos=box.querySelectorAll('input[type=checkbox]');
+  box.querySelector('.plist-cnt').textContent=`${[...todos].filter(c=>c.checked).length} de ${todos.length} selecionada(s)`;
+}
+function filtrarPlist(input){
+  const q=norm(input.value);const box=input.closest('[data-plist]');let vis=0;
+  box.querySelectorAll('.plist-body label').forEach(l=>{const ok=!q||l.dataset.busca.includes(q);l.hidden=!ok;if(ok)vis++});
+  const nada=box.querySelector('.plist-nada');if(nada)nada.hidden=vis>0||!box.querySelector('.plist-body label');
+}
+function marcarPlist(botao,valor){
+  const box=botao.closest('[data-plist]');
+  box.querySelectorAll('.plist-body label:not([hidden]) input[type=checkbox]').forEach(c=>c.checked=valor);
+  contarPlist(botao);
+}
+
+/* ===================== Áreas e Departamentos ===================== */
+const nomeEst=s=>String(s||'').trim().replace(/\s+/g,' ');
+const chaveEst=s=>nomeEst(s).toLocaleLowerCase('pt-BR');
+const DP=id=>(db.departamentos||[]).find(d=>d.id===id);
+const AR=id=>(db.areas||[]).find(a=>a.id===id);
+const areaPorNome=nome=>(db.areas||[]).find(a=>chaveEst(a.nome)===chaveEst(nome));
+const departamentoDaArea=nome=>DP(areaPorNome(nome)?.departamento);
+const pessoasDaArea=a=>db.users.filter(u=>chaveEst(u.area)===chaveEst(a.nome));
+const metasDaArea=a=>db.metas.filter(m=>chaveEst(m.area)===chaveEst(a.nome));
+const porNome=(a,b)=>a.nome.localeCompare(b.nome,'pt-BR');
+function gruposDeAreas(){
+  const areas=[...(db.areas||[])].sort(porNome);
+  const grupos=[...(db.departamentos||[])].sort(porNome).map(d=>({d,areas:areas.filter(a=>a.departamento===d.id)}));
+  const soltas=areas.filter(a=>!DP(a.departamento));
+  if(soltas.length)grupos.push({d:null,areas:soltas});
+  return grupos;
+}
+function optAreas(atual){
+  const valor=nomeEst(atual);const existe=!valor||areaPorNome(valor);
+  return `<option value="">— Sem área —</option>${existe?'':`<option value="${esc(valor)}" selected>${esc(valor)} (não cadastrada)</option>`}`+
+    gruposDeAreas().filter(g=>g.areas.length).map(g=>`<optgroup label="${esc(g.d?g.d.nome:'Sem departamento')}">${g.areas.map(a=>`<option value="${esc(a.nome)}" ${existe&&valor&&chaveEst(valor)===chaveEst(a.nome)?'selected':''}>${esc(a.nome)}</option>`).join('')}</optgroup>`).join('');
+}
+const dicaCadastroAreas=()=>`<span style="font-weight:400;font-size:12px;color:var(--muted)">Não encontrou? Cadastre em <a href="#" onclick="event.preventDefault();fecharModal();go('estrutura')">Áreas e Departamentos</a>.</span>`;
+function vEstrutura(){
+  const ed=isMgr();const deps=[...(db.departamentos||[])].sort(porNome);const areas=db.areas||[];
+  const acoesLinha=(tipo,id)=>ed?`<div class="acoes-linha"><button class="btn sm" onclick="${tipo==='dp'?'formDepartamento':'formArea'}('${id}')" aria-label="Editar">✏️ Editar</button><button class="btn sm danger" onclick="${tipo==='dp'?'excluirDepartamento':'excluirArea'}('${id}')" aria-label="Excluir">Excluir</button></div>`:'';
+  const qtd=(n,um,varios)=>`${n} ${n===1?um:varios}`;
+  return `<div class="head"><div class="grow"><h1>Áreas e Departamentos</h1><div class="muted">${qtd(deps.length,'departamento','departamentos')} · ${qtd(areas.length,'área / setor','áreas / setores')}. Cada área / setor pode pertencer a um departamento.${ed?'':' Apenas gestores e administradores alteram este cadastro.'}</div></div>
+    ${ed?`<button class="btn" onclick="formDepartamento()">+ Departamento</button><button class="btn pri" onclick="formArea()">+ Área / setor</button>`:''}</div>
+  <div class="grid g3">
+    <section class="card"><h2>🏢 Departamentos</h2>
+      ${deps.map(d=>{const as=areas.filter(a=>a.departamento===d.id);const n=as.reduce((t,a)=>t+pessoasDaArea(a).length,0);
+        return `<div class="est-linha"><div class="grow"><b style="overflow-wrap:anywhere">${esc(d.nome)}</b><div class="small muted">${qtd(as.length,'área / setor','áreas / setores')} · ${qtd(n,'pessoa','pessoas')}</div></div>${acoesLinha('dp',d.id)}</div>`}).join('')||`<div class="empty" style="padding:16px">Nenhum departamento cadastrado.${ed?'<div style="margin-top:8px"><button class="btn sm" onclick="formDepartamento()">+ Cadastrar o primeiro</button></div>':''}</div>`}
+    </section>
+    <section class="card span2"><h2>🧩 Áreas / setores</h2>
+      ${gruposDeAreas().filter(g=>g.areas.length).map(g=>`<div class="est-grupo"><h3>${esc(g.d?g.d.nome:'Sem departamento')}</h3>
+        ${g.areas.map(a=>{const ps=pessoasDaArea(a);const ms=metasDaArea(a);
+          return `<div class="est-linha"><div class="grow"><b style="overflow-wrap:anywhere">${esc(a.nome)}</b><div class="small muted">${qtd(ps.length,'pessoa','pessoas')}${ms.length?' · '+qtd(ms.length,'indicador','indicadores'):''}</div></div>
+          ${ps.length?`<div class="avs" style="flex:none">${ps.slice(0,4).map(u=>av(u.id)).join('')}</div>`:''}${acoesLinha('ar',a.id)}</div>`}).join('')}</div>`).join('')||`<div class="empty" style="padding:16px">Nenhuma área / setor cadastrado.${ed?'<div style="margin-top:8px"><button class="btn sm" onclick="formArea()">+ Cadastrar a primeira</button></div>':''}</div>`}
+    </section>
+  </div>`;
+}
+function formDepartamento(id){
+  if(!isMgr())return toast('Apenas gestores e administradores alteram este cadastro');
+  const d=id?DP(id):{nome:''};
+  const areas=[...(db.areas||[])].sort(porNome);
+  abrirModal(id?'Editar departamento':'Novo departamento',`<form id="fdp" class="grid g2" onsubmit="event.preventDefault();salvarDepartamento('${id||''}')">
+    <label class="f full">Nome do departamento *<input name="nome" value="${esc(d.nome)}" placeholder="Ex.: Administrativo" maxlength="120" autofocus></label>
+    <div class="f full"><span style="font-size:12px;color:var(--muted);font-weight:600">Áreas / setores deste departamento</span>
+      ${areas.length?`<div class="plist" data-plist><div class="plist-body">${areas.map(a=>`<label><input type="checkbox" name="areas" value="${a.id}" ${id&&a.departamento===id?'checked':''}><span class="plist-nome"><b>${esc(a.nome)}</b><span>${a.departamento&&a.departamento!==id&&DP(a.departamento)?'Hoje em: '+esc(DP(a.departamento).nome):'Sem departamento'}</span></span></label>`).join('')}</div></div>`:'<span class="muted small">Nenhuma área cadastrada ainda. Cadastre as áreas depois e escolha este departamento nelas.</span>'}</div>
+  </form>`,`<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarDepartamento('${id||''}')">${id?'Salvar':'Cadastrar'}</button>`);
+}
+async function salvarDepartamento(id){
+  const fd=new FormData(document.getElementById('fdp'));const nome=nomeEst(fd.get('nome'));const marcadas=fd.getAll('areas');
+  if(!nome)return toast('Informe o nome do departamento');
+  if((db.departamentos||[]).some(d=>d.id!==id&&chaveEst(d.nome)===chaveEst(nome)))return toast('Já existe um departamento com este nome');
+  db.departamentos=db.departamentos||[];
+  if(id){const d=DP(id);db.users.forEach(u=>{if(u.areaGestao&&chaveEst(u.areaGestao)===chaveEst(d.nome))u.areaGestao=nome});d.nome=nome}
+  else{id=uid('dp');db.departamentos.push({id,nome})}
+  (db.areas||[]).forEach(a=>{if(marcadas.includes(a.id))a.departamento=id;else if(a.departamento===id)a.departamento=''});
+  if(!await save())return;fecharModal();render();toast('Departamento salvo');
+}
+async function excluirDepartamento(id){
+  const d=DP(id);const n=(db.areas||[]).filter(a=>a.departamento===id).length;
+  if(!confirm(`Excluir o departamento "${d.nome}"?${n?`\n\n${n} área(s) / setor(es) ficarão sem departamento. As pessoas continuam nas suas áreas.`:''}`))return;
+  db.departamentos=db.departamentos.filter(x=>x.id!==id);db.areas.forEach(a=>{if(a.departamento===id)a.departamento=''});
+  if(!await save())return;render();toast('Departamento excluído');
+}
+function formArea(id){
+  if(!isMgr())return toast('Apenas gestores e administradores alteram este cadastro');
+  const a=id?AR(id):{nome:'',departamento:''};
+  const deps=[...(db.departamentos||[])].sort(porNome);
+  const n=id?pessoasDaArea(a).length:0;
+  abrirModal(id?'Editar área / setor':'Nova área / setor',`<form id="far" class="grid g2" onsubmit="event.preventDefault();salvarArea('${id||''}')">
+    <label class="f full">Nome da área / setor *<input name="nome" value="${esc(a.nome)}" placeholder="Ex.: Qualidade" maxlength="120" autofocus></label>
+    <label class="f full">Departamento<select name="departamento"><option value="">— Sem departamento —</option>${deps.map(d=>`<option value="${d.id}" ${d.id===a.departamento?'selected':''}>${esc(d.nome)}</option>`).join('')}</select>${deps.length?'':'<span class="small muted" style="font-weight:400">Nenhum departamento cadastrado ainda.</span>'}</label>
+    ${n?`<div class="full small muted">${n} pessoa(s) estão nesta área. Se você mudar o nome, o cadastro delas é atualizado junto.</div>`:''}
+  </form>`,`<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarArea('${id||''}')">${id?'Salvar':'Cadastrar'}</button>`);
+}
+async function salvarArea(id){
+  const fd=new FormData(document.getElementById('far'));const nome=nomeEst(fd.get('nome'));const departamento=fd.get('departamento')||'';
+  if(!nome)return toast('Informe o nome da área / setor');
+  if((db.areas||[]).some(a=>a.id!==id&&chaveEst(a.nome)===chaveEst(nome)))return toast('Já existe uma área / setor com este nome');
+  db.areas=db.areas||[];
+  if(id){const a=AR(id);const antigo=chaveEst(a.nome);
+    db.users.forEach(u=>{if(chaveEst(u.area)===antigo)u.area=nome;if(u.areaGestao&&chaveEst(u.areaGestao)===antigo)u.areaGestao=nome});
+    db.metas.forEach(m=>{if(chaveEst(m.area)===antigo)m.area=nome});
+    Object.assign(a,{nome,departamento})}
+  else db.areas.push({id:uid('ar'),nome,departamento});
+  if(!await save())return;fecharModal();render();toast('Área / setor salvo');
+}
+async function excluirArea(id){
+  const a=AR(id);const ps=pessoasDaArea(a).length,ms=metasDaArea(a).length;
+  if(ps||ms)return toast(`"${a.nome}" está em uso (${[ps&&ps+' pessoa(s)',ms&&ms+' indicador(es)'].filter(Boolean).join(' e ')}). Mude a área dessas pessoas e indicadores antes de excluir.`);
+  if(!confirm(`Excluir a área / setor "${a.nome}"?`))return;
+  db.areas=db.areas.filter(x=>x.id!==id);
+  if(!await save())return;render();toast('Área / setor excluída');
+}
+
 function togGestor(v){const e=document.getElementById('blocoGestor');if(e)e.style.display=['Gestor','Administrador'].includes(v)?'':'none'}
 
 async function mudarPerfil(id,p){U(id).perfil=p;if(!await save())return;render();toast('Perfil atualizado')}
@@ -1343,7 +1491,7 @@ async function resetar(){
     telaLogin('Dados de exemplo restaurados.','ok');
   });
 }
-const VIEWS={dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+const VIEWS={dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>

@@ -34,6 +34,14 @@ button:focus-visible,[tabindex="0"]:focus-visible,a[href]:focus-visible{outline:
 .mobile-icon,.tema-toggle,.x,.bell>.btn{min-height:44px;justify-content:center}
 input,select,textarea{font-size:16px!important;min-width:0;max-width:100%}
 .checks label,.etp-r label,.filters label,.f:has(>input[type=checkbox]),.lg-box label:has(>input[type=checkbox]){min-height:44px}
+.plist-body{max-height:min(50vh,360px)}
+.plist-body label{min-height:52px;padding:8px 10px}
+.plist-top input[type=search]{flex-basis:100%}
+.plist-top .btn{flex:1 1 0}
+.est-linha>.avs{display:none}
+.plist-top .plist-cnt{flex-basis:100%}
+.est-linha{flex-wrap:wrap}
+.est-linha .acoes-linha{margin-left:auto}
 input[type=checkbox]{flex:none;inline-size:20px;block-size:20px}
 .list-item>a,.list-item[onclick],.kpi[onclick],.drop .it{min-height:44px}
 .filters{display:none}
@@ -165,6 +173,13 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .nav{font:inherit}
   input[type=checkbox]{inline-size:auto;block-size:auto}
   .checks label,.etp-r label,.filters label,.f:has(>input[type=checkbox]),.lg-box label:has(>input[type=checkbox]){min-height:0}
+  .plist-body{max-height:280px}
+  .plist-body label{min-height:0;padding:8px 12px}
+  .plist-top input[type=search]{flex-basis:180px}
+  .plist-top .btn{flex:none}
+  .est-linha>.avs{display:flex}
+  .plist-top .plist-cnt{flex-basis:auto}
+  .est-linha{flex-wrap:nowrap}
   .ov{padding:40px 16px;overflow-y:auto}
   .modal{width:min(860px,100%);height:auto;border-radius:14px;display:block}
   .modal .mh{padding:16px 20px}
