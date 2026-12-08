@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 · não publicada
+
+- Equipe do projeto e participantes da reunião começam recolhidos: aparece só um resumo com os escolhidos (por exemplo, "Ana Ribeiro, Bruno Costa e mais 3") e o total. Ao clicar, a lista abre.
+- O campo de busca aparece sempre que a lista é aberta, já com o cursor nele. "Marcar todos" vira "Marcar encontrados" durante a busca, e Enter na busca não envia o formulário.
+
 ## 1.6.0 · não publicada
 
 - Nova aba "Áreas e Departamentos": gestores e administradores cadastram, renomeiam e excluem departamentos e áreas / setores. Cada área / setor pode pertencer a um departamento.
