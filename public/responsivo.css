@@ -309,3 +309,42 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .tabela-em-cards tbody tr>td:first-child::before{display:none!important}
   .tabela-em-cards td[data-rotulo]:not([data-rotulo=""])::before{font-size:12px;font-weight:400;line-height:1.3}
 }
+
+/* 1.5.0 · Usuários, permissões e botão flutuante */
+.tabela-usuarios .email-usuario{overflow-wrap:anywhere}
+@media (max-width:1023px){
+  .head>.btn.acao-flutuante{transition:padding .18s ease,border-radius .18s ease}
+  .head>.btn.acao-flutuante.fab-compacto{padding:0;width:56px;border-radius:50%;font-size:26px}
+  .head>.btn.acao-flutuante.fab-compacto .fab-texto{display:none}
+  /* Tabelas marcadas com data-cards viram cartões até 1023 px; no desktop ficam como tabela */
+  .tabela-adaptada.cartoes-fixos{max-height:none;overflow:visible}
+  .cartoes-fixos table,.cartoes-fixos tbody{display:block}
+  .cartoes-fixos thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .cartoes-fixos tbody tr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 18px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .cartoes-fixos tbody tr:last-child{border-bottom:0}
+  .tabela-adaptada.cartoes-fixos tbody tr>td{display:block;min-width:0;max-width:100%;padding:0;position:static!important;border:0;box-shadow:none!important;white-space:normal!important;background:none}
+  .tabela-adaptada.cartoes-fixos tbody tr>td:first-child{flex:1 0 100%;font-weight:600}
+  .tabela-adaptada.cartoes-fixos .tabela-usuarios tbody tr>td:first-child{font-weight:400}
+  .cartoes-fixos td[data-rotulo]:not([data-rotulo=""])::before{content:attr(data-rotulo);display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.3}
+  .cartoes-fixos tbody tr>td:first-child::before{display:none!important}
+  /* Um cartão por usuário: nome e cargo, e-mail, perfil, situação, último acesso e ações */
+  .tabela-usuarios td:first-child .who{flex-wrap:nowrap;align-items:center;gap:10px}
+  .tabela-usuarios td:first-child .who>span{min-width:0}
+  .tabela-usuarios td:first-child .av{width:36px;height:36px;flex:none}
+  .tabela-usuarios td.email-usuario{flex:1 0 100%}
+  .tabela-usuarios td select{min-width:9rem}
+  .tabela-adaptada.cartoes-fixos .tabela-usuarios td.acoes-usuario{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tabela-usuarios td.acoes-usuario .btn:only-child{grid-column:1/-1}
+  .tabela-usuarios td.acoes-usuario::before{display:none!important}
+  .tabela-usuarios td.acoes-usuario .btn{margin:0;justify-content:center}
+  /* Permissões: a descrição em cima e os quatro perfis lado a lado */
+  .tabela-adaptada.cartoes-fixos .tabela-permissoes tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;padding:12px 0}
+  .tabela-permissoes tbody tr>td:first-child{grid-column:1/-1;font-weight:600;font-size:15px}
+  .tabela-adaptada.cartoes-fixos .tabela-permissoes tbody td:not(:first-child){text-align:center!important;background:var(--soft);border-radius:8px;padding:6px 2px;font-size:15px}
+  .tabela-permissoes td.perm-sim{color:var(--green);font-weight:700}
+  .tabela-permissoes td.perm-nao{color:var(--muted)}
+  .tabela-adaptada.cartoes-fixos .tabela-permissoes td.perm-parcial{color:var(--amber);font-size:13px;font-weight:600}
+}
+@media (min-width:600px) and (max-width:1023px){
+  .tabela-adaptada.cartoes-fixos .tabela-usuarios td.acoes-usuario{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

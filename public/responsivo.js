@@ -201,10 +201,12 @@ function adaptarTabelas(root,escopo){
     }
     moldura.classList.add('tabela-adaptada');
     const chave=escopo+':'+i;
-    const cards=body.querySelector('tr.click')&&!table.classList.contains('mgrid');
-    moldura.classList.toggle('tabela-em-cards',Boolean(cards));
+    const cardsFixos=table.hasAttribute('data-cards');
+    const cards=(cardsFixos||body.querySelector('tr.click'))&&!table.classList.contains('mgrid');
+    moldura.classList.toggle('tabela-em-cards',Boolean(cards)&&!cardsFixos);
+    moldura.classList.toggle('cartoes-fixos',Boolean(cards)&&cardsFixos);
     const titulos=[...cab.cells].map(cell=>cell.textContent.trim());
-    const secundaria=titulos.map((titulo,j)=>j>0&&colunasSecundarias.has(norm(titulo))&&!(cards&&j===1&&titulo==='Reunião'));
+    const secundaria=titulos.map((titulo,j)=>!cardsFixos&&j>0&&colunasSecundarias.has(norm(titulo))&&!(cards&&j===1&&titulo==='Reunião'));
     if(cards){
       table.setAttribute('role','table');
       table.tHead.setAttribute('role','rowgroup');
@@ -387,7 +389,13 @@ function adaptarCabecalho(view){
     grupo.append(botao,meio,fim);
   });
   const principal=[...head.querySelectorAll(':scope>.btn.pri')].find(botao=>botao.textContent.trim().startsWith('+'));
-  if(principal)principal.classList.add('acao-flutuante');
+  if(principal){
+    principal.classList.add('acao-flutuante');
+    const texto=principal.textContent.trim();
+    principal.setAttribute('aria-label',texto.replace(/^\+\s*/,''));
+    principal.innerHTML=`<span aria-hidden="true">+</span><span class="fab-texto" aria-hidden="true">${esc(texto.replace(/^\+\s*/,''))}</span>`;
+    atualizarFab();
+  }
   const secundarias=[...head.querySelectorAll(':scope>button.btn:not(.pri)')].filter(botao=>!seta(botao)&&botao.textContent.trim()!=='Hoje');
   if(secundarias.length<2)return;
   const menu=document.createElement('details');
@@ -458,3 +466,14 @@ document.addEventListener('click',event=>{
   event.stopPropagation();
   toast(nomes.join(', '));
 },true);
+
+/* Botão flutuante: recolhe para um círculo "+" ao rolar para baixo e volta ao rolar para cima ou no topo */
+let ultimaRolagem=0;
+function atualizarFab(){
+  const fab=document.querySelector('.acao-flutuante');
+  if(!fab)return;
+  const y=window.scrollY,fim=y+innerHeight>=document.documentElement.scrollHeight-8;
+  const compacto=y>80&&(y>ultimaRolagem||fim);
+  if(Math.abs(y-ultimaRolagem)>6||y<=80||fim){fab.classList.toggle('fab-compacto',compacto);ultimaRolagem=y}
+}
+addEventListener('scroll',atualizarFab,{passive:true});

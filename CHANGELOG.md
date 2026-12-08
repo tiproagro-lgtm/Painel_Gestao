@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 · não publicada
+
+- Usuários no celular e no tablet: cada usuário vira um cartão com avatar, nome, cargo, e-mail, perfil, situação, último acesso e botões de ação com rótulo. No desktop a tabela continua igual.
+- "O que cada perfil pode fazer" no celular: a permissão fica em cima e os quatro perfis lado a lado, com ✔ em verde, — em cinza e "só as suas" em destaque.
+- O botão flutuante (por exemplo, "+ Novo usuário") encolhe para um círculo "+" ao rolar a tela para baixo e volta ao rolar para cima, sem cobrir o conteúdo.
+- O histórico de reprogramações da ação também aparece em cartões no celular.
+- Tabelas podem pedir o formato de cartões no celular com o atributo `data-cards`.
+
 ## 1.4.0 · não publicada
 
 - Identidade visual da Proagro: paleta verde (#00703C) com destaque amarelo (#FFD100), nos temas claro e escuro, com contraste mínimo de 4,5:1 nos textos.
