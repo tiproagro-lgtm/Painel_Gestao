@@ -2,7 +2,7 @@
 
 Consulte o [changelog](CHANGELOG.md) e o [checklist de responsividade](CHECKLIST-RESPONSIVIDADE.md) para validar a interface em celulares, tablets e desktop.
 
-O portal HTML original usa um backend em Node.js e SQLite. O servidor entrega a interface, valida sessões e permissões e armazena projetos, reuniões, ações, usuários e arquivos.
+O portal HTML original usa um backend em Node.js e PostgreSQL. O servidor entrega a interface, valida sessões e permissões e armazena projetos, reuniões, ações, usuários e arquivos.
 
 As sessões abertas recebem as alterações automaticamente. Enquanto um formulário estiver aberto ou um campo da página estiver em edição, o portal aguarda o fim da interação antes de atualizar a tela. Se a versão mudou antes de você salvar, o servidor preserva a alteração já gravada e pede que você repita a sua.
 
@@ -12,26 +12,53 @@ As sessões abertas recebem as alterações automaticamente. Enquanto um formul�
 - Gestores e administradores cadastram indicadores e definem as metas. O responsável com perfil de membro pode lançar o realizado e marcar etapas. Resultados fora da faixa exigem uma análise. Um plano de ação criado pelo indicador fica vinculado ao mês escolhido.
 - O banco existente recebe o novo módulo na próxima inicialização. Os indicadores de exemplo fazem parte do modo de demonstração.
 
+## Banco de dados (PostgreSQL)
+
+O painel precisa de um **PostgreSQL 12 ou superior** e de um banco vazio com um usuário dono dele. Exemplo no `psql` como administrador do PostgreSQL:
+
+```sql
+CREATE USER painel WITH PASSWORD 'troque-esta-senha';
+CREATE DATABASE painel OWNER painel;
+```
+
+Informe a conexão no arquivo `.env` na raiz do projeto (veja `.env.example`):
+
+```dotenv
+DATABASE_URL=postgres://painel:troque-esta-senha@127.0.0.1:5432/painel
+```
+
+As tabelas são criadas na primeira execução. Os dados reais ficam no schema `public` (ajustável por `PAINEL_SCHEMA`) e a demonstração usa o schema `demo` (ajustável por `PAINEL_SCHEMA_DEMO`). Para um PostgreSQL em outro servidor que exija TLS, acrescente `?sslmode=require` ao endereço.
+
+### Migrar os dados do SQLite
+
+Para levar os dados de uma instalação anterior (até a versão 1.2.0), pare o servidor, faça uma cópia de segurança da pasta `data` e execute:
+
+```powershell
+npm.cmd run migrar-sqlite -- data/painel.sqlite
+```
+
+O comando copia usuários, senhas, sessões, anexos, histórico de acessos, notificações lidas e a fila de convites dentro de uma única transação e confere o resultado. Se algo falhar, nada é gravado. Ele recusa um banco que já tenha dados do painel. Para apagar esses dados e copiar de novo, acrescente `--substituir`. Para a demonstração, use `npm.cmd run migrar-sqlite -- data/demo.sqlite --demo`. O arquivo SQLite não é alterado.
+
 ## Executar no Windows
 
-Com **Node.js 24 ou superior**, execute o comando abaixo no PowerShell da pasta do projeto.
+Com **Node.js 24 ou superior** e o `DATABASE_URL` configurado, execute o comando abaixo no PowerShell da pasta do projeto.
 
 ```powershell
 npm.cmd ci
 npm.cmd start
 ```
 
-Abra [o Painel de Gestão](http://127.0.0.1:3000). Na primeira execução, o terminal mostra o e-mail do administrador inicial e a senha temporária. O portal pede uma nova senha no primeiro acesso. O banco fica em `data/painel.sqlite`.
+Abra [o Painel de Gestão](http://127.0.0.1:3000). Na primeira execução, o terminal mostra o e-mail do administrador inicial e a senha temporária. O portal pede uma nova senha no primeiro acesso.
 
-Para testar com os exemplos do HTML original, execute `npm.cmd run demo`. O painel mostra as contas de exemplo na tela de entrada e usa um banco separado em `data/demo.sqlite`.
+Para testar com os exemplos do HTML original, execute `npm.cmd run demo`. O painel mostra as contas de exemplo na tela de entrada e usa o schema `demo`, separado dos dados reais.
 
 ## Operação
 
-- `PORT` define a porta (padrão `3000`). `PAINEL_DB` permite escolher o arquivo SQLite.
+- `PORT` define a porta (padrão `3000`). `DATABASE_URL` indica o PostgreSQL.
 - Antes da primeira execução, você pode definir `ADMIN_EMAIL` e `ADMIN_PASSWORD` no ambiente para escolher o e-mail e a senha temporária iniciais.
-- Se perder o acesso de administrador, execute `npm.cmd run recuperar-admin -- admin@painel.local` no servidor, usando o e-mail da conta e o mesmo `PAINEL_DB` da aplicação. O comando gera uma senha temporária e encerra as sessões dessa conta.
+- Se perder o acesso de administrador, execute `npm.cmd run recuperar-admin -- admin@painel.local` no servidor, usando o e-mail da conta e o mesmo `DATABASE_URL` da aplicação. O comando gera uma senha temporária e encerra as sessões dessa conta.
 - Para disponibilizar o portal pela rede, configure um proxy reverso com HTTPS e defina `SECURE_COOKIE=1` e `PUBLIC_ORIGIN` com a origem HTTPS do portal. O servidor escuta em `127.0.0.1` por padrão. Configure o proxy para transmitir `/api/updates` sem buffering.
-- Anexos e evidências novos são guardados no SQLite e podem ser baixados pelo portal. O limite é de 5 MB por arquivo. Os anexos fictícios da demonstração têm apenas os metadados do HTML original.
+- Anexos e evidências novos são guardados no PostgreSQL e podem ser baixados pelo portal. O limite é de 5 MB por arquivo. Os anexos fictícios da demonstração têm apenas os metadados do HTML original.
 - Atas são publicadas nas notificações do portal. Senhas temporárias são entregues pelo administrador.
 - Dados que tenham sido cadastrados no HTML antigo ficam no armazenamento local daquele navegador. O novo banco começa com o administrador inicial ou com os exemplos no modo de demonstração.
 

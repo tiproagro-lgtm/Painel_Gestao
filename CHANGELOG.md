@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 · não publicada
+
+- O banco passa a ser o PostgreSQL (versão 12 ou superior), configurado por `DATABASE_URL` no `.env`. O SQLite deixa de ser usado pelo servidor.
+- Novo comando `npm run migrar-sqlite` copia um `painel.sqlite` existente para o PostgreSQL e confere linhas, dados do painel e anexos antes de gravar.
+- A demonstração usa o schema `demo` do mesmo banco, separado dos dados reais.
+- As sessões abertas são avisadas das alterações pelo próprio PostgreSQL (LISTEN/NOTIFY), inclusive as feitas pelo comando de recuperação do administrador.
+
 ## 1.2.0 · não publicada
 
 - Celular e tablet: cabeçalho de uma linha com o título da tela, busca aberta por ícone e menu da conta com tema, senha e saída.
