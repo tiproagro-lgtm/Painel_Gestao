@@ -229,6 +229,17 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .plist-body .plist-nome b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plist-body .plist-nome span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plist-vazio{padding:14px;text-align:center;color:var(--muted);font-size:13px}
+.plist-resumo{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.plist-resumo:hover{background:var(--soft)}
+.plist-resumo .avs{flex:none}
+.plist-resumo .avs:empty{display:none}
+.plist-resumo-txt{flex:1;min-width:0}
+.plist-resumo-txt b{display:block;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist-resumo-txt>span{display:block;font-size:12px;color:var(--muted)}
+.plist-acao{color:var(--brand);font-weight:600}
+.plist-seta{flex:none;color:var(--muted);transition:transform .15s}
+.plist.aberta .plist-seta{transform:rotate(180deg)}
+.plist.aberta .plist-resumo{border-bottom:1px solid var(--line)}
 .est-linha{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .est-linha:last-child{border-bottom:0}
 .est-linha .grow{flex:1;min-width:0}
@@ -1090,23 +1101,41 @@ function vDepartamentos(){
 function listaPessoas(nome,pessoas,marcados,rotulo){
   const sel=new Set(marcados);
   const lista=[...pessoas].sort((a,b)=>Number(a.ativo===false)-Number(b.ativo===false)||a.nome.localeCompare(b.nome,'pt-BR'));
-  const busca=lista.length>6;
+  const painel='pl'+Math.random().toString(36).slice(2,9);
   return `<div class="plist" data-plist role="group" aria-label="${esc(rotulo)}">
-    <div class="plist-top">${busca?`<input type="search" placeholder="Buscar por nome, cargo ou área…" aria-label="Buscar pessoa" oninput="filtrarPlist(this)">`:''}
-      <button type="button" class="btn sm" onclick="marcarPlist(this,true)">Marcar ${busca?'visíveis':'todos'}</button>
+    <button type="button" class="plist-resumo" aria-expanded="false" aria-controls="${painel}" onclick="abrirPlist(this)">${resumoPlist(lista.filter(u=>sel.has(u.id)),lista.length)}</button>
+    <div class="plist-painel" id="${painel}" hidden>
+    <div class="plist-top"><input type="search" placeholder="Buscar por nome, cargo ou área…" aria-label="Buscar pessoa" oninput="filtrarPlist(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">
+      <button type="button" class="btn sm plist-todos" onclick="marcarPlist(this,true)">Marcar todos</button>
       <button type="button" class="btn sm" onclick="marcarPlist(this,false)">Limpar</button>
       <span class="plist-cnt" aria-live="polite">${lista.filter(u=>sel.has(u.id)).length} de ${lista.length} selecionada(s)</span></div>
-    <div class="plist-body">${lista.map(u=>`<label data-busca="${esc(norm(u.nome+' '+(u.cargo||'')+' '+(u.area||'')))}"><input type="checkbox" name="${nome}" value="${u.id}" ${sel.has(u.id)?'checked':''} onchange="contarPlist(this)">${av(u.id)}<span class="plist-nome"><b>${esc(u.nome)}</b><span>${esc([u.cargo,u.area].filter(Boolean).join(' · ')||'—')}</span></span>${u.ativo===false?badge('Inativo','gray'):''}</label>`).join('')||'<div class="plist-vazio">Ninguém cadastrado.</div>'}
-      <div class="plist-vazio plist-nada" hidden>Ninguém encontrado.</div></div></div>`;
+    <div class="plist-body">${lista.map(u=>`<label data-uid="${u.id}" data-busca="${esc(norm(u.nome+' '+(u.cargo||'')+' '+(u.area||'')))}"><input type="checkbox" name="${nome}" value="${u.id}" ${sel.has(u.id)?'checked':''} onchange="contarPlist(this)">${av(u.id)}<span class="plist-nome"><b>${esc(u.nome)}</b><span>${esc([u.cargo,u.area].filter(Boolean).join(' · ')||'—')}</span></span>${u.ativo===false?badge('Inativo','gray'):''}</label>`).join('')||'<div class="plist-vazio">Ninguém cadastrado.</div>'}
+      <div class="plist-vazio plist-nada" hidden>Ninguém encontrado.</div></div></div></div>`;
+}
+function resumoPlist(escolhidos,total){
+  const nomes=escolhidos.map(u=>u.nome);
+  const texto=!nomes.length?'Nenhuma pessoa selecionada':nomes.length<=2?nomes.join(' e '):`${nomes.slice(0,2).join(', ')} e mais ${nomes.length-2}`;
+  return `<span class="avs">${escolhidos.slice(0,4).map(u=>av(u.id)).join('')}</span><span class="plist-resumo-txt"><b>${esc(texto)}</b><span>${escolhidos.length} de ${total} selecionada(s) · clique para ${'<span class="plist-acao">escolher</span>'}</span></span><svg class="plist-seta" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function abrirPlist(botao){
+  const box=botao.closest('[data-plist]');const painel=box.querySelector('.plist-painel');const abrir=painel.hidden;
+  painel.hidden=!abrir;botao.setAttribute('aria-expanded',String(abrir));box.classList.toggle('aberta',abrir);
+  const acao=botao.querySelector('.plist-acao');if(acao)acao.textContent=abrir?'fechar':'escolher';
+  if(abrir)box.querySelector('.plist-top input[type=search]')?.focus();
 }
 function contarPlist(el){
-  const box=el.closest('[data-plist]');const todos=box.querySelectorAll('input[type=checkbox]');
-  box.querySelector('.plist-cnt').textContent=`${[...todos].filter(c=>c.checked).length} de ${todos.length} selecionada(s)`;
+  const box=el.closest('[data-plist]');const todos=[...box.querySelectorAll('.plist-body input[type=checkbox]')];
+  const marcados=todos.filter(c=>c.checked);
+  box.querySelector('.plist-cnt').textContent=`${marcados.length} de ${todos.length} selecionada(s)`;
+  const resumo=box.querySelector('.plist-resumo');
+  if(resumo)resumo.innerHTML=resumoPlist(marcados.map(c=>U(c.value)),todos.length);
+  if(resumo&&box.classList.contains('aberta'))resumo.querySelector('.plist-acao').textContent='fechar';
 }
 function filtrarPlist(input){
   const q=norm(input.value);const box=input.closest('[data-plist]');let vis=0;
   box.querySelectorAll('.plist-body label').forEach(l=>{const ok=!q||l.dataset.busca.includes(q);l.hidden=!ok;if(ok)vis++});
   const nada=box.querySelector('.plist-nada');if(nada)nada.hidden=vis>0||!box.querySelector('.plist-body label');
+  const todos=box.querySelector('.plist-todos');if(todos)todos.textContent=q?'Marcar encontrados':'Marcar todos';
 }
 function marcarPlist(botao,valor){
   const box=botao.closest('[data-plist]');

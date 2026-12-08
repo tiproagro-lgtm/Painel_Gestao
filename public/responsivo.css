@@ -35,6 +35,8 @@ button:focus-visible,[tabindex="0"]:focus-visible,a[href]:focus-visible{outline:
 input,select,textarea{font-size:16px!important;min-width:0;max-width:100%}
 .checks label,.etp-r label,.filters label,.f:has(>input[type=checkbox]),.lg-box label:has(>input[type=checkbox]){min-height:44px}
 .plist-body{max-height:min(50vh,360px)}
+.plist-resumo{min-height:56px}
+.plist-resumo .avs{display:none}
 .plist-body label{min-height:52px;padding:8px 10px}
 .plist-top input[type=search]{flex-basis:100%}
 .plist-top .btn{flex:1 1 0}
@@ -174,6 +176,8 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   input[type=checkbox]{inline-size:auto;block-size:auto}
   .checks label,.etp-r label,.filters label,.f:has(>input[type=checkbox]),.lg-box label:has(>input[type=checkbox]){min-height:0}
   .plist-body{max-height:280px}
+  .plist-resumo{min-height:0}
+  .plist-resumo .avs{display:flex}
   .plist-body label{min-height:0;padding:8px 12px}
   .plist-top input[type=search]{flex-basis:180px}
   .plist-top .btn{flex:none}
