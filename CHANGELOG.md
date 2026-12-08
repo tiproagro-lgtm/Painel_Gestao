@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 · não publicada
+
+- Celular e tablet: cabeçalho de uma linha com o título da tela, busca aberta por ícone e menu da conta com tema, senha e saída.
+- Barra inferior com Início, Minhas ações, Reuniões, Metas e Mais. A ação principal de cada tela fica num botão flutuante e as ações secundárias ficam em "Mais ações".
+- Texto com corpo de 16 px e mínimo de 12 px. Indicadores em duas colunas e cartões das tabelas com os campos lado a lado.
+- Filtros mostram a quantidade ativa e chips para remover cada um. Abas sinalizam quando há mais opções. Kanban escolhe a coluna por chips.
+- Formulário de ação com os campos obrigatórios primeiro, teclado numérico no custo e atalhos de 0 a 100% no progresso. Toque no avatar mostra o nome.
+- Matriz de metas abre no mês atual. Agenda com dia da semana. Avisos não cobrem mais os botões do modal.
+- Ícone e manifest para instalar o portal na tela inicial. Respostas comprimidas e arquivos estáticos em cache com versão.
+- Corrigido: rótulos dos cartões apareciam nas tabelas do desktop.
+
 ## 1.1.0 · 27/11/2026
 
 - Interface mobile-first com transições em 480, 768, 1024 e 1280 px. A composição do desktop continua disponível na largura original.
