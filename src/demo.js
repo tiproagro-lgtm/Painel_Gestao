@@ -9,7 +9,7 @@ export function demoState(){
   };
   const br = (date) => date.split('-').reverse().join('/');
   const users=[
-    {id:'u1',area:'Gestão de Projetos',capacidade:6,ativo:true,nome:'Ana Ribeiro',cargo:'Gerente de Projetos',perfil:'Gestor',email:'ana.ribeiro@empresa.com',cor:'#1f6f5c'},
+    {id:'u1',area:'Gestão de Projetos',capacidade:6,ativo:true,nome:'Ana Ribeiro',cargo:'Gerente de Projetos',perfil:'Gestor',email:'ana.ribeiro@empresa.com',cor:'#00703c'},
     {id:'u2',area:'Processos',capacidade:6,ativo:true,nome:'Bruno Costa',cargo:'Analista de Processos',perfil:'Membro',email:'bruno.costa@empresa.com',cor:'#2e6bd9'},
     {id:'u3',area:'TI',capacidade:6,ativo:true,nome:'Carla Mendes',cargo:'Coordenadora de TI',perfil:'Gestor',email:'carla.mendes@empresa.com',cor:'#6f4fd8'},
     {id:'u4',area:'Financeiro',capacidade:6,ativo:true,nome:'Diego Alves',cargo:'Analista Financeiro',perfil:'Membro',email:'diego.alves@empresa.com',cor:'#c05621'},

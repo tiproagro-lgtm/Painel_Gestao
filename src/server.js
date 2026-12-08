@@ -35,7 +35,7 @@ function packed(content, type) {
   return entry;
 }
 const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'responsivo.css', 'manifest.webmanifest',
-  'icone.svg', 'icone-180.png', 'icone-192.png', 'icone-512.png'].map((name) =>
+  'favicon.png', 'logo-branca.png', 'slogan.png', 'icone-180.png', 'icone-192.png', 'icone-512.png'].map((name) =>
   ['/' + name, packed(readFileSync(resolve(root, 'public', name)), assetTypes[name.slice(name.lastIndexOf('.'))])]));
 // Os arquivos estáticos recebem a versão no endereço para poderem ficar em cache no navegador.
 const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js'];
@@ -119,7 +119,7 @@ async function initialize() {
   }
   const admin = {
     id: 'u1', nome: 'Administrador', cargo: 'Administrador do sistema', email: (process.env.ADMIN_EMAIL || 'admin@painel.local').trim().toLowerCase(),
-    cor: '#1f6f5c', perfil: 'Administrador', ativo: true, capacidade: 6
+    cor: '#00703c', perfil: 'Administrador', ativo: true, capacidade: 6
   };
   const initial = demo ? demoState() : { users: [admin], projetos: [], reunioes: [], acoes: [] };
   initial.metas = demo ? demoGoals(initial.users) : [];

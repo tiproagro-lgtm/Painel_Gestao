@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 · não publicada
+
+- Identidade visual da Proagro: paleta verde (#00703C) com destaque amarelo (#FFD100), nos temas claro e escuro, com contraste mínimo de 4,5:1 nos textos.
+- Tela de entrada com o logotipo da Proagro e a faixa "No campo e na cidade" sobre o fundo verde da marca.
+- Menu lateral em degradê verde com o logotipo, item ativo marcado em amarelo e links em verde.
+- Novo favicon (o "P" com a folha) e ícones de instalação com o logotipo. O `icone.svg` foi substituído por `favicon.png`.
+
 ## 1.3.0 · não publicada
 
 - O banco passa a ser o PostgreSQL (versão 12 ou superior), configurado por `DATABASE_URL` no `.env`. O SQLite deixa de ser usado pelo servidor.

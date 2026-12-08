@@ -1,16 +1,24 @@
 {
-  "name": "Painel de Gestão",
+  "name": "Painel de Gestão Proagro",
   "short_name": "Painel",
   "description": "Projetos, reuniões e planos de ação da equipe",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f3f5f9",
-  "theme_color": "#1f6f5c",
+  "background_color": "#00703c",
+  "theme_color": "#00703c",
   "icons": [
-    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }

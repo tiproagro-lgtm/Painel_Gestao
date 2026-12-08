@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f6f5c">
+<meta name="theme-color" content="#00703c">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icone-180.png">
 <title>Painel de Gestão</title>
 <script>
@@ -37,30 +37,32 @@ aplicarTema();
 <style>
 :root{
   color-scheme:light;
-  --bg:#f3f5f9;--panel:#fff;--ink:#1b2333;--muted:#667085;--line:#e3e7ee;--soft:#f7f8fb;
-  --brand:#1f6f5c;--brand-fill:#1f6f5c;--brand-ink:#fff;--brand-soft:#e6f2ee;
+  --bg:#f2f5f3;--panel:#fff;--ink:#17241d;--muted:#5c6b63;--line:#dfe7e2;--soft:#f5f8f6;
+  --brand:#00703c;--brand-fill:#00703c;--brand-ink:#fff;--brand-soft:#e2f1e8;
+  --accent:#ffd100;--accent-ink:#00401f;--side-start:#005a30;--side-end:#00361d;--side-ink:#dcefe3;--side-muted:#a9d3b9;
   --blue:#2e6bd9;--blue-s:#e8effc;--amber:#b7791f;--amber-s:#fdf3e1;--red:#cf3c3c;--red-s:#fdeaea;
   --green:#1e8e50;--green-s:#e5f5ec;--gray:#5f6b7a;--gray-s:#eef0f4;--purple:#6f4fd8;--purple-s:#efeafd;
-  --kanban:#eaedf2;--overlay:rgba(15,23,42,.45);--notice-bg:#1b2333;--notice-ink:#fff;
+  --kanban:#e6ede9;--overlay:rgba(4,30,16,.5);--notice-bg:#00401f;--notice-ink:#fff;
   --alert-fill:#bd3636;--gantt-ink:#fff;--visual-gray:#98a2b3;--visual-amber:#d69e2e;--visual-muted:#c9ced6;
-  --login-start:#14231f;--login-end:#1f6f5c;
+  --login-start:#0a8a4c;--login-mid:#00703c;--login-end:#003d20;
   --r:10px;--sh:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07)
 }
 :root[data-tema="escuro"]{
   color-scheme:dark;
-  --bg:#101715;--panel:#192420;--ink:#edf5f1;--muted:#b1c1ba;--line:#354842;--soft:#222f2a;
-  --brand:#83d6b9;--brand-fill:#23674f;--brand-soft:#27473a;
+  --bg:#0c1611;--panel:#15221b;--ink:#ecf6f0;--muted:#aec3b6;--line:#2f463a;--soft:#1d2d24;
+  --brand:#6fd6a0;--brand-fill:#00703c;--brand-soft:#1f4431;
+  --accent:#ffd100;--accent-ink:#00401f;--side-start:#073a21;--side-end:#041f12;--side-ink:#d3e8da;--side-muted:#8fb59d;
   --blue:#9abfff;--blue-s:#24354d;--amber:#ffca79;--amber-s:#443420;--red:#ffaaaa;--red-s:#47292c;
   --green:#8ae0a8;--green-s:#234432;--gray:#bac5c2;--gray-s:#2c3835;--purple:#c9b6ff;--purple-s:#392d50;
-  --kanban:#141f1b;--overlay:rgba(4,11,9,.72);--notice-bg:#def1e8;--notice-ink:#152820;
-  --gantt-ink:#101715;--visual-gray:#a0b4ac;--visual-amber:#ffca79;--visual-muted:#aab9b3;
-  --login-start:#0b1612;--login-end:#1c3b30;
+  --kanban:#101b15;--overlay:rgba(2,10,6,.74);--notice-bg:#dff2e6;--notice-ink:#0f2a1b;
+  --gantt-ink:#0c1611;--visual-gray:#a0b4ac;--visual-amber:#ffca79;--visual-muted:#aab9b3;
+  --login-start:#0b5a33;--login-mid:#063d22;--login-end:#021a0e;
   --sh:0 1px 2px rgba(0,0,0,.22),0 1px 3px rgba(0,0,0,.25)
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
-a{color:var(--blue);text-decoration:none;cursor:pointer}
+a{color:var(--brand);text-decoration:none;cursor:pointer}
 a:hover{text-decoration:underline}
 h1{font-size:22px;margin:0}
 h2{font-size:16px;margin:0 0 12px}
@@ -69,18 +71,20 @@ h3{font-size:14px;margin:0 0 8px}
 .small{font-size:12px}
 .app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
 /* Sidebar */
-.side{background:#14231f;color:#cfe0da;padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
-.logo{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;color:#fff;font-weight:700;font-size:15px;line-height:1.2}
-.logo i{width:30px;height:30px;border-radius:8px;background:var(--brand-fill);display:grid;place-items:center;font-style:normal}
-.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:#cfe0da;cursor:pointer;user-select:none}
-.nav:hover{background:rgba(255,255,255,.06)}
-.nav.on{background:var(--brand-fill);color:var(--brand-ink)}
+.side{background:linear-gradient(180deg,var(--side-start),var(--side-end));color:var(--side-ink);border-top:4px solid var(--accent);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:6px 8px 18px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:13px;line-height:1.2}
+.logo img{display:block;width:150px;max-width:100%;height:auto}
+.logo span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--side-ink);border-left:3px solid transparent;cursor:pointer;user-select:none}
+.nav:hover{background:rgba(255,255,255,.08)}
+.nav.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600;border-left-color:var(--accent)}
 .nav .cnt{margin-left:auto;background:var(--alert-fill);color:#fff;font-size:11px;border-radius:10px;padding:0 7px}
-.side .sep{margin:14px 10px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7f968f}
-.side .foot{margin-top:auto;font-size:12px;color:#7f968f;padding:8px}
+.side .sep{margin:14px 10px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--side-muted)}
+.side .foot{margin-top:auto;font-size:12px;color:var(--side-muted);padding:8px}
+.side .foot a{color:var(--accent)}
 /* Main */
 .main{min-width:0}
-.top{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:inset 0 -2px 0 var(--brand-soft);position:sticky;top:0;z-index:20}
 .top .grow{flex:1;min-width:0}
 .content{padding:22px 24px 60px;max-width:1400px}
 .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
@@ -115,6 +119,7 @@ label.f > *{font-weight:400;color:var(--ink);font-size:14px}
 .card.click{cursor:pointer;transition:transform .08s,box-shadow .08s}
 .card.click:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,24,40,.08)}
 .kpi .v{font-size:28px;font-weight:700;line-height:1.1;margin-top:4px}
+.kpi{border-top:3px solid var(--brand)}
 .kpi .l{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 .kpi.red .v{color:var(--red)}.kpi.amber .v{color:var(--amber)}.kpi.green .v{color:var(--green)}
 .badge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap}
@@ -224,9 +229,13 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .mcell{width:100%;font:inherit;color:inherit;display:block}
 .mcell:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 #printArea{display:none}
-#login{position:fixed;inset:0;z-index:40;align-items:center;justify-content:center;padding:20px;overflow-y:auto;background:linear-gradient(135deg,var(--login-start) 0%,var(--login-end) 100%)}
-.lg-box{position:relative;background:var(--panel);border-radius:16px;padding:28px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);margin:auto}
-.lg-brand{display:flex;align-items:center;gap:12px;padding-right:35px}.lg-brand i{width:42px;height:42px;flex:none;border-radius:10px;background:var(--brand-fill);color:var(--brand-ink);display:grid;place-items:center;font-style:normal;font-weight:800}
+#login{position:fixed;inset:0;z-index:40;align-items:center;justify-content:flex-start;padding:20px;overflow-y:auto;background:radial-gradient(ellipse at 50% 30%,var(--login-start) 0%,var(--login-mid) 42%,var(--login-end) 100%);flex-direction:column;gap:22px}
+.lg-marca{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:auto;padding-top:max(8px,env(safe-area-inset-top))}
+.lg-marca img{display:block;width:min(300px,70vw);height:auto;filter:drop-shadow(0 4px 14px rgba(0,0,0,.25))}
+.lg-marca .slogan{width:min(280px,64vw);border-radius:4px;filter:none}
+.lg-box{position:relative;background:var(--panel);border-radius:16px;padding:28px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);margin:0 auto auto;border-top:5px solid var(--accent)}
+.lg-box:only-child{margin:auto}
+.lg-brand{display:flex;align-items:center;gap:12px;padding-right:35px}.lg-brand .lg-titulo{font-weight:800;font-size:20px;color:var(--brand)}
 .tema-toggle{width:36px;height:36px;flex:none;justify-content:center;padding:0;font-size:19px;line-height:1}
 .tema-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .lg-box .tema-toggle{position:absolute;top:16px;right:16px}
@@ -269,7 +278,8 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 
 <script>
 /* ===================== Utilidades ===================== */
-const APP_NOME='Painel de Gestão',APP_SIGLA='PG';document.title=APP_NOME;
+const APP_NOME='Painel de Gestão';
+const MARCA_LOGIN='<div class="lg-marca"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><img class="slogan" src="/slogan.png" alt="No campo e na cidade" width="600" height="61"></div>';document.title=APP_NOME;
 const TODAY=new Date();TODAY.setHours(0,0,0,0);
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const D=n=>{const x=new Date(TODAY);x.setDate(x.getDate()+n);return fmt(x)};
@@ -519,9 +529,9 @@ const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reu
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes'}[state.view]||state.view;
-  document.getElementById('side').innerHTML=`<div class="logo"><i>${esc(APP_SIGLA)}</i><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
+  document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
     [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}</button>`).join('')+
-    `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a style="color:#9fc4b8" onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
+    `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
 }
 function renderWho(){
   const me=ME();
@@ -984,7 +994,7 @@ function vEquipe(){
    <div class="card"><h3>⚠️ Sobrecarregados</h3>${at.filter(x=>x.carga>=80).map(x=>`<div class="list-item">${av(x.u.id)}<div class="grow">${esc(x.u.nome)}</div><b>${x.ab.length}/${x.cap}</b></div>`).join('')||'<div class="muted small">Ninguém acima de 80% da capacidade.</div>'}</div>
    <div class="card"><h3>🟢 Com disponibilidade</h3>${at.filter(x=>x.carga<50&&x.u.perfil!=='Leitor').map(x=>`<div class="list-item">${av(x.u.id)}<div class="grow">${esc(x.u.nome)}</div><span class="muted small">${x.ab.length}/${x.cap} ações</span></div>`).join('')||'<div class="muted small">—</div>'}</div>
    <div class="card"><h3>Perfis de acesso</h3><div class="small"><p><b>Administrador:</b> tudo, inclusive cadastrar administradores.</p><p><b>Gestor:</b> cadastra a equipe, projetos, reuniões e qualquer ação.</p><p><b>Membro:</b> cria ações e atualiza as que são suas; comenta.</p><p style="margin:0"><b>Leitor:</b> apenas consulta.</p></div></div></div>`}
-const CORES_AV=['#1f6f5c','#2e6bd9','#6f4fd8','#c05621','#b83280','#2c7a7b','#4a5568','#975a16','#2b6cb0','#9b2c2c','#276749','#744210'];
+const CORES_AV=['#00703c','#2e6bd9','#6f4fd8','#c05621','#b83280','#2c7a7b','#4a5568','#975a16','#2b6cb0','#9b2c2c','#276749','#744210'];
 function formMembro(id,modo){
   if(!isMgr())return toast('Apenas gestores e administradores cadastram a equipe');
   const u=id?U(id):{nome:'',cargo:'',area:'',email:'',telefone:'',perfil:modo==='gestor'?'Gestor':'Membro',capacidade:modo==='gestor'?10:6,ativo:true,entrada:HOJE,gestor:modo==='gestor'?'':ME().id};
@@ -1202,8 +1212,8 @@ function controleTemaLogin(){
 }
 function telaLogin(msg,tipo){
   const demo=demoUsers;
-  document.getElementById('login').innerHTML=`<div class="lg-box">${controleTemaLogin()}
-   <div class="lg-brand"><i>${esc(APP_SIGLA)}</i><div><div style="font-weight:800;font-size:20px">${esc(APP_NOME)}</div><div class="small muted">Projetos, reuniões e planos de ação da equipe</div></div></div>
+  document.getElementById('login').innerHTML=`${MARCA_LOGIN}<div class="lg-box">${controleTemaLogin()}
+   <div class="lg-brand"><div><div class="lg-titulo">${esc(APP_NOME)}</div><div class="small muted">Projetos, reuniões e planos de ação da equipe</div></div></div>
    <h2 style="margin:22px 0 4px">Entrar</h2><div class="small muted" style="margin-bottom:16px">Use o e-mail cadastrado e sua senha.</div>
    ${msg?`<div class="lg-msg ${tipo||'erro'}">${msg}</div>`:''}
    <form onsubmit="event.preventDefault();entrar()" class="grid" style="gap:12px">
@@ -1235,7 +1245,7 @@ function iniciarSessao(result){
   if(currentUid&&!viewportMovel.matches)toast(`Bem-vindo(a), ${ME().nome.split(' ')[0]}!`);
 }
 function telaTrocaSenha(u,msg){
-  document.getElementById('login').innerHTML=`<div class="lg-box">${controleTemaLogin()}<div class="lg-brand"><i>${esc(APP_SIGLA)}</i><div style="font-weight:800;font-size:20px">${esc(APP_NOME)}</div></div>
+  document.getElementById('login').innerHTML=`${MARCA_LOGIN}<div class="lg-box">${controleTemaLogin()}<div class="lg-brand"><div class="lg-titulo">${esc(APP_NOME)}</div></div>
    <h2 style="margin:22px 0 4px">Crie sua senha</h2><div class="small muted" style="margin-bottom:16px">Olá, ${esc(u.nome.split(' ')[0])}. Por segurança, troque a senha temporária antes de continuar.</div>
    ${msg?`<div class="lg-msg erro">${msg}</div>`:''}
    <form onsubmit="event.preventDefault();salvarNovaSenha()" class="grid" style="gap:12px">
