@@ -48,6 +48,8 @@ const monthlyGoal = shape({
 });
 
 const schemas = {
+  departamentos: shape({ id, nome: required }),
+  areas: shape({ id, nome: required, departamento: emptyOr(id) }),
   users: shape({
     id, nome: required, cargo: required, email: (value) => typeof value === 'string' && value.length <= 254 && emailPattern.test(value),
     cor: (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
@@ -87,6 +89,23 @@ const schemas = {
 };
 
 const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
+export const structureName = (value) => (typeof value === 'string' ? value : '').trim().replace(/\s+/g, ' ');
+const nameKey = (value) => structureName(value).toLocaleLowerCase('pt-BR');
+
+// Cria o cadastro de áreas/setores a partir dos nomes já usados nas pessoas e nos indicadores (versões até a 1.5.0).
+// `groups` (opcional) agrupa as áreas em departamentos: { 'Departamento': ['Área', ...] }.
+export function seedStructure(state, groups = {}) {
+  const areas = new Map();
+  for (const name of [...state.users.map((user) => user.area), ...(state.metas ?? []).map((goal) => goal.area)]) {
+    const key = nameKey(name);
+    if (key && !areas.has(key)) areas.set(key, structureName(name));
+  }
+  const departamentos = Object.keys(groups).map((nome, index) => ({ id: `dp${index + 1}`, nome }));
+  const parent = new Map(departamentos.flatMap((dept) => groups[dept.nome].map((area) => [nameKey(area), dept.id])));
+  state.departamentos = departamentos;
+  state.areas = [...areas].map(([key, nome], index) => ({ id: `ar${index + 1}`, nome, departamento: parent.get(key) || '' }));
+  return state;
+}
 const unique = (values) => values.length === new Set(values).size;
 const collections = Object.keys(schemas);
 
@@ -100,6 +119,10 @@ export function validateState(state) {
   const projects = byId(state.projetos);
   const meetings = byId(state.reunioes);
   const goals = byId(state.metas);
+  if (!unique(state.departamentos.map((dept) => nameKey(dept.nome)))) reject('Já existe um departamento com este nome.');
+  if (!unique(state.areas.map((area) => nameKey(area.nome)))) reject('Já existe uma área / setor com este nome.');
+  const departments = byId(state.departamentos);
+  if (state.areas.some((area) => area.departamento && !departments.has(area.departamento))) reject('Departamento da área inválido.');
   const userRef = (key) => !key || users.has(key);
   if (!unique(state.users.map((user) => user.email.toLowerCase()))) reject('Já existe alguém com este e-mail.');
   if (state.users.some((user) => !userRef(user.gestor) || !userRef(user.substituto))) reject('Gestor ou substituto inválido.');
@@ -143,6 +166,8 @@ export function authorizeState(before, next, actor, today) {
   const manager = admin || actor.perfil === 'Gestor';
   const member = actor.perfil === 'Membro';
   const userChanges = changes(before.users, next.users);
+
+  if ((changes(before.departamentos, next.departamentos).length || changes(before.areas, next.areas).length) && !manager) deny();
 
   for (const [old, user] of userChanges) {
     if (!manager || (!admin && (old?.perfil === 'Administrador' || user?.perfil === 'Administrador'))) deny();

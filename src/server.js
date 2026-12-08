@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { databaseSchema, openDatabase } from './db.js';
-import { demoState } from './demo.js';
+import { demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { meetingInvitations } from './meeting-invitations.js';
-import { authorizeState, emailPattern, HttpError, record, validateState } from './state.js';
+import { authorizeState, emailPattern, HttpError, record, seedStructure, validateState } from './state.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const demo = process.argv.includes('--demo');
@@ -111,10 +111,18 @@ async function initialize() {
   if (existing) {
     if (existing.mode !== mode) throw new Error('Este banco pertence a outro modo de execução.');
     const current = JSON.parse(existing.data);
+    let migrated = false;
     if (!Object.hasOwn(current, 'metas')) {
       current.metas = demo ? demoGoals(current.users) : [];
-      await db.run('UPDATE workspace SET data = ?, revision = revision + 1 WHERE id = 1', JSON.stringify(current));
+      migrated = true;
     }
+    // 1.6.0: cadastro de departamentos e áreas/setores, criado com as áreas que já estavam em uso.
+    if (!Object.hasOwn(current, 'areas') || !Object.hasOwn(current, 'departamentos')) {
+      seedStructure(current, demo ? demoDepartments : {});
+      migrated = true;
+      console.log(`Cadastro de áreas criado com ${current.areas.length} área(s) já usadas no painel.`);
+    }
+    if (migrated) await db.run('UPDATE workspace SET data = ?, revision = revision + 1 WHERE id = 1', JSON.stringify(current));
     return;
   }
   const admin = {
@@ -123,6 +131,7 @@ async function initialize() {
   };
   const initial = demo ? demoState() : { users: [admin], projetos: [], reunioes: [], acoes: [] };
   initial.metas = demo ? demoGoals(initial.users) : [];
+  seedStructure(initial, demo ? demoDepartments : {});
   validateState(initial);
   const password = demo ? demoPassword : (process.env.ADMIN_PASSWORD || temporaryPassword());
   if (!demo) validatePassword(password);
@@ -319,9 +328,14 @@ function saveState(req, body) {
       !lidas.every((key) => typeof key === 'string' && /^[a-z0-9-]{1,90}$/i.test(key))) {
     throw new HttpError(422, 'Versão ou notificações inválidas.');
   }
-  validateState(data);
   return transaction(async () => {
     const current = await session(req);
+    // Uma aba aberta antes da atualização para a 1.6.0 não envia o cadastro de áreas: mantém o que está salvo.
+    if (record(data) && !Object.hasOwn(data, 'areas') && !Object.hasOwn(data, 'departamentos')) {
+      data.departamentos = current.state.departamentos;
+      data.areas = current.state.areas;
+    }
+    validateState(data);
     if (revision !== current.revision) throw new HttpError(409, 'Os dados mudaram em outra sessão. O painel foi atualizado. Repita a alteração.');
     authorizeState(current.state, data, current.user, goalDate.format(new Date()));
     await saveAttachments(current.state, data, body.upload);

@@ -163,7 +163,6 @@ function abrirIndicador(id){const mt=MT(id);if(!mt)return;const Y=state.metaAno|
    <h3 style="margin-top:16px">Histórico</h3>${timeline((mt.historico||[]).slice(0,10))}`,
    `${isMgr()?`<button class="btn" style="margin-right:auto" onclick="formIndicador('${id}')">✏️ Editar indicador</button>`:''}${canEdit()?`<button class="btn" onclick="planoDaMeta('${id}','${MES_ATUAL}')">+ Plano de ação</button>`:''}<button class="btn pri" onclick="fecharModal()">Fechar</button>`)}
 function formIndicador(id){if(!isMgr())return;const mt=id?MT(id):{nome:'',descricao:'',unidade:'%',polaridade:'maior',metaPadrao:'',tolerancia:5,area:ME().area||'',responsavel:ME().id,projetoId:''};
-  const areas=[...new Set([...db.metas.map(m=>m.area),...db.users.map(u=>u.area)].filter(Boolean))];
   abrirModal(id?'Editar indicador':'Novo indicador',`<form id="find" class="grid g2">
    <label class="f full">Nome do indicador *<input name="nome" value="${esc(mt.nome)}" placeholder="Ex.: Prazo de fechamento contábil"></label>
    <label class="f full">Como é calculado (fórmula)<input name="descricao" value="${esc(mt.descricao)}" placeholder="Ex.: dias úteis entre o fim do mês e o fechamento"></label>
@@ -171,7 +170,7 @@ function formIndicador(id){if(!isMgr())return;const mt=id?MT(id):{nome:'',descri
    <label class="f">Polaridade<select name="polaridade">${Object.entries(POLAR).map(([k,t])=>`<option value="${k}" ${mt.polaridade===k?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label>
    <label class="f">Meta padrão (por mês) *<input name="metaPadrao" inputmode="decimal" value="${mt.metaPadrao??''}"></label>
    <label class="f">Tolerância (%)<input name="tolerancia" inputmode="decimal" value="${mt.tolerancia??0}" title="Faixa amarela: quanto o resultado pode passar da meta antes de ficar vermelho"></label>
-   <label class="f">Área<input name="area" list="dlAr" value="${esc(mt.area||'')}"><datalist id="dlAr">${areas.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+   <label class="f">Área / setor<select name="area">${optAreas(mt.area)}</select></label>
    <label class="f">Responsável *<select name="responsavel">${optU(mt.responsavel,'Selecione…')}</select></label>
    <label class="f">Projeto vinculado<select name="projetoId">${optP(mt.projetoId,'Nenhum')}</select></label>
    <label class="f full">Etapas para concluir o mês <span class="small muted" style="font-weight:400">(uma por linha; o mês só fica concluído com todas marcadas. Deixe em branco se não houver etapas)</span><textarea name="etapasTxt" style="min-height:110px" placeholder="Conciliações bancárias&#10;Apuração de impostos&#10;Revisão e aprovação">${esc((mt.etapas||[]).map(e=>e.nome).join('\n'))}</textarea></label>

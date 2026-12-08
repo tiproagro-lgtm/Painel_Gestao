@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 · não publicada
+
+- Nova aba "Áreas e Departamentos": gestores e administradores cadastram, renomeiam e excluem departamentos e áreas / setores. Cada área / setor pode pertencer a um departamento.
+- Na primeira inicialização, o cadastro é criado automaticamente com as áreas que já estavam em uso nas pessoas e nos indicadores. Nenhum dado existente é alterado.
+- O campo "Área / setor" do membro e do indicador passa a ser escolhido da lista cadastrada, agrupada por departamento. Renomear uma área atualiza as pessoas e os indicadores que a usam.
+- Uma área em uso não pode ser excluída. Ao excluir um departamento, as áreas dele ficam "Sem departamento".
+- A tela Departamentos mostra a qual departamento cada área pertence.
+- Equipe do projeto e participantes da reunião viram uma lista vertical, uma pessoa por linha, com avatar, cargo e área, busca, "Marcar visíveis", "Limpar" e contador. No celular as linhas são maiores para o toque.
+- Abas abertas antes da atualização continuam salvando sem apagar o cadastro de áreas.
+
 ## 1.5.0 · não publicada
 
 - Usuários no celular e no tablet: cada usuário vira um cartão com avatar, nome, cargo, e-mail, perfil, situação, último acesso e botões de ação com rótulo. No desktop a tabela continua igual.
