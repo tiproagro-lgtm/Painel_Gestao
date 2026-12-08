@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { meetingInvitations } from './meeting-invitations.js';
@@ -18,12 +19,50 @@ const secure = process.env.SECURE_COOKIE === '1';
 const local = ['127.0.0.1', '::1', 'localhost'].includes(host);
 if (!local && (demo || !secure)) throw new Error('Acesso remoto requer o modo normal com HTTPS e SECURE_COOKIE=1.');
 const filename = resolve(root, process.env.PAINEL_DB || (demo ? 'data/demo.sqlite' : 'data/painel.sqlite'));
-const html = readFileSync(resolve(root, 'public/portal-do-gestor.html'));
-const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'responsivo.css'].map((name) =>
-  ['/' + name, {
-    content: readFileSync(resolve(root, 'public', name)),
-    type: name.endsWith('.css') ? 'text/css' : 'text/javascript'
-  }]));
+const assetTypes = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png'
+};
+const textual = (type) => !type.startsWith('image/png');
+function packed(content, type) {
+  const entry = { content, type, hash: createHash('sha256').update(content).digest('hex').slice(0, 12) };
+  if (textual(type)) {
+    entry.br = brotliCompressSync(content, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } });
+    entry.gzip = gzipSync(content, { level: 9 });
+  }
+  return entry;
+}
+const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'responsivo.css', 'manifest.webmanifest',
+  'icone.svg', 'icone-180.png', 'icone-192.png', 'icone-512.png'].map((name) =>
+  ['/' + name, packed(readFileSync(resolve(root, 'public', name)), assetTypes[name.slice(name.lastIndexOf('.'))])]));
+// Os arquivos estáticos recebem a versão no endereço para poderem ficar em cache no navegador.
+const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js'];
+const html = packed(Buffer.from(versioned.reduce((page, path) =>
+  page.replaceAll(`"${path}"`, `"${path}?v=${assets.get(path).hash}"`),
+readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8'))), 'text/html; charset=utf-8');
+
+function sendStatic(req, res, entry, cacheControl) {
+  const etag = `"${entry.hash}"`;
+  const headers = { 'Content-Type': entry.type, 'Cache-Control': cacheControl, ETag: etag, Vary: 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const accepted = String(req.headers['accept-encoding'] || '');
+  let body = entry.content;
+  if (entry.br && /\bbr\b/.test(accepted)) {
+    headers['Content-Encoding'] = 'br';
+    body = entry.br;
+  } else if (entry.gzip && /\bgzip\b/.test(accepted)) {
+    headers['Content-Encoding'] = 'gzip';
+    body = entry.gzip;
+  }
+  res.writeHead(200, headers);
+  return res.end(req.method === 'HEAD' ? undefined : body);
+}
 const demoPassword = '123456';
 const limit = 16 * 1024 * 1024;
 const fileLimit = 5 * 1024 * 1024;
@@ -457,13 +496,12 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     const path = new URL(req.url, 'http://localhost').pathname;
     const route = `${req.method} ${path}`;
     if (route === 'GET /' || route === 'GET /portal-do-gestor.html') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(html);
+      return sendStatic(req, res, html, 'no-cache');
     }
     if (req.method === 'GET' && assets.has(path)) {
-      const { content, type } = assets.get(path);
-      res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
-      return res.end(content);
+      const entry = assets.get(path);
+      const version = new URL(req.url, 'http://localhost').searchParams.get('v');
+      return sendStatic(req, res, entry, version === entry.hash ? 'public, max-age=31536000, immutable' : 'no-cache');
     }
     if (route === 'GET /api/session') {
       return transaction(() => {

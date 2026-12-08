@@ -58,6 +58,7 @@ function navegarMenu(view){
 
 function abrirAcessibilidadeModal(){
   const modal=document.getElementById('modal');
+  adaptarAbas(modal);
   if(!retornoModal)retornoModal=document.activeElement;
   document.querySelector('.app').inert=true;
   document.body.classList.add('modal-aberto');
@@ -136,6 +137,25 @@ function adaptarFiltros(view){
     };
     filtros.before(btn);
     atualizar();
+    const ativos=[...filtros.querySelectorAll('input,select')].filter(campo=>campo.type!=='checkbox'&&campo.value!=='');
+    if(!ativos.length)return;
+    btn.textContent='Filtros ('+ativos.length+')';
+    btn.classList.add('filtros-ativos');
+    const chips=document.createElement('div');
+    chips.className='chips-filtro oculto-desktop';
+    for(const campo of ativos){
+      const texto=campo.tagName==='SELECT'?campo.selectedOptions[0]?.text:'“'+campo.value+'”';
+      const chip=controle(texto+' ✕','sm chip-filtro');
+      chip.setAttribute('aria-label','Remover filtro '+texto);
+      chip.onclick=()=>{
+        campo.value='';
+        campo.dispatchEvent(new Event('input',{bubbles:true}));
+        campo.dispatchEvent(new Event('change',{bubbles:true}));
+        if(campo.tagName!=='SELECT'){clearTimeout(timerFiltro);paginas.clear();render()}
+      };
+      chips.append(chip);
+    }
+    filtros.before(chips);
   });
 }
 
@@ -229,13 +249,16 @@ function adaptarKanban(view){
   const kanban=view.querySelector('.kanban');
   if(!kanban)return;
   const colunas=[...kanban.querySelectorAll('.col')];
-  const label=document.createElement('label');
-  label.className='f kanban-seletor';
-  label.textContent='Status do quadro';
-  const seletor=document.createElement('select');
+  const seletor=document.createElement('div');
+  seletor.className='kanban-seletor chips-rolagem';
+  seletor.setAttribute('role','group');
+  seletor.setAttribute('aria-label','Status do quadro');
   colunas.forEach(coluna=>{
     const status=coluna.dataset.col;
-    seletor.add(new Option(status+' · '+coluna.querySelectorAll('.kc').length,status));
+    const chip=controle(status+' · '+coluna.querySelectorAll('.kc').length,'chip-status');
+    chip.dataset.status=status;
+    chip.onclick=()=>atualizar(status);
+    seletor.append(chip);
     for(const card of coluna.querySelectorAll('.kc')){
       const acao=AC(card.dataset.id);
       if(!canEditAcao(acao))continue;
@@ -253,14 +276,12 @@ function adaptarKanban(view){
     coluna.append(lista);
     paginar(lista,lista,'kanban:'+status,30);
   });
-  seletor.value=statusKanban;
-  const atualizar=()=>{
-    statusKanban=seletor.value;
+  function atualizar(status){
+    statusKanban=status;
     colunas.forEach(coluna=>coluna.classList.toggle('col-selecionada',coluna.dataset.col===statusKanban));
-  };
-  seletor.onchange=atualizar;
-  label.append(seletor);
-  kanban.before(label);atualizar();
+    seletor.querySelectorAll('.chip-status').forEach(chip=>chip.setAttribute('aria-pressed',String(chip.dataset.status===statusKanban)));
+  }
+  kanban.before(seletor);atualizar(statusKanban);
 }
 
 function adaptarAgenda(view){
@@ -273,7 +294,7 @@ function adaptarAgenda(view){
     if(!eventos.length)continue;
     const card=document.createElement('section'),titulo=document.createElement('h2');
     card.className='card';
-    titulo.textContent=br(dia.dataset.dia);
+    titulo.textContent=dataAgenda(dia.dataset.dia);
     card.append(titulo,...[...eventos].map(evento=>evento.cloneNode(true)));
     agenda.append(card);
   }
@@ -282,6 +303,7 @@ function adaptarAgenda(view){
 }
 
 function adaptarTela(view){
+  adaptarCabecalho(view);
   adaptarFiltros(view);
   adaptarKanban(view);
   adaptarAgenda(view);
@@ -292,7 +314,10 @@ function adaptarTela(view){
   });
   adaptarTabelas(view,state.view+':'+state.tab+':'+state.reuTab);
   view.querySelectorAll('[data-lista]').forEach((el,i)=>paginar(el,el,state.view+':cards:'+i));
+  adaptarAbas(view);
+  adaptarMetas(view);
   rotularControles(document.querySelector('.top'));
+  atualizarTitulo(view);
   if(!document.querySelector('.app').classList.contains('menu-aberto'))alternarMenu(false,false);
 }
 
@@ -305,4 +330,131 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('change',event=>{
   if(event.target.closest('.filters'))paginas.clear();
+},true);
+
+/* Navegação móvel: título, busca, barra inferior, conta */
+const TITULOS={projeto:'Projetos',reuniao:'Reuniões',usuarios:'Usuários',busca:'Busca',metas:'Metas'};
+function atualizarTitulo(view){
+  const nome=TITULOS[state.view]||(NAV.find(([k])=>k===state.view)||[])[2]||'';
+  const alvo=document.getElementById('top-titulo');
+  if(alvo)alvo.textContent=nome;
+  if(state.view==='busca')alternarBusca(true,false);
+  else if(document.activeElement?.id!=='gsearch')alternarBusca(false,false);
+}
+
+function alternarBusca(aberta,focar=true){
+  const top=document.querySelector('.top'),btn=document.getElementById('busca-botao');
+  if(!top||!btn)return;
+  if(aberta===undefined)aberta=!top.classList.contains('busca-aberta');
+  top.classList.toggle('busca-aberta',aberta);
+  btn.setAttribute('aria-expanded',String(aberta));
+  btn.setAttribute('aria-label',aberta?'Fechar busca':'Abrir busca');
+  if(aberta&&focar)document.getElementById('gsearch').focus();
+}
+
+const ATALHOS=[['dashboard','📊','Início'],['minhas','👤','Minhas ações'],['reunioes','🗓️','Reuniões'],['metas','🎯','Metas']];
+function renderBarraInferior(){
+  const barra=document.getElementById('barra-inferior');
+  if(!barra)return;
+  const atual={projeto:'projetos',reuniao:'reunioes'}[state.view]||state.view;
+  const atrasadas=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
+  const noMenu=!ATALHOS.some(([k])=>k===atual);
+  barra.innerHTML=ATALHOS.map(([k,i,t])=>`<button type="button" class="${atual===k?'on':''}" ${atual===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span class="icone" aria-hidden="true">${i}${k==='minhas'&&atrasadas?`<span class="cnt">${atrasadas}</span>`:''}</span><span>${t}</span></button>`).join('')+
+    `<button type="button" class="${noMenu?'on':''}" onclick="alternarMenu(true)" aria-label="Mais opções do menu"><span class="icone" aria-hidden="true">☰</span><span>Mais</span></button>`;
+}
+
+function fecharMenusSuspensos(excecao){
+  document.querySelectorAll('details.menu-conta[open],details.mais-acoes[open]').forEach(menu=>{if(menu!==excecao)menu.open=false});
+}
+document.addEventListener('click',event=>fecharMenusSuspensos(event.target.closest('details')));
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  const aberto=document.querySelector('details.menu-conta[open],details.mais-acoes[open]');
+  if(aberto){aberto.open=false;aberto.querySelector('summary').focus()}
+});
+
+/* Cabeçalho das telas: ação principal flutuante, ações secundárias em menu, períodos sem quebra */
+function adaptarCabecalho(view){
+  const head=view.querySelector('.head');
+  if(!head)return;
+  const seta=botao=>botao?.tagName==='BUTTON'&&['‹','›'].includes(botao.textContent.trim());
+  head.querySelectorAll(':scope>button').forEach(botao=>{
+    const meio=botao.nextElementSibling,fim=meio?.nextElementSibling;
+    if(botao.textContent.trim()!=='‹'||meio?.tagName!=='B'||!seta(fim))return;
+    const grupo=document.createElement('span');
+    grupo.className='navegador-periodo';
+    botao.before(grupo);
+    grupo.append(botao,meio,fim);
+  });
+  const principal=[...head.querySelectorAll(':scope>.btn.pri')].find(botao=>botao.textContent.trim().startsWith('+'));
+  if(principal)principal.classList.add('acao-flutuante');
+  const secundarias=[...head.querySelectorAll(':scope>button.btn:not(.pri)')].filter(botao=>!seta(botao)&&botao.textContent.trim()!=='Hoje');
+  if(secundarias.length<2)return;
+  const menu=document.createElement('details');
+  menu.className='mais-acoes oculto-desktop';
+  menu.innerHTML='<summary class="btn">⋯ Mais ações</summary>';
+  const lista=document.createElement('div');
+  lista.className='menu-suspenso';
+  lista.setAttribute('role','menu');
+  for(const botao of secundarias){
+    const copia=botao.cloneNode(true);
+    copia.setAttribute('role','menuitem');
+    copia.addEventListener('click',()=>{menu.open=false});
+    lista.append(copia);
+    botao.classList.add('oculto-movel');
+  }
+  menu.append(lista);
+  head.append(menu);
+}
+
+/* Abas com rolagem: sinaliza o conteúdo escondido e mostra a aba ativa */
+function adaptarAbas(root){
+  root.querySelectorAll('.tabs').forEach(abas=>{
+    const marcar=()=>{
+      const resto=abas.scrollWidth-abas.clientWidth;
+      abas.classList.toggle('tem-antes',abas.scrollLeft>4);
+      abas.classList.toggle('tem-depois',resto-abas.scrollLeft>4);
+    };
+    abas.addEventListener('scroll',marcar,{passive:true});
+    const ativa=abas.querySelector('.on');
+    if(ativa&&abas.scrollWidth>abas.clientWidth)abas.scrollLeft=ativa.offsetLeft-(abas.clientWidth-ativa.offsetWidth)/2;
+    requestAnimationFrame(marcar);
+  });
+}
+
+/* Matriz de metas: começa no mês atual no celular */
+function adaptarMetas(view){
+  if(!viewportMovel.matches)return;
+  const atual=view.querySelector('.mgrid thead th[style*="--brand"]');
+  const moldura=atual?.closest('.tabela-adaptada');
+  if(!moldura)return;
+  const primeira=moldura.querySelector('thead th');
+  requestAnimationFrame(()=>{moldura.scrollLeft=Math.max(0,atual.offsetLeft-primeira.offsetWidth-8)});
+}
+
+const SEMANA=['dom','seg','ter','qua','qui','sex','sáb'],MESES_CURTOS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function dataAgenda(iso){
+  const data=parse(iso);
+  const texto=SEMANA[data.getDay()]+', '+data.getDate()+' '+MESES_CURTOS[data.getMonth()];
+  return iso===HOJE?'Hoje · '+texto:texto;
+}
+
+function definirPct(valor){
+  const campo=document.querySelector('#fa [name=pct]');
+  if(!campo)return;
+  campo.value=valor;
+  document.getElementById('pctV').textContent=valor+'%';
+}
+
+/* Toque em avatar mostra o nome, já que o title não aparece em telas de toque */
+document.addEventListener('click',event=>{
+  const avatar=event.target.closest('.av[title]');
+  if(!avatar||!matchMedia('(pointer:coarse)').matches)return;
+  if(avatar.closest('.menu-conta summary,.chip,.lg-box'))return;
+  const vizinho=avatar.nextElementSibling;
+  if(vizinho&&vizinho.textContent.trim()===avatar.title)return;
+  const grupo=avatar.parentElement.querySelectorAll(':scope>.av[title]');
+  const nomes=[...(grupo.length>1?grupo:[avatar])].map(item=>item.title);
+  event.stopPropagation();
+  toast(nomes.join(', '));
 },true);

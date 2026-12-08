@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icone-180.png">
 <title>Painel de Gestão</title>
 <script>
 const chaveTema='painel.tema';
@@ -248,13 +252,16 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
   <div class="main">
     <header class="top">
       <button type="button" class="btn mobile-only mobile-icon" id="menu-botao" aria-label="Abrir menu" aria-controls="side" aria-expanded="false" onclick="alternarMenu(true)">☰</button>
-      <div class="grow"><input type="search" id="gsearch" placeholder="Buscar projetos, reuniões e ações…" style="max-width:420px" aria-label="Busca global" oninput="agendarBuscaGlobal(this.value)"></div>
+      <div class="top-titulo mobile-only" id="top-titulo" aria-hidden="true"></div>
+      <button type="button" class="btn mobile-only mobile-icon" id="busca-botao" aria-label="Abrir busca" aria-controls="gsearch" aria-expanded="false" onclick="alternarBusca()">🔍</button>
+      <div class="grow"><input type="search" id="gsearch" enterkeyhint="search" placeholder="Buscar projetos, reuniões e ações…" style="max-width:420px" aria-label="Busca global" oninput="agendarBuscaGlobal(this.value)"></div>
       <div class="bell"><button class="btn" onclick="toggleDrop(event)" title="Notificações">🔔<span class="n" id="bellN"></span></button><div class="drop" id="drop"></div></div>
-      <button type="button" class="btn tema-toggle" aria-label="Modo escuro" aria-pressed="false" title="Alternar tema" onclick="alternarTema()"><span class="tema-lua" aria-hidden="true">☾</span><span class="tema-sol" aria-hidden="true">☀</span></button>
+      <button type="button" class="btn tema-toggle oculto-movel" aria-label="Modo escuro" aria-pressed="false" title="Alternar tema" onclick="alternarTema()"><span class="tema-lua" aria-hidden="true">☾</span><span class="tema-sol" aria-hidden="true">☀</span></button>
       <div class="who" id="whoBox"></div>
     </header>
     <main class="content" id="view"></main>
   </div>
+  <nav class="barra-inferior mobile-only" id="barra-inferior" aria-label="Atalhos"></nav>
 </div>
 <div class="ov" id="ov" onmousedown="if(event.target===this)fecharModal()"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -519,13 +526,14 @@ function renderSide(){
 function renderWho(){
   const me=ME();
   document.getElementById('whoBox').innerHTML=`${av(me.id)}<div class="who-name"><div style="font-weight:600;line-height:1.1">${esc(me.nome)}</div><div class="small muted">${esc(me.perfil)}</div></div>
-  <button class="btn sm" onclick="alterarMinhaSenha()" title="Alterar minha senha">🔑</button><button class="btn sm" onclick="sair()">Sair ⇥</button>`;
+  <button class="btn sm oculto-movel" onclick="alterarMinhaSenha()" title="Alterar minha senha">🔑</button><button class="btn sm oculto-movel" onclick="sair()">Sair ⇥</button>
+  <details class="menu-conta mobile-only"><summary class="btn mobile-icon" aria-label="Minha conta">${av(me.id)}</summary><div class="menu-suspenso" role="menu"><div class="menu-conta-nome"><b>${esc(me.nome)}</b><div class="small muted">${esc(me.perfil)}</div></div><button type="button" class="btn" role="menuitem" onclick="alternarTema()"><span class="tema-lua" aria-hidden="true">☾</span><span class="tema-sol" aria-hidden="true">☀</span> Alternar tema</button><button type="button" class="btn" role="menuitem" onclick="alterarMinhaSenha()">🔑 Alterar minha senha</button><button type="button" class="btn" role="menuitem" onclick="sair()">Sair ⇥</button></div></details>`;
 }
 function render(){
   const lg=document.getElementById('login'),app=document.querySelector('.app');
   if(!logado()){app.style.display='none';lg.style.display='flex';if(pendingUser)telaTrocaSenha(pendingUser);else telaLogin();rotularControles(lg);return}
   lg.style.display='none';app.style.display='';
-  renderSide();renderWho();renderBell();
+  renderSide();renderWho();renderBell();renderBarraInferior();
   const v=VIEWS[state.view]||VIEWS.dashboard;
   document.getElementById('view').innerHTML=v();
   if(state.view==='acoes'&&state.acaoModo==='kanban')bindKanban();
@@ -872,17 +880,17 @@ function abrirAcao(id,preset){
     <label class="f"><span><span class="tag">POR QUÊ</span>Justificativa</span><textarea name="porque" ${dis} style="min-height:60px">${esc(a.porque)}</textarea></label>
     <label class="f"><span><span class="tag">COMO</span>Método / passos</span><textarea name="como" ${dis} style="min-height:60px">${esc(a.como)}</textarea></label>
     <label class="f"><span><span class="tag">ONDE</span>Local / área</span><input name="onde" value="${esc(a.onde)}" ${dis}></label>
-    <label class="f"><span><span class="tag">QUANTO</span>Custo estimado</span><input name="quanto" value="${esc(a.quanto)}" ${dis} placeholder="Ex.: R$ 5.000"></label>
+    <label class="f"><span><span class="tag">QUANTO</span>Custo estimado</span><input name="quanto" value="${esc(a.quanto)}" ${dis} inputmode="decimal" placeholder="Ex.: 5.000"></label>
     <label class="f"><span><span class="tag">QUEM</span>Responsável *</span><select name="quem" ${dis||(!isMgr()&&!nova?'disabled':'')}>${optU(a.quem,'Selecione…')}</select></label>
-    <label class="f"><span><span class="tag">QUANDO</span>Prazo *</span><input type="date" name="quando" value="${a.quando}" ${nova?'':'disabled'}>${nova?'':'<span class="small muted" style="font-size:11.5px">Para mudar o prazo, use a aba "Prazo" (o motivo fica registrado).</span>'}</label>
+    <label class="f"><span><span class="tag">QUANDO</span>Prazo *</span><input type="date" name="quando" value="${a.quando}" ${nova?'':'disabled'}>${nova?'':'<span class="small muted">Para mudar o prazo, use a aba "Prazo" (o motivo fica registrado).</span>'}</label>
   </div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
   <div class="grid g3">
     <label class="f">Origem *<select name="origem" ${dis} onchange="trocarOrigem(this.value)">${opts(['Projeto','Reunião','Avulsa'],a.origem)}</select></label>
     <label class="f" id="oP" style="${a.origem==='Avulsa'?'display:none':''}">Projeto ${a.origem==='Projeto'?'*':'(opcional)'}<select name="projetoId" ${dis}>${optP(a.projetoId,'—')}</select></label>
     <label class="f" id="oR" style="${a.origem!=='Reunião'?'display:none':''}">Reunião *<select name="reuniaoId" ${dis}>${optR(a.reuniaoId,'—')}</select></label>
     <label class="f">Prioridade<select name="prioridade" ${dis}>${opts(PRIOS,a.prioridade)}</select></label>
-    <label class="f">Status ${!nova&&s==='Atrasada'?'<span class="badge b-red" style="font-size:10px">ATRASADA</span>':''}<select name="status" ${dis}>${opts(ST_ACAO,a.status)}</select></label>
-    <label class="f">% de conclusão: <b id="pctV">${a.pct}%</b><input type="range" name="pct" min="0" max="100" step="5" value="${a.pct}" ${dis} oninput="document.getElementById('pctV').textContent=this.value+'%'"></label>
+    <label class="f">Status ${!nova&&s==='Atrasada'?'<span class="badge b-red">ATRASADA</span>':''}<select name="status" ${dis}>${opts(ST_ACAO,a.status)}</select></label>
+    <label class="f">% de conclusão: <b id="pctV">${a.pct}%</b><input type="range" name="pct" min="0" max="100" step="5" value="${a.pct}" ${dis} oninput="document.getElementById('pctV').textContent=this.value+'%'">${dis?'':`<span class="pct-rapido">${[0,25,50,75,100].map(v=>`<button type="button" class="btn sm" onclick="definirPct(${v})">${v}%</button>`).join('')}</span>`}</label>
   </div></form>`;
   if(t==='prazo'&&!nova)body=`<div class="grid g2"><div><h3>Prazo atual</h3><div style="font-size:22px;font-weight:700">${br(a.quando)}</div><div class="small ${s==='Atrasada'?'pill-late':'muted'}">${s==='Atrasada'?(-daysTo(a.quando))+' dia(s) de atraso':aberta(a)?'faltam '+daysTo(a.quando)+' dia(s)':s}</div></div>
     ${ed&&aberta(a)?`<div class="card" style="background:var(--soft)"><h3>Reprogramar prazo</h3><label class="f">Novo prazo<input type="date" id="rpD" value="${a.quando>HOJE?a.quando:D(7)}"></label><label class="f" style="margin-top:8px">Motivo (obrigatório)<textarea id="rpM" style="min-height:60px" placeholder="Por que o prazo precisa mudar?"></textarea></label><button class="btn pri" style="margin-top:10px" onclick="reprogramar('${a.id}')">Reprogramar</button></div>`:''}</div>
@@ -1224,7 +1232,7 @@ async function entrar(){
 }
 function iniciarSessao(result){
   usarSessao(result);state.view='dashboard';state.id=null;state.tab='geral';render();
-  if(currentUid)toast(`Bem-vindo(a), ${ME().nome.split(' ')[0]}!`);
+  if(currentUid&&!viewportMovel.matches)toast(`Bem-vindo(a), ${ME().nome.split(' ')[0]}!`);
 }
 function telaTrocaSenha(u,msg){
   document.getElementById('login').innerHTML=`<div class="lg-box">${controleTemaLogin()}<div class="lg-brand"><i>${esc(APP_SIGLA)}</i><div style="font-weight:800;font-size:20px">${esc(APP_NOME)}</div></div>
