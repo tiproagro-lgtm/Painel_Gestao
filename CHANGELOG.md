@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 · não publicada
+
+- A aba Departamentos agora agrupa tudo por departamento: cada cartão mostra as áreas, as pessoas, os projetos ativos, as próximas reuniões, as ações abertas e atrasadas e os indicadores.
+- Ao abrir um departamento, as abas Resumo, Projetos, Reuniões (próximas e anteriores), Ações (em aberto ou todas), Indicadores e Pessoas mostram os itens dele, com filtro por área / setor.
+- Regra: a pessoa pertence ao departamento da sua área. Projetos e reuniões entram nos departamentos do responsável, da equipe, do organizador e dos participantes; ações, no departamento de quem é responsável; indicadores, no departamento da sua área.
+- Pessoas sem área, ou em áreas sem departamento, aparecem em "Sem departamento".
+- O banco não muda nesta versão.
+
 ## 1.6.1 · não publicada
 
 - Equipe do projeto e participantes da reunião começam recolhidos: aparece só um resumo com os escolhidos (por exemplo, "Ana Ribeiro, Bruno Costa e mais 3") e o total. Ao clicar, a lista abre.

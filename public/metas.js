@@ -197,6 +197,6 @@ function exportarMetas(){
   baixarTexto('metas-'+year+'.csv',[header.map(csvCell),...rows].map(row=>row.join(';')).join('\r\n'));
   toast('Planilha de metas exportada');
 }
-Object.assign(window,{ MT,vMetas,abrirCelula,salvarCelula,marcarEtapa,planoDaMeta,abrirIndicador,
+Object.assign(window,{ MT,mKey,stMeta,ST_META,vMetas,abrirCelula,salvarCelula,marcarEtapa,planoDaMeta,abrirIndicador,
   formIndicador,salvarIndicador,arquivarIndicador,exportarMetas });
 carregarPortal();
