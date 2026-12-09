@@ -255,3 +255,64 @@ function appended(old, current) {
 function prepended(old, current) {
   return same(old, current.slice(current.length - old.length));
 }
+
+// 1.8.0: o perfil Membro só recebe os projetos, reuniões e ações com que tem vínculo.
+// Projeto: responsável, equipe ou responsável por alguma ação do projeto.
+// Reunião: organizador, participante ou responsável por alguma ação da reunião.
+// Ação: responsável, quem criou, ou ação de um projeto/reunião visível.
+export const restricted = (user) => user.perfil === 'Membro';
+const filtered = ['projetos', 'reunioes', 'acoes'];
+
+export function visibleIds(state, user) {
+  const uid = user.id;
+  const own = state.acoes.filter((action) => action.quem === uid);
+  const projetos = new Set(state.projetos.filter((project) => project.responsavel === uid ||
+    project.equipe.includes(uid) || own.some((action) => action.projetoId === project.id)).map((project) => project.id));
+  const reunioes = new Set(state.reunioes.filter((meeting) => meeting.organizador === uid ||
+    meeting.participantes.some((person) => person.uid === uid) ||
+    own.some((action) => action.reuniaoId === meeting.id)).map((meeting) => meeting.id));
+  const acoes = new Set(state.acoes.filter((action) => action.quem === uid || action.criadoPor === uid ||
+    projetos.has(action.projetoId) || reunioes.has(action.reuniaoId)).map((action) => action.id));
+  return { projetos, reunioes, acoes };
+}
+
+export function visibleState(state, user) {
+  if (!restricted(user)) return state;
+  const ids = visibleIds(state, user);
+  const view = { ...state };
+  for (const name of filtered) view[name] = state[name].filter((row) => ids[name].has(row.id));
+  return view;
+}
+
+// Recoloca nos dados enviados por um Membro os itens que ele não recebeu, nas posições originais.
+export function mergeHidden(state, data, user) {
+  if (!restricted(user) || !record(data)) return data;
+  const ids = visibleIds(state, user);
+  for (const name of filtered) {
+    if (!Array.isArray(data[name])) continue;
+    if (data[name].some((row) => record(row) && state[name].some((item) => item.id === row.id && !ids[name].has(item.id)))) deny();
+    // Cada item oculto volta logo depois do item que o antecedia no servidor (ou antes do primeiro já conhecido).
+    const rows = [...data[name]];
+    const known = new Set(state[name].map((row) => row.id));
+    let previous = null;
+    for (const row of state[name]) {
+      if (ids[name].has(row.id)) {
+        if (rows.some((item) => item?.id === row.id)) previous = row.id;
+        continue;
+      }
+      const first = rows.findIndex((item) => known.has(item?.id));
+      const at = previous === null ? (first < 0 ? rows.length : first) : rows.findIndex((item) => item?.id === previous) + 1;
+      rows.splice(at, 0, row);
+      previous = row.id;
+    }
+    data[name] = rows;
+  }
+  return data;
+}
+
+export function canReadAttachment(state, user, fileId) {
+  if (!restricted(user)) return true;
+  const ids = visibleIds(state, user);
+  return state.projetos.some((project) => ids.projetos.has(project.id) && project.anexos.some((file) => file.arquivoId === fileId)) ||
+    state.acoes.some((action) => ids.acoes.has(action.id) && action.evidencias.some((file) => file.arquivoId === fileId));
+}
