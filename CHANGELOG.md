@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 · não publicada
+
+- Nova aba "Pasta Segura" (menu Pessoas), com três seções: Tarefas, Lembretes e Anotações.
+- Privacidade: cada pessoa vê e altera só os próprios itens, em qualquer perfil, inclusive Administrador. O servidor envia a cada sessão apenas a pasta do próprio usuário e recusa editar ou excluir item de outra pessoa, mesmo sabendo o código dele.
+- Tarefas: adicione com Enter, com prazo opcional; marque como feita, renomeie direto na lista, edite o prazo, exclua e limpe as concluídas. Atrasadas aparecem em vermelho e as do dia, em destaque.
+- Lembretes: título, data, hora e detalhes. Ficam agrupados em Vencidos, Hoje, Próximos e Concluídos; os vencidos podem ser adiados em 1 hora ou para amanhã no mesmo horário.
+- Avisos: lembretes vencidos e tarefas atrasadas ou do dia entram no sino de notificações e no contador do menu. Com o Portal aberto, o lembrete que vence mostra um aviso na tela, e quem ativar os avisos do navegador recebe a notificação mesmo com o Portal em outra aba.
+- Anotações: título e texto livre (até 20 mil caracteres), busca, fixar no topo e data da última edição.
+- Limites: até 500 itens de cada tipo por pessoa. Ao excluir um usuário, a pasta dele é apagada junto.
+- Banco: nova tabela `pasta_segura`, criada automaticamente ao iniciar. Os dados existentes não mudam, e a 1.9.0 continua funcionando com o banco (ela só ignora a tabela nova).
+
 ## 1.9.0 · não publicada
 
 - Nova aba "Checklist" no plano de ação: cadastre as tarefas da ação, marque cada uma ao concluir, renomeie, reordene (↑ ↓) e remova. A aba mostra o contador (ex.: "Checklist (3/5)") e a barra de progresso.

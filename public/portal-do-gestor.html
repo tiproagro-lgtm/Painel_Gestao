@@ -307,6 +307,49 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 .ck-novo{display:flex;gap:8px;margin-top:12px}
 .ck-sugestao{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px}
 @media (max-width:767px){.ck-item{flex-wrap:wrap;column-gap:6px}.ck-item .ck-txt{flex:1 1 0}.ck-item input.ck-txt{padding:6px 4px}.ck-item .ck-por{order:5;flex-basis:100%;padding-left:26px;margin-top:-4px;white-space:normal}.ck-item .ck-bts button{min-width:32px;min-height:36px;padding:4px}}
+/* Pasta Segura (1.10.0) */
+.ps-aviso{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--green-s);color:var(--green);font-size:13px;margin-bottom:16px}
+.ps-lista{margin:0}
+.ps-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ps-item:last-child{border-bottom:0}
+.ps-item input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--green);cursor:pointer}
+.ps-item .ps-corpo{flex:1;min-width:0}
+.ps-item input.ps-txt{width:100%;border-color:transparent;background:transparent;padding:6px 8px}
+.ps-item input.ps-txt:hover,.ps-item input.ps-txt:focus{border-color:var(--line);background:var(--panel)}
+.ps-item.feita .ps-txt,.ps-item.feita .ps-tit{text-decoration:line-through;color:var(--muted)}
+.ps-item .ps-tit{font-weight:600;overflow-wrap:anywhere}
+.ps-item .ps-det{font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ps-item .ps-quando{font-size:12px;white-space:nowrap;text-align:right}
+.ps-bts{display:flex;gap:2px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.ps-bts button{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 7px;border-radius:6px;font:inherit;font-size:13px;line-height:1.2}
+.ps-bts button:hover{background:var(--soft);color:var(--ink)}
+.ps-novo{display:flex;gap:8px;margin-bottom:12px}
+.ps-novo input[type=date]{width:auto}
+.ps-novo .btn{flex:none}
+.ps-grupo{margin-bottom:16px}
+.ps-grupo.vencido{border-left:4px solid var(--red)}
+.ps-grupo.hoje{border-left:4px solid var(--amber)}
+.ps-feitas summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
+.ps-notas{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.ps-nota{display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:140px;position:relative}
+.ps-nota.fixada{border-top:3px solid var(--accent)}
+.ps-nota h3{margin:0;font-size:15px;padding-right:28px;overflow-wrap:anywhere}
+.ps-nota .ps-txt-nota{flex:1;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+.ps-nota .ps-pin{position:absolute;top:10px;right:10px;border:0;background:none;cursor:pointer;font-size:15px;opacity:.35;padding:2px}
+.ps-nota.fixada .ps-pin,.ps-nota .ps-pin:hover{opacity:1}
+.ps-busca{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+.ps-busca input{max-width:340px}
+@media (max-width:767px){
+  .ps-item{flex-wrap:wrap;column-gap:6px}
+  .ps-item .ps-corpo{flex:1 1 calc(100% - 34px)}
+  .ps-item .ps-quando{order:5;flex:1;text-align:left;padding-left:26px;white-space:normal}
+  .ps-item .ps-bts{order:6;margin-left:auto}
+  .ps-bts button{min-width:34px;min-height:36px}
+  .ps-novo{flex-wrap:wrap}.ps-novo input:first-child{flex-basis:100%}.ps-novo input[type=date]{flex:1}
+  .ps-busca input{max-width:none}
+  .ps-notas{grid-template-columns:1fr}
+}
+.cnt-tab{display:inline-block;background:var(--red);color:var(--panel);border-radius:10px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;margin-left:2px}
 </style>
 <link rel="stylesheet" href="/responsivo.css">
 </head>
@@ -587,12 +630,12 @@ function timeline(h){return h&&h.length?`<div class="timeline">${h.map(x=>`<div 
 const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'cards',reuTab:'proximas',dashProj:'',cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()},
   f:{q:'',projeto:'',quem:'',origem:'',reuniao:'',status:'',de:'',ate:''},fp:{q:'',status:''},modalTab:'w'};
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';fecharModal();render();window.scrollTo(0,0)}
-const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
+const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
-    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}</button>`).join('')+
+    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
     `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
 }
 function renderWho(){
@@ -610,6 +653,7 @@ function render(){
   document.getElementById('view').innerHTML=v();
   if(state.view==='acoes'&&state.acaoModo==='kanban')bindKanban();
   adaptarTela(document.getElementById('view'));
+  if(psUid!==currentUid)setTimeout(psVerificar,1200);
 }
 
 /* ===================== Notificações ===================== */
@@ -624,7 +668,7 @@ function notifs(){
     if(r.data>=HOJE&&daysTo(r.data)<=14)out.push({k:'conv'+r.id,ic:'📨',t:`Convite: ${br(r.data)} às ${r.hora}`,d:r.titulo,f:`go('reuniao','${r.id}')`});
     if(r.ataEnviada&&daysTo(r.ataEnviada)>=-7)out.push({k:'ata'+r.id,ic:'📝',t:'Ata publicada',d:r.titulo,f:`go('reuniao','${r.id}')`});
   });
-  return out;
+  return [...out,...psNotifs()];
 }
 function renderBell(){const n=notifs().filter(x=>!db.lidas.includes(x.k)).length;const e=document.getElementById('bellN');e.textContent=n||'';e.style.display=n?'':'none';if(document.getElementById('drop').classList.contains('on'))fillDrop()}
 function fillDrop(){const ns=notifs();document.getElementById('drop').innerHTML=`<div style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><b style="flex:1">Notificações</b><a class="small" onclick="marcarLidas()">Marcar todas como lidas</a></div>`+
@@ -1627,7 +1671,171 @@ async function resetar(){
     telaLogin('Dados de exemplo restaurados.','ok');
   });
 }
-const VIEWS={dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+/* ===================== Pasta Segura (1.10.0) ===================== */
+// Tarefas, lembretes e anotações pessoais. O servidor só envia e só altera os itens da própria pessoa.
+const PS=()=>db.pasta||[];
+const psDoTipo=t=>PS().filter(i=>i.tipo===t);
+const pad2=n=>String(n).padStart(2,'0');
+function agoraLocal(){const d=new Date();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
+const hojeLocal=()=>agoraLocal().slice(0,10);
+const psHora=q=>`${br(q)} às ${q.slice(11,16)}`;
+const psQuandoTxt=q=>{const d=q.slice(0,10),h=hojeLocal();const amanha=(()=>{const x=new Date();x.setDate(x.getDate()+1);return `${x.getFullYear()}-${pad2(x.getMonth()+1)}-${pad2(x.getDate())}`})();
+  return (d===h?'Hoje':d===amanha?'Amanhã':br(d))+' às '+q.slice(11,16)};
+const lemVencido=i=>!i.concluido&&i.quando<=agoraLocal();
+const tarAtrasada=i=>!i.feita&&i.prazo&&i.prazo<hojeLocal();
+const tarHoje=i=>!i.feita&&i.prazo===hojeLocal();
+function psPendencias(){return psDoTipo('lembrete').filter(lemVencido).length+psDoTipo('tarefa').filter(i=>tarAtrasada(i)||tarHoje(i)).length}
+function psNotifs(){
+  const out=[];
+  psDoTipo('lembrete').filter(lemVencido).forEach(i=>out.push({k:'lem'+i.id+i.quando.replace(/\D/g,''),ic:'🔔',t:`Lembrete · ${psQuandoTxt(i.quando)}`,d:i.titulo,f:"irPasta('lembretes')"}));
+  psDoTipo('tarefa').filter(i=>tarAtrasada(i)||tarHoje(i)).forEach(i=>out.push({k:'tpe'+i.id+i.prazo.replace(/\D/g,''),ic:'☑',t:tarHoje(i)?'Tarefa pessoal para hoje':`Tarefa pessoal atrasada (${br(i.prazo)})`,d:i.texto,f:"irPasta('tarefas')"}));
+  return out;
+}
+function irPasta(tab){state.pastaTab=tab;go('pasta')}
+
+async function psEnviar(op,body){
+  let ok=false;
+  await conta(async()=>{
+    const r=await api('/api/pasta/'+op,body);
+    db.pasta=r.pasta;confirmed.pasta=structuredClone(r.pasta);ok=true;
+  });
+  if(ok){psAvisados=new Set([...psAvisados,...psDoTipo('lembrete').filter(lemVencido).map(i=>i.id+i.quando)])}
+  render();
+  return ok;
+}
+const psItem=id=>PS().find(i=>i.id===id);
+const psSalvar=item=>psEnviar('salvar',{item});
+async function psExcluir(id,pergunta){if(pergunta&&!confirm(pergunta))return false;const ok=await psEnviar('excluir',{id});if(ok)toast('Item excluído.');return ok}
+const psCampos=(i,...k)=>Object.fromEntries(['id','tipo',...k].map(c=>[c,i[c]]));
+const psTarefa=i=>psCampos(i,'texto','feita','prazo');
+const psLembrete=i=>psCampos(i,'titulo','texto','quando','concluido');
+const psNota=i=>psCampos(i,'titulo','texto','fixada');
+
+/* Tarefas */
+async function tarAdicionar(){
+  const t=document.getElementById('psTarTxt'),p=document.getElementById('psTarPrazo');
+  if(!t.value.trim()){t.focus();return}
+  if(await psSalvar({tipo:'tarefa',texto:t.value.trim(),feita:false,prazo:p.value||''}))document.getElementById('psTarTxt')?.focus();
+}
+const tarMarcar=(id,v)=>psSalvar({...psTarefa(psItem(id)),feita:v});
+function tarRenomear(id,el){const i=psItem(id),v=el.value.trim();if(!v){el.value=i.texto;return}if(v!==i.texto)psSalvar({...psTarefa(i),texto:v})}
+function tarEditar(id){const i=psItem(id);
+  abrirModal('Editar tarefa',`<form id="fm" class="grid g2" onsubmit="event.preventDefault();tarGravar('${id}')"><label class="f full">Tarefa *<input name="texto" maxlength="300" required value="${esc(i.texto)}"></label>
+  <label class="f">Prazo<input name="prazo" type="date" value="${i.prazo||''}"></label></form>`,
+  `<button class="btn" style="margin-right:auto;color:var(--red)" onclick="psExcluir('${id}','Excluir esta tarefa?').then(ok=>ok&&fecharModal())">Excluir</button><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="tarGravar('${id}')">Salvar</button>`)}
+async function tarGravar(id){const f=document.getElementById('fm');if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
+  if(await psSalvar({...psTarefa(psItem(id)),texto:d.texto.trim(),prazo:d.prazo||''}))fecharModal()}
+async function tarLimparFeitas(){const f=psDoTipo('tarefa').filter(i=>i.feita);if(!f.length||!confirm(`Excluir ${f.length} tarefa(s) concluída(s)?`))return;
+  for(const i of f){if(!await psEnviar('excluir',{id:i.id}))return}toast('Tarefas concluídas excluídas.')}
+function tarLinha(i){
+  const pr=i.prazo?(tarAtrasada(i)?`<span class="pill-late">${br(i.prazo)} · atrasada</span>`:tarHoje(i)?'<span class="pill-soon">Hoje</span>':`<span class="muted">${br(i.prazo)}</span>`):'';
+  return `<div class="ps-item${i.feita?' feita':''}"><input type="checkbox" ${i.feita?'checked':''} aria-label="${i.feita?'Reabrir':'Concluir'} tarefa" onchange="tarMarcar('${i.id}',this.checked)">
+    <div class="ps-corpo"><input class="ps-txt" value="${esc(i.texto)}" maxlength="300" aria-label="Tarefa" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onchange="tarRenomear('${i.id}',this)"></div>
+    ${pr?`<span class="ps-quando">${pr}</span>`:''}
+    <span class="ps-bts"><button type="button" title="Editar tarefa e prazo" aria-label="Editar tarefa" onclick="tarEditar('${i.id}')">✎</button><button type="button" title="Excluir" aria-label="Excluir tarefa" onclick="psExcluir('${i.id}','Excluir esta tarefa?')">🗑</button></span></div>`;
+}
+function psTarefas(){
+  const l=psDoTipo('tarefa'),ab=l.filter(i=>!i.feita).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')||a.criado-b.criado),ok=l.filter(i=>i.feita).sort((a,b)=>b.atualizado-a.atualizado);
+  const feitas=l.length-ab.length,p=l.length?Math.round(feitas/l.length*100):0;
+  return `<div class="card"><div class="ps-novo"><input id="psTarTxt" maxlength="300" placeholder="Nova tarefa… (Enter para adicionar)" onkeydown="if(event.key==='Enter'){event.preventDefault();tarAdicionar()}"><input id="psTarPrazo" type="date" title="Prazo (opcional)" aria-label="Prazo (opcional)"><button class="btn pri" onclick="tarAdicionar()">Adicionar</button></div>
+    ${l.length?`<div class="ck-resumo"><b>${feitas} de ${l.length}</b><span class="small muted">tarefas feitas</span>${bar(p,p===100?HEX.green:'')}<span class="small">${p}%</span></div>`:''}
+    <div class="ps-lista">${ab.map(tarLinha).join('')||`<div class="empty">${l.length?'Tudo feito por aqui. 🎉':'Nenhuma tarefa ainda. Escreva acima e tecle Enter.'}</div>`}</div>
+    ${ok.length?`<details class="ps-feitas" ${state.psFeitas?'open':''} ontoggle="state.psFeitas=this.open"><summary>Concluídas (${ok.length})</summary><div class="ps-lista">${ok.map(tarLinha).join('')}</div><button class="btn sm" style="margin-top:8px" onclick="tarLimparFeitas()">Excluir concluídas</button></details>`:''}</div>`;
+}
+
+/* Lembretes */
+function lemAbrir(id){
+  const i=id?psItem(id):{titulo:'',texto:'',quando:(()=>{const d=new Date(Date.now()+60*60*1000);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:00`})()};
+  abrirModal(id?'Editar lembrete':'Novo lembrete',`<form id="fm" class="grid g2" onsubmit="event.preventDefault();lemGravar('${id||''}')"><label class="f full">Lembrar de *<input name="titulo" maxlength="200" required value="${esc(i.titulo)}" placeholder="Ex.: Ligar para o fornecedor"></label>
+    <label class="f">Data *<input name="data" type="date" required value="${i.quando.slice(0,10)}"></label><label class="f">Hora *<input name="hora" type="time" required value="${i.quando.slice(11,16)}"></label>
+    <label class="f full">Detalhes<textarea name="texto" maxlength="2000" style="min-height:80px">${esc(i.texto)}</textarea></label></form>`,
+  `${id?`<button class="btn" style="margin-right:auto;color:var(--red)" onclick="psExcluir('${id}','Excluir este lembrete?').then(ok=>ok&&fecharModal())">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="lemGravar('${id||''}')">Salvar</button>`);
+  if(!id)document.querySelector('#fm [name=titulo]')?.focus()}
+async function lemGravar(id){const f=document.getElementById('fm');if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
+  const base=id?psLembrete(psItem(id)):{tipo:'lembrete'};const quando=`${d.data}T${d.hora.slice(0,5)}`;
+  if(await psSalvar({...base,titulo:d.titulo.trim(),texto:d.texto,quando,concluido:id&&quando===psItem(id).quando?psItem(id).concluido:false})){fecharModal();toast(id?'Lembrete atualizado.':`Lembrete criado para ${psQuandoTxt(quando).toLowerCase()}.`)}}
+const lemMarcar=(id,v)=>psSalvar({...psLembrete(psItem(id)),concluido:v});
+function lemAdiar(id,modo){const i=psItem(id),d=new Date();
+  if(modo==='1h')d.setTime(d.getTime()+60*60*1000);else{d.setDate(d.getDate()+1);d.setHours(Number(i.quando.slice(11,13)),Number(i.quando.slice(14,16)))}
+  const q=`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  psSalvar({...psLembrete(i),quando:q,concluido:false}).then(ok=>ok&&toast(`Adiado para ${psQuandoTxt(q).toLowerCase()}.`))}
+function lemLinha(i){const v=lemVencido(i);
+  return `<div class="ps-item${i.concluido?' feita':''}"><input type="checkbox" ${i.concluido?'checked':''} aria-label="${i.concluido?'Reabrir':'Concluir'} lembrete" onchange="lemMarcar('${i.id}',this.checked)">
+    <div class="ps-corpo" style="cursor:pointer" onclick="lemAbrir('${i.id}')"><div class="ps-tit">${esc(i.titulo)}</div>${i.texto?`<div class="ps-det">${esc(i.texto)}</div>`:''}</div>
+    <span class="ps-quando ${v?'pill-late':i.quando.slice(0,10)===hojeLocal()&&!i.concluido?'pill-soon':'muted'}">🔔 ${psQuandoTxt(i.quando)}</span>
+    <span class="ps-bts">${v?`<button type="button" title="Lembrar daqui a 1 hora" onclick="lemAdiar('${i.id}','1h')">+1h</button><button type="button" title="Lembrar amanhã no mesmo horário" onclick="lemAdiar('${i.id}','dia')">Amanhã</button>`:''}<button type="button" title="Editar" aria-label="Editar lembrete" onclick="lemAbrir('${i.id}')">✎</button><button type="button" title="Excluir" aria-label="Excluir lembrete" onclick="psExcluir('${i.id}','Excluir este lembrete?')">🗑</button></span></div>`}
+function psLembretes(){
+  const l=psDoTipo('lembrete').sort((a,b)=>a.quando.localeCompare(b.quando)),h=hojeLocal();
+  const venc=l.filter(lemVencido),hoje=l.filter(i=>!i.concluido&&!lemVencido(i)&&i.quando.slice(0,10)===h),prox=l.filter(i=>!i.concluido&&i.quando.slice(0,10)>h),ok=l.filter(i=>i.concluido).reverse();
+  const grp=(t,arr,c)=>arr.length?`<div class="card ps-grupo ${c||''}"><h2>${t} <span class="muted small">(${arr.length})</span></h2><div class="ps-lista">${arr.map(lemLinha).join('')}</div></div>`:'';
+  const nav='Notification' in window&&Notification.permission==='default'?`<div class="ps-aviso" style="background:var(--soft);color:var(--ink)"><span class="grow">🔔 Quer receber o aviso do lembrete mesmo com o Portal em outra aba?</span><button class="btn sm" onclick="psPermitirAvisos()">Ativar avisos do navegador</button></div>`:'';
+  return nav+(l.length?grp('⛔ Vencidos',venc,'vencido')+grp('⏰ Hoje',hoje,'hoje')+grp('📅 Próximos',prox)+
+    (ok.length?`<div class="card"><details class="ps-feitas" ${state.psFeitas?'open':''} ontoggle="state.psFeitas=this.open"><summary>Concluídos (${ok.length})</summary><div class="ps-lista">${ok.map(lemLinha).join('')}</div></details></div>`:'')
+    +(venc.length+hoje.length+prox.length?'':'<div class="card"><div class="empty">Nenhum lembrete pendente.</div></div>')
+    :`<div class="card"><div class="empty">Nenhum lembrete ainda.<br><button class="btn pri" style="margin-top:12px" onclick="lemAbrir()">+ Novo lembrete</button></div></div>`);
+}
+async function psPermitirAvisos(){try{await Notification.requestPermission()}catch{}render()}
+
+/* Anotações */
+function notaAbrir(id){const i=id?psItem(id):{titulo:'',texto:'',fixada:false};
+  abrirModal(id?'Editar anotação':'Nova anotação',`<form id="fm" class="grid"><label class="f">Título<input name="titulo" maxlength="200" value="${esc(i.titulo)}"></label>
+    <label class="f">Anotação<textarea name="texto" maxlength="20000" style="min-height:260px">${esc(i.texto)}</textarea></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" name="fixada" ${i.fixada?'checked':''} style="width:auto"> 📌 Fixar no topo</label>
+    ${id?`<div class="small muted">Criada em ${new Date(i.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · editada em ${new Date(i.atualizado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</div>`:''}</form>`,
+  `${id?`<button class="btn" style="margin-right:auto;color:var(--red)" onclick="psExcluir('${id}','Excluir esta anotação?').then(ok=>ok&&fecharModal())">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="notaGravar('${id||''}')">Salvar</button>`);
+  if(!id)document.querySelector('#fm [name=titulo]')?.focus()}
+async function notaGravar(id){const f=document.getElementById('fm'),d=Object.fromEntries(new FormData(f));
+  if(!d.titulo.trim()&&!d.texto.trim()){toast('Escreva um título ou um texto.');return}
+  if(await psSalvar({...(id?psNota(psItem(id)):{tipo:'anotacao'}),titulo:d.titulo.trim(),texto:d.texto,fixada:Boolean(d.fixada)}))fecharModal()}
+const notaFixar=id=>{const i=psItem(id);psSalvar({...psNota(i),fixada:!i.fixada})};
+function psNotas(){
+  const q=(state.psBusca||'').trim().toLowerCase();
+  const l=psDoTipo('anotacao').filter(i=>!q||(i.titulo+' '+i.texto).toLowerCase().includes(q)).sort((a,b)=>(b.fixada-a.fixada)||b.atualizado-a.atualizado);
+  const total=psDoTipo('anotacao').length;
+  return `${total?`<div class="ps-busca"><input type="search" placeholder="Buscar nas anotações…" value="${esc(state.psBusca||'')}" aria-label="Buscar nas anotações" oninput="state.psBusca=this.value;clearTimeout(psNotas._t);psNotas._t=setTimeout(()=>{render();const e=document.querySelector('.ps-busca input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)"><span class="small muted">${l.length} de ${total}</span></div>`:''}
+  ${l.length?`<div class="ps-notas">${l.map(i=>`<div class="card ps-nota${i.fixada?' fixada':''}" role="button" tabindex="0" onclick="notaAbrir('${i.id}')" onkeydown="if(event.key==='Enter')notaAbrir('${i.id}')">
+    <button type="button" class="ps-pin" title="${i.fixada?'Desafixar':'Fixar no topo'}" aria-label="${i.fixada?'Desafixar':'Fixar'} anotação" onclick="event.stopPropagation();notaFixar('${i.id}')">📌</button>
+    ${i.titulo?`<h3>${esc(i.titulo)}</h3>`:''}<div class="ps-txt-nota">${esc(i.texto)}</div><div class="small muted">Editada em ${new Date(i.atualizado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</div></div>`).join('')}</div>`
+  :`<div class="card"><div class="empty">${total?'Nenhuma anotação encontrada.':'Nenhuma anotação ainda.<br><button class="btn pri" style="margin-top:12px" onclick="notaAbrir()">+ Nova anotação</button>'}</div></div>`}`;
+}
+
+function vPasta(){
+  const t=state.pastaTab||'tarefas';
+  const tar=psDoTipo('tarefa'),lem=psDoTipo('lembrete'),nt=psDoTipo('anotacao');
+  const tarAb=tar.filter(i=>!i.feita).length,venc=lem.filter(lemVencido).length,hoje=lem.filter(i=>!i.concluido&&!lemVencido(i)&&i.quando.slice(0,10)===hojeLocal()).length;
+  const novo={tarefas:`<button class="btn pri" onclick="document.getElementById('psTarTxt').focus()">+ Nova tarefa</button>`,lembretes:`<button class="btn pri" onclick="lemAbrir()">+ Novo lembrete</button>`,anotacoes:`<button class="btn pri" onclick="notaAbrir()">+ Nova anotação</button>`}[t];
+  const T=[['tarefas',`☑ Tarefas (${tarAb})`],['lembretes',`🔔 Lembretes${venc?` <span class="cnt-tab">${venc}</span>`:` (${lem.filter(i=>!i.concluido).length})`}`],['anotacoes',`📝 Anotações (${nt.length})`]];
+  return `<div class="head"><div class="grow"><h1>🔒 Pasta Segura</h1><div class="muted">Suas tarefas pessoais, lembretes e anotações</div></div>${novo}</div>
+  <div class="ps-aviso">🔒 <span>Só você vê o que está nesta pasta. Nenhum outro usuário, nem os administradores do Portal, tem acesso a estes itens.</span></div>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="card kpi click" onclick="irPasta('tarefas')"><div class="l">Tarefas pendentes</div><div class="v">${tarAb}</div><div class="small muted">${tar.length-tarAb} concluída(s)</div></div>
+    <div class="card kpi red click" onclick="irPasta('lembretes')"><div class="l">Lembretes vencidos</div><div class="v">${venc}</div><div class="small muted">aguardando você</div></div>
+    <div class="card kpi amber click" onclick="irPasta('lembretes')"><div class="l">Lembretes para hoje</div><div class="v">${hoje}</div><div class="small muted">ainda por vir</div></div>
+    <div class="card kpi green click" onclick="irPasta('anotacoes')"><div class="l">Anotações</div><div class="v">${nt.length}</div><div class="small muted">${nt.filter(i=>i.fixada).length} fixada(s)</div></div>
+  </div>
+  <div class="tabs">${T.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="state.pastaTab='${k}';state.psFeitas=false;render()">${l}</button>`).join('')}</div>
+  ${t==='lembretes'?psLembretes():t==='anotacoes'?psNotas():psTarefas()}`;
+}
+
+// Confere a cada 20 s se algum lembrete venceu com o Portal aberto: avisa uma vez por lembrete.
+let psAvisados=new Set();
+let psUid=null;
+function psVerificar(){
+  if(!currentUid||!db.pasta)return;
+  const venc=psDoTipo('lembrete').filter(lemVencido);
+  if(psUid!==currentUid){psUid=currentUid;psAvisados=new Set(venc.map(i=>i.id+i.quando));if(venc.length)toast(`🔔 Você tem ${venc.length} lembrete(s) vencido(s) na Pasta Segura.`);return}
+  const novos=venc.filter(i=>!psAvisados.has(i.id+i.quando));
+  if(!novos.length)return;
+  novos.forEach(i=>psAvisados.add(i.id+i.quando));
+  toast(`🔔 Lembrete: ${novos[0].titulo}${novos.length>1?` e mais ${novos.length-1}`:''}`);
+  if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
+    for(const i of novos.slice(0,3)){try{const n=new Notification('Lembrete · Pasta Segura',{body:i.titulo,tag:i.id,icon:'/icone-192.png'});n.onclick=()=>{window.focus();irPasta('lembretes');n.close()}}catch{}}
+  }
+  renderBell();renderSide();renderBarraInferior();
+  if(state.view==='pasta'&&!editando())render();
+}
+setInterval(psVerificar,20_000);
+const VIEWS={pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>

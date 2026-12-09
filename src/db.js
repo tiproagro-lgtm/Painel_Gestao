@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
+import { pastaSql } from './pasta.js';
 
 // BIGINT (milissegundos e contagens) volta como número em vez de texto.
 pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
@@ -41,12 +42,13 @@ const schemaSql = `
   CREATE TABLE IF NOT EXISTS calendar_mail_cursor (
     id INTEGER PRIMARY KEY CHECK (id = 1), account TEXT NOT NULL, validity TEXT NOT NULL, last_uid BIGINT NOT NULL
   );
+  ${pastaSql}
   CREATE OR REPLACE FUNCTION painel_avisar() RETURNS trigger LANGUAGE plpgsql AS $$
   BEGIN
     PERFORM pg_notify('${changes}', current_schema());
     RETURN NULL;
   END $$;
-  ${tables.map((table) => `
+  ${[...tables, 'pasta_segura'].map((table) => `
   DROP TRIGGER IF EXISTS ${table}_avisar ON ${table};
   CREATE TRIGGER ${table}_avisar AFTER INSERT OR UPDATE OR DELETE ON ${table}
     FOR EACH ROW EXECUTE FUNCTION painel_avisar();`).join('')}
