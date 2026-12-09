@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0 · não publicada
+
+- O perfil Membro passa a ver apenas os projetos, reuniões e ações com que tem vínculo. O filtro é aplicado no servidor: os demais itens não são enviados ao navegador.
+- Projeto: a pessoa é responsável, faz parte da equipe ou é responsável por alguma ação do projeto.
+- Reunião: a pessoa organiza, participa ou é responsável por alguma ação nascida da reunião.
+- Ação: a pessoa é responsável ou criou a ação, ou a ação pertence a um projeto ou reunião visível para ela.
+- O dashboard, a agenda, o calendário, a busca e a aba Departamentos do Membro passam a contar só esses itens.
+- Anexos e evidências de itens sem vínculo não podem ser baixados pelo Membro, e ao salvar o servidor mantém intactos os itens que ele não vê.
+- Administrador, Gestor e Leitor continuam vendo tudo. Indicadores não mudam.
+- O banco não muda nesta versão.
+
 ## 1.7.0 · não publicada
 
 - A aba Departamentos agora agrupa tudo por departamento: cada cartão mostra as áreas, as pessoas, os projetos ativos, as próximas reuniões, as ações abertas e atrasadas e os indicadores.

@@ -9,7 +9,8 @@ import { databaseSchema, openDatabase } from './db.js';
 import { demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { meetingInvitations } from './meeting-invitations.js';
-import { authorizeState, emailPattern, HttpError, record, seedStructure, validateState } from './state.js';
+import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, record, seedStructure, validateState,
+  visibleState } from './state.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const demo = process.argv.includes('--demo');
@@ -208,7 +209,9 @@ async function session(req, allowPending = false) {
 }
 
 async function publicState(current) {
-  let users = current.state.users;
+  // O Membro só recebe os projetos, reuniões e ações com que tem vínculo (ver visibleState).
+  const state = visibleState(current.state, current.user);
+  let users = state.users;
   let acessos = [];
   if (current.user.perfil === 'Administrador') {
     const authById = new Map((await db.all('SELECT uid, change_required, failed, blocked, last_login FROM credentials'))
@@ -221,7 +224,8 @@ async function publicState(current) {
     acessos = await db.all('SELECT date AS data, uid, email, ok, detail AS det FROM access_log ORDER BY id DESC LIMIT 12');
   }
   const lidas = JSON.parse((await db.get('SELECT data FROM reads WHERE uid = ?', current.user.id))?.data || '[]');
-  return { uid: current.user.id, revision: current.revision, data: { ...current.state, users, lidas, acessos, ...await invitations.status(current) } };
+  return { uid: current.user.id, revision: current.revision,
+    data: { ...state, users, lidas, acessos, ...await invitations.status({ ...current, state }) } };
 }
 
 const loginAttempts = new Map();
@@ -335,6 +339,7 @@ function saveState(req, body) {
       data.departamentos = current.state.departamentos;
       data.areas = current.state.areas;
     }
+    mergeHidden(current.state, data, current.user);
     validateState(data);
     if (revision !== current.revision) throw new HttpError(409, 'Os dados mudaram em outra sessão. O painel foi atualizado. Repita a alteração.');
     authorizeState(current.state, data, current.user, goalDate.format(new Date()));
@@ -516,8 +521,10 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     if (route === 'GET /api/updates') return await openStream(req, res);
     if (req.method === 'GET' && /^\/api\/files\/[a-z][a-z0-9-]{0,50}$/i.test(path)) {
       const file = await transaction(async () => {
-        await session(req);
-        return db.get('SELECT name, content FROM attachments WHERE id = ?', path.split('/').at(-1));
+        const current = await session(req);
+        const id = path.split('/').at(-1);
+        if (!canReadAttachment(current.state, current.user, id)) return null;
+        return db.get('SELECT name, content FROM attachments WHERE id = ?', id);
       });
       if (!file) throw new HttpError(404, 'Arquivo não encontrado.');
       const encodedName = encodeURIComponent(file.name.toWellFormed()).replace(/['()*]/g, (char) => '%' + char.charCodeAt(0).toString(16));
@@ -551,7 +558,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     if (route === 'POST /api/meetings/resend-calendar') {
       return json(res, 200, await transaction(async () => {
         const current = await session(req);
-        await invitations.resend(current, body.id);
+        await invitations.resend({ ...current, state: visibleState(current.state, current.user) }, body.id);
         return publicState(current);
       }));
     }
