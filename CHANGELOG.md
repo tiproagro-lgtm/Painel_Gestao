@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0 · não publicada
+
+- Nova aba "Checklist" no plano de ação: cadastre as tarefas da ação, marque cada uma ao concluir, renomeie, reordene (↑ ↓) e remova. A aba mostra o contador (ex.: "Checklist (3/5)") e a barra de progresso.
+- Cada tarefa feita registra quem marcou e em que dia (preenchido pelo servidor). Desmarcar limpa o registro.
+- O % de conclusão da ação não muda sozinho: quando o checklist está à frente, o Portal sugere "Usar X% na conclusão"; com todas as tarefas feitas, sugere "Marcar a ação como concluída".
+- Podem alterar o checklist os gestores, os administradores e o Membro responsável pela ação. Os demais veem a lista em modo leitura. Tudo fica registrado no Histórico da ação.
+- A lista de ações, o Kanban e Minhas ações mostram ☑ 3/5 ao lado da ação. A exportação para Excel ganha a coluna "Checklist".
+- Até 100 tarefas por ação, com até 300 caracteres cada.
+- O banco não ganha tabelas novas: o checklist é gravado junto com a ação. Mas a 1.8.0 não aceita salvar dados com checklist; para voltar à 1.8.0 depois de usar o checklist, restaure o backup feito antes do deploy.
+
 ## 1.8.0 · não publicada
 
 - O perfil Membro passa a ver apenas os projetos, reuniões e ações com que tem vínculo. O filtro é aplicado no servidor: os demais itens não são enviados ao navegador.

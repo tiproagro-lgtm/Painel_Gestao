@@ -289,6 +289,24 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
   body.printing #printArea{display:block;padding:20px;font-size:12px}
   #printArea table td,#printArea table th{border:1px solid #ccc;padding:5px}
 }
+/* 1.9.0: checklist da ação */
+.ck-resumo{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ck-resumo .bar{flex:1}
+.ck-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ck-item:last-child{border-bottom:0}
+.ck-item input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--green);cursor:pointer}
+.ck-item .ck-txt{flex:1;min-width:0}
+.ck-item input.ck-txt{border-color:transparent;background:transparent;padding:6px 8px}
+.ck-item input.ck-txt:hover,.ck-item input.ck-txt:focus{border-color:var(--line);background:var(--panel)}
+.ck-item.feita .ck-txt{text-decoration:line-through;color:var(--muted)}
+.ck-item .ck-por{font-size:11px;color:var(--muted);white-space:nowrap}
+.ck-item .ck-bts{display:flex;gap:2px;flex:none}
+.ck-item .ck-bts button{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 6px;border-radius:6px;font-size:14px;line-height:1}
+.ck-item .ck-bts button:hover:not(:disabled){background:var(--soft);color:var(--ink)}
+.ck-item .ck-bts button:disabled{opacity:.3;cursor:default}
+.ck-novo{display:flex;gap:8px;margin-top:12px}
+.ck-sugestao{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px}
+@media (max-width:767px){.ck-item{flex-wrap:wrap;column-gap:6px}.ck-item .ck-txt{flex:1 1 0}.ck-item input.ck-txt{padding:6px 4px}.ck-item .ck-por{order:5;flex-basis:100%;padding-left:26px;margin-top:-4px;white-space:normal}.ck-item .ck-bts button{min-width:32px;min-height:36px;padding:4px}}
 </style>
 <link rel="stylesheet" href="/responsivo.css">
 </head>
@@ -538,6 +556,9 @@ const AC=id=>db.acoes.find(a=>a.id===id);
 const isMgr=()=>['Administrador','Gestor'].includes(ME().perfil);
 const canEdit=()=>ME().perfil!=='Leitor';
 const canEditAcao=a=>isMgr()||(ME().perfil==='Membro'&&(a.quem===ME().id||!a.id));
+const CK=a=>a.checklist||[];const ckFeitas=a=>CK(a).filter(i=>i.feita).length;
+const ckPct=a=>CK(a).length?Math.round(ckFeitas(a)/CK(a).length*100):0;
+const ckTag=a=>CK(a).length?` <span class="small muted" title="Checklist: ${ckFeitas(a)} de ${CK(a).length} tarefas feitas">☑${ckFeitas(a)}/${CK(a).length}</span>`:'';
 function hist(o,t){(o.historico=o.historico||[]).unshift({data:agora(),user:ME().nome,texto:t})}
 
 /* status automático */
@@ -882,7 +903,7 @@ function acoesFiltradas(){const f=state.f;return db.acoes.filter(a=>{const s=stA
   if(f.status==='abertas'){if(!aberta(a))return false}else if(f.status&&s!==f.status)return false;
   if(f.de&&a.quando<f.de)return false;if(f.ate&&a.quando>f.ate)return false;return true}).sort((a,b)=>{const o={Atrasada:0,'Em andamento':1,'Não iniciada':2,'Concluída':3,'Cancelada':4};return (o[stA(a)]-o[stA(b)])||a.quando.localeCompare(b.quando)})}
 function tabelaAcoes(as,compact){return as.length?`<div class="${compact?'':'card '}tbl"><table><thead><tr><th>O quê</th>${compact?'':'<th>Origem</th>'}<th>Quem</th><th>Quando</th><th>Prioridade</th><th style="width:110px">%</th><th>Status</th></tr></thead><tbody>
-  ${as.map(a=>`<tr class="click" onclick="abrirAcao('${a.id}')"><td><b>${esc(a.oque)}</b>${a.reprogramacoes.length?` <span class="small muted" title="Prazo reprogramado">↻${a.reprogramacoes.length}</span>`:''}${a.comentarios.length?` <span class="small muted">💬${a.comentarios.length}</span>`:''}</td>${compact?'':`<td class="small">${origemLink(a)}</td>`}<td>${pessoa(a.quem)}</td><td class="small" style="white-space:nowrap">${prazoTxt(a)}</td><td>${badge(a.prioridade)}</td><td><div style="display:flex;gap:6px;align-items:center">${bar(a.pct,stA(a)==='Atrasada'?HEX.red:'')}<span class="small">${a.pct}%</span></div></td><td>${badge(stA(a))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">Nenhuma ação encontrada.</div>'}
+  ${as.map(a=>`<tr class="click" onclick="abrirAcao('${a.id}')"><td><b>${esc(a.oque)}</b>${a.reprogramacoes.length?` <span class="small muted" title="Prazo reprogramado">↻${a.reprogramacoes.length}</span>`:''}${a.comentarios.length?` <span class="small muted">💬${a.comentarios.length}</span>`:''}${ckTag(a)}</td>${compact?'':`<td class="small">${origemLink(a)}</td>`}<td>${pessoa(a.quem)}</td><td class="small" style="white-space:nowrap">${prazoTxt(a)}</td><td>${badge(a.prioridade)}</td><td><div style="display:flex;gap:6px;align-items:center">${bar(a.pct,stA(a)==='Atrasada'?HEX.red:'')}<span class="small">${a.pct}%</span></div></td><td>${badge(stA(a))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">Nenhuma ação encontrada.</div>'}
 function vAcoes(){
   const f=state.f,as=acoesFiltradas();
   const ativos=Object.entries(f).filter(([k,v])=>v).length;
@@ -903,7 +924,7 @@ function vAcoes(){
 }
 function kanban(as){const cols=['Não iniciada','Em andamento','Atrasada','Concluída','Cancelada'];
   return `<div class="small muted" style="margin-bottom:8px"><span class="kanban-arrastar">Arraste os cartões para mudar o status. </span>"Atrasada" é automática pelo prazo.</div><div class="kanban">${cols.map(c=>{const it=as.filter(a=>stA(a)===c);return `<div class="col" data-col="${c}"><h3><span>${badge(c)}</span><span class="muted">${it.length}</span></h3>
-  ${it.map(a=>`<div class="kc" draggable="true" data-id="${a.id}" style="border-left-color:${HEX[COR[a.prioridade]]}" onclick="abrirAcao('${a.id}')"><div class="t">${esc(a.oque)}</div><div class="small muted trunc" style="margin-bottom:8px">${a.projetoId?'📁 '+esc(PJ(a.projetoId)?.nome):a.origem==='Reunião'?'🗓️ '+esc(RE(a.reuniaoId)?.titulo):'Avulsa'}</div>${bar(a.pct,c==='Atrasada'?HEX.red:'')}<div class="m" style="margin-top:8px">${av(a.quem)}<span class="${c==='Atrasada'?'pill-late':''}">📅 ${br(a.quando)}</span>${badge(a.prioridade)}</div></div>`).join('')}</div>`}).join('')}</div>`}
+  ${it.map(a=>`<div class="kc" draggable="true" data-id="${a.id}" style="border-left-color:${HEX[COR[a.prioridade]]}" onclick="abrirAcao('${a.id}')"><div class="t">${esc(a.oque)}${ckTag(a)}</div><div class="small muted trunc" style="margin-bottom:8px">${a.projetoId?'📁 '+esc(PJ(a.projetoId)?.nome):a.origem==='Reunião'?'🗓️ '+esc(RE(a.reuniaoId)?.titulo):'Avulsa'}</div>${bar(a.pct,c==='Atrasada'?HEX.red:'')}<div class="m" style="margin-top:8px">${av(a.quem)}<span class="${c==='Atrasada'?'pill-late':''}">📅 ${br(a.quando)}</span>${badge(a.prioridade)}</div></div>`).join('')}</div>`}).join('')}</div>`}
 function bindKanban(){document.querySelectorAll('.kc').forEach(k=>k.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',k.dataset.id)}));
   document.querySelectorAll('.col').forEach(c=>{c.addEventListener('dragover',e=>{e.preventDefault();c.classList.add('over')});c.addEventListener('dragleave',()=>c.classList.remove('over'));
     c.addEventListener('drop',e=>{e.preventDefault();c.classList.remove('over');moverAcao(e.dataTransfer.getData('text/plain'),c.dataset.col)})})}
@@ -911,9 +932,9 @@ async function moverAcao(id,col){const a=AC(id);if(!a)return;if(!canEditAcao(a))
   if(col==='Atrasada')return toast('O status "Atrasada" é definido automaticamente pelo prazo');if(stA(a)===col)return;
   hist(a,`Status alterado de "${stA(a)}" para "${col}"`);a.status=col;if(col==='Concluída')a.pct=100;if(col==='Em andamento'&&a.pct===0)a.pct=10;if(!await save())return;render();toast('Status atualizado')}
 function csvCell(value){const text=String(value??'');return '"'+(/^[\t\r\n]|^\s*[=+\-@]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'}
-function exportarExcel(){const as=acoesFiltradas();const head=['O quê','Por quê','Onde','Quando','Quem','Como','Quanto custa','Origem','Projeto','Reunião','Tipo de reunião','Status','Prioridade','% conclusão'];
+function exportarExcel(){const as=acoesFiltradas();const head=['O quê','Por quê','Onde','Quando','Quem','Como','Quanto custa','Origem','Projeto','Reunião','Tipo de reunião','Status','Prioridade','% conclusão','Checklist'];
 
-  const rows=as.map(a=>[a.oque,a.porque,a.onde,br(a.quando),U(a.quem).nome,a.como,a.quanto,a.origem,PJ(a.projetoId)?.nome||'',RE(a.reuniaoId)?.titulo||'',RE(a.reuniaoId)?.tipo||'',stA(a),a.prioridade,a.pct]);
+  const rows=as.map(a=>[a.oque,a.porque,a.onde,br(a.quando),U(a.quem).nome,a.como,a.quanto,a.origem,PJ(a.projetoId)?.nome||'',RE(a.reuniaoId)?.titulo||'',RE(a.reuniaoId)?.tipo||'',stA(a),a.prioridade,a.pct,CK(a).length?`${ckFeitas(a)}/${CK(a).length}`:'']);
   const csv='﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n');
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`plano-de-acao-${HOJE}.csv`;l.click();toast('Planilha exportada (abre no Excel)')}
 function imprimirAcoes(){const as=acoesFiltradas();document.getElementById('printArea').innerHTML=`<h1>Plano de Ação 5W2H</h1><p>Emitido em ${agora()} · ${as.length} ações</p><table style="border-collapse:collapse;width:100%"><tr><th>O quê</th><th>Por quê</th><th>Onde</th><th>Quando</th><th>Quem</th><th>Como</th><th>Quanto</th><th>Origem</th><th>Status</th><th>%</th></tr>${as.map(a=>`<tr><td>${esc(a.oque)}</td><td>${esc(a.porque)}</td><td>${esc(a.onde)}</td><td>${br(a.quando)}</td><td>${esc(U(a.quem).nome)}</td><td>${esc(a.como)}</td><td>${esc(a.quanto)}</td><td>${a.origem}</td><td>${stA(a)}</td><td>${a.pct}</td></tr>`).join('')}</table>`;
@@ -924,7 +945,7 @@ function abrirAcao(id,preset){
   const nova=!id;const a=nova?Object.assign({id:'',oque:'',porque:'',onde:'',quando:D(7),quem:ME().perfil==='Membro'?ME().id:'',como:'',quanto:'',origem:'Avulsa',projetoId:'',reuniaoId:'',status:'Não iniciada',prioridade:'Média',pct:0,comentarios:[],evidencias:[],reprogramacoes:[],historico:[]},preset||{}):AC(id);
   if(!a)return;if(nova)state.modalTab='w';state.acaoMeta=nova&&preset?.metaId?{metaId:preset.metaId,metaMes:preset.metaMes}:null;
   const ed=canEdit()&&canEditAcao(a);const dis=ed?'':'disabled';const s=stA(a);
-  const T=nova?[]:[['w','5W2H'],['prazo',`Prazo${a.reprogramacoes.length?' ('+a.reprogramacoes.length+')':''}`],['com',`Comentários (${a.comentarios.length})`],['ev',`Evidências (${a.evidencias.length})`],['hist','Histórico']];
+  const T=nova?[]:[['w','5W2H'],['ck',`Checklist${CK(a).length?' ('+ckFeitas(a)+'/'+CK(a).length+')':''}`],['prazo',`Prazo${a.reprogramacoes.length?' ('+a.reprogramacoes.length+')':''}`],['com',`Comentários (${a.comentarios.length})`],['ev',`Evidências (${a.evidencias.length})`],['hist','Histórico']];
   let body='';const t=state.modalTab;
   if(t==='w'||nova)body=`<form id="fa"><div class="w5">
     <label class="f full" style="grid-column:1/-1"><span><span class="tag">O QUÊ</span>Ação *</span><input name="oque" value="${esc(a.oque)}" ${dis} placeholder="Descreva a ação de forma objetiva"></label>
@@ -950,6 +971,7 @@ function abrirAcao(id,preset){
     ${canEdit()?`<div style="display:flex;gap:8px;margin-top:12px"><input id="cTxt" placeholder="Escreva um comentário…" onkeydown="if(event.key==='Enter')comentar('${a.id}')"><button class="btn pri" onclick="comentar('${a.id}')">Enviar</button></div>`:''}`;
   if(t==='ev'&&!nova)body=`${a.evidencias.map(e=>`<div class="list-item"><span>📎</span><div class="grow"><b>${fileName(e)}</b><div class="small muted">${esc(e.tam)} · ${esc(e.data)} · ${esc(e.user)}</div></div></div>`).join('')||'<div class="muted small">Nenhuma evidência anexada.</div>'}
     ${ed?`<label class="btn" style="margin-top:12px">📎 Anexar evidência<input type="file" hidden onchange="addEvid('${a.id}',this)"></label>`:''}`;
+  if(t==='ck'&&!nova)body=checklistAcao(a,ed);
   if(t==='hist'&&!nova)body=timeline(a.historico);
   abrirModal(nova?'Nova ação (5W2H)':`${esc(a.oque)}`,
    `${nova?'':`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px">${badge(s)} ${badge(a.prioridade)} <span class="small">${origemLink(a)}</span>${!ed?'<span class="small muted">· somente leitura</span>':''}</div>`}
@@ -981,6 +1003,32 @@ async function addEvid(id,inp){
   hist(a,`Evidência "${f.name}" anexada`);
   if(await save(false,{id:arquivoId,blob:f})){render();abrirAcao(id)}
 }
+/* Checklist da ação (1.9.0) */
+function checklistAcao(a,ed){const l=CK(a),n=l.length,f=ckFeitas(a),p=ckPct(a);
+  const sug=ed&&n&&a.status!=='Cancelada'?(p===100&&a.status!=='Concluída'?`<div class="ck-sugestao">✅ <span class="grow">Todas as tarefas foram feitas.</span><button class="btn sm pri" onclick="ckConcluir('${a.id}')">Marcar a ação como concluída</button></div>`
+    :p>a.pct&&p<100?`<div class="ck-sugestao">💡 <span class="grow">O checklist está em <b>${p}%</b> e a ação, em <b>${a.pct}%</b>.</span><button class="btn sm" onclick="ckUsarPct('${a.id}')">Usar ${p}% na conclusão</button></div>`:''):'';
+  return `${n?`<div class="ck-resumo"><b>${f} de ${n}</b><span class="small muted">tarefas feitas</span>${bar(p,p===100?HEX.green:'')}<span class="small">${p}%</span></div>`:''}
+  ${l.map((i,k)=>`<div class="ck-item${i.feita?' feita':''}">
+    <input type="checkbox" aria-label="Feita: ${esc(i.texto)}" ${i.feita?'checked':''} ${ed?`onchange="ckMarcar('${a.id}','${i.id}',this.checked)"`:'disabled'}>
+    ${ed?`<input class="ck-txt" value="${esc(i.texto)}" maxlength="300" aria-label="Tarefa ${k+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onchange="ckRenomear('${a.id}','${i.id}',this)">`:`<span class="ck-txt">${esc(i.texto)}</span>`}
+    ${i.feita&&i.por?`<span class="ck-por">${esc(U(i.por).nome.split(' ')[0])} · ${br(i.data)}</span>`:''}
+    ${ed?`<span class="ck-bts"><button type="button" title="Subir" aria-label="Subir tarefa" ${k?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',-1)">↑</button><button type="button" title="Descer" aria-label="Descer tarefa" ${k<n-1?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',1)">↓</button><button type="button" title="Remover" aria-label="Remover tarefa" onclick="ckRemover('${a.id}','${i.id}')">✕</button></span>`:''}
+  </div>`).join('')||`<div class="muted small">${ed?'Nenhuma tarefa ainda. Quebre a ação em passos menores e marque cada um ao concluir.':'Nenhuma tarefa no checklist.'}</div>`}
+  ${ed&&n<100?`<div class="ck-novo"><input id="ckTxt" maxlength="300" placeholder="Nova tarefa… (Enter para adicionar)" onkeydown="if(event.key==='Enter'){event.preventDefault();ckAdicionar('${a.id}')}"><button class="btn pri" onclick="ckAdicionar('${a.id}')">Adicionar</button></div>`:''}
+  ${sug}${!ed&&n?'<div class="small muted" style="margin-top:10px">Somente o responsável pela ação e os gestores marcam as tarefas.</div>':''}`}
+async function ckSalvar(id,foco){if(!await save())return;render();if(AC(id)){state.modalTab='ck';abrirAcao(id);if(foco)document.getElementById(foco)?.focus()}}
+function ckAdicionar(id){const e=document.getElementById('ckTxt'),v=e.value.trim().replace(/\s+/g,' ');if(!v)return;const a=AC(id);
+  if(CK(a).length>=100)return toast('Use até 100 tarefas no checklist.');
+  (a.checklist=CK(a)).push({id:uid('k'),texto:v.slice(0,300),feita:false});hist(a,`Checklist: tarefa "${v}" adicionada`);ckSalvar(id,'ckTxt')}
+function ckMarcar(id,k,v){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i)return;i.feita=v;hist(a,`Checklist: "${i.texto}" ${v?'feita':'desmarcada'} (${ckFeitas(a)}/${CK(a).length})`);ckSalvar(id)}
+function ckRenomear(id,k,e){const a=AC(id),i=CK(a).find(x=>x.id===k),v=e.value.trim().replace(/\s+/g,' ');if(!i)return;
+  if(!v){e.value=i.texto;return toast('A tarefa não pode ficar em branco. Use ✕ para remover.')}if(v===i.texto)return;
+  hist(a,`Checklist: "${i.texto}" renomeada para "${v}"`);i.texto=v.slice(0,300);ckSalvar(id)}
+function ckRemover(id,k){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i)return;a.checklist=CK(a).filter(x=>x.id!==k);hist(a,`Checklist: tarefa "${i.texto}" removida`);ckSalvar(id)}
+function ckMover(id,k,d){const a=AC(id),l=CK(a),p=l.findIndex(x=>x.id===k),q=p+d;if(p<0||q<0||q>=l.length)return;[l[p],l[q]]=[l[q],l[p]];ckSalvar(id)}
+function ckUsarPct(id){const a=AC(id),p=ckPct(a);const ch=[`conclusão ${a.pct}% → ${p}%`];a.pct=p;
+  if(a.status==='Não iniciada'&&p>0){a.status='Em andamento';ch.push('status "Não iniciada" → "Em andamento"')}hist(a,'Alterado pelo checklist: '+ch.join(', '));ckSalvar(id).then(()=>toast('% de conclusão atualizado'))}
+function ckConcluir(id){const a=AC(id);hist(a,`Status alterado de "${stA(a)}" para "Concluída" (checklist completo)`);a.status='Concluída';a.pct=100;ckSalvar(id).then(()=>toast('Ação concluída 🎉'))}
 async function excluirAcao(id){db.acoes=db.acoes.filter(x=>x.id!==id);if(!await save())return;fecharModal();render();toast('Ação excluída')}
 
 /* ===================== Minhas ações ===================== */
@@ -989,7 +1037,7 @@ function vMinhas(){const me=ME();const m=db.acoes.filter(a=>a.quem===me.id);
   const minhasReu=db.reunioes.filter(r=>r.data>=HOJE&&r.participantes.some(p=>p.uid===me.id)).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,4);
   const grp=(t,l,c)=>`<div class="card" style="margin-bottom:16px;${c?'border-left:4px solid '+c:''}"><h2>${t} <span class="muted small">(${l.length})</span></h2>${l.length?l.sort((a,b)=>a.quando.localeCompare(b.quando)).map(a=>`<div class="list-item">
     ${aberta(a)&&canEditAcao(a)?`<input type="checkbox" title="Marcar como concluída" onchange="concluir('${a.id}')">`:'<span style="width:13px"></span>'}
-    <div class="grow" style="cursor:pointer" onclick="abrirAcao('${a.id}')"><div style="font-weight:600" class="trunc">${esc(a.oque)}</div><div class="small trunc">${origemLink(a)}</div></div>
+    <div class="grow" style="cursor:pointer" onclick="abrirAcao('${a.id}')"><div style="font-weight:600" class="trunc">${esc(a.oque)}${ckTag(a)}</div><div class="small trunc">${origemLink(a)}</div></div>
     <div style="width:110px">${bar(a.pct,stA(a)==='Atrasada'?HEX.red:'')}<div class="small muted">${a.pct}%</div></div><div class="small" style="width:120px;text-align:right">${prazoTxt(a)}</div>${badge(a.prioridade)}</div>`).join(''):'<div class="muted small">Nada aqui.</div>'}</div>`;
   return `<div class="head"><div class="grow"><h1>Minhas ações</h1><div class="muted">Tudo o que está sob a responsabilidade de ${esc(me.nome)}</div></div>${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
   <div class="grid g4" style="margin-bottom:16px"><div class="card kpi red"><div class="l">Atrasadas</div><div class="v">${atr.length}</div></div><div class="card kpi amber"><div class="l">Vencem em 7 dias</div><div class="v">${sem.length}</div></div><div class="card kpi"><div class="l">Demais em aberto</div><div class="v">${dem.length}</div></div><div class="card kpi green"><div class="l">Concluídas</div><div class="v">${ok.length}</div></div></div>
