@@ -47,6 +47,13 @@ const monthlyGoal = shape({
   })))
 });
 
+// 1.9.0: tarefas do checklist da ação. `data` e `por` são preenchidos pelo servidor ao marcar.
+export const checklistLimit = 100;
+const checkItem = shape({
+  id, texto: (value) => required(value) && value.length <= 300, feita: bool,
+  data: optional(emptyOr(date)), por: optional(emptyOr(id))
+});
+
 const schemas = {
   departamentos: shape({ id, nome: required }),
   areas: shape({ id, nome: required, departamento: emptyOr(id) }),
@@ -78,7 +85,8 @@ const schemas = {
     status: oneOf('Não iniciada', 'Em andamento', 'Concluída', 'Cancelada'), prioridade: priority, pct: number(0, 100),
     comentarios: list(shape({ user: id, data: text, texto: required })), evidencias: list(shape({ ...fileFields, user: text })),
     reprogramacoes: list(shape({ de: date, para: date, motivo: required, data: text, user: text })),
-    historico: history, criadaEm: date, criadoPor: id, metaId: optional(id), metaMes: optional(month)
+    historico: history, criadaEm: date, criadoPor: id, metaId: optional(id), metaMes: optional(month),
+    checklist: optional(list(checkItem))
   }),
   metas: shape({
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),
@@ -144,6 +152,8 @@ export function validateState(state) {
         (action.origem === 'Reunião' && !action.reuniaoId) ||
         (action.origem === 'Avulsa' && (action.projetoId || action.reuniaoId))) reject('Origem da ação inválida.');
     if (action.status === 'Concluída' && action.pct !== 100) reject('Uma ação concluída precisa ter 100% de progresso.');
+    const checklist = action.checklist ?? [];
+    if (checklist.length > checklistLimit || !unique(checklist.map((item) => item.id))) reject(`Use até ${checklistLimit} tarefas no checklist.`);
     if (Boolean(action.metaId) !== Boolean(action.metaMes) || (action.metaId && !goals.has(action.metaId))) reject('Vínculo com indicador inválido.');
   }
   for (const goal of state.metas) {
@@ -195,6 +205,7 @@ export function authorizeState(before, next, actor, today) {
       if (!manager) deny();
       continue;
     }
+    stampChecklist(old, action, actor, today);
     if (!old) {
       if ((!manager && !member) || action.criadoPor !== actor.id) deny();
       if (!action.comentarios.every((comment) => comment.user === actor.id)) deny();
@@ -245,6 +256,17 @@ function checkGoalMonths(old, goal, actor, manager, today) {
       entry.por = entry.feita ? (last?.feita ? last.por : actor.id) : '';
     }
     value.etapas = { ...priorSteps, ...steps };
+  }
+}
+
+// Quem marcou e quando: mantém o registro de quem marcou primeiro; desmarcar limpa.
+function stampChecklist(old, action, actor, today) {
+  if (!action.checklist) return;
+  const previous = new Map((old?.checklist ?? []).map((item) => [item.id, item]));
+  for (const item of action.checklist) {
+    const last = previous.get(item.id);
+    item.data = item.feita ? (last?.feita ? last.data || '' : today) : '';
+    item.por = item.feita ? (last?.feita ? last.por || '' : actor.id) : '';
   }
 }
 

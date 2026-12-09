@@ -82,6 +82,9 @@ export function demoState(){
   ];
   acoes[0].comentarios=[{user:'u4',data:br(D(-3))+' 16:20',texto:'Faltam as contas de provisão. Aguardo retorno da contabilidade.'}];
   acoes[12].comentarios=[{user:'u1',data:br(D(-2))+' 11:05',texto:'Vistoria dos Bombeiros agendada. Assim que sair o laudo, protocolamos.'}];
+  const ck=(lista)=>lista.map(([texto,feita,por,dias],i)=>({id:'k'+(++n)+'x'+i,texto,feita,data:feita?D(dias):'',por:feita?por:''}));
+  acoes[0].checklist=ck([['Exportar o plano de contas atual',true,'u4',-9],['Comparar com o plano do ERP novo',true,'u4',-7],['Ajustar as contas de provisão',false],['Validar com a contabilidade',false],['Aprovar com o controller',false]]);
+  acoes[12].checklist=ck([['Reunir documentos do imóvel',true,'u1',-20],['Laudo do Corpo de Bombeiros',true,'u1',-12],['Protocolar o pedido na prefeitura',true,'u1',-11],['Acompanhar a vistoria',false]]);
   for (const user of users) Object.assign(user, management[user.id]);
   return { users, projetos, reunioes, acoes };
 }
