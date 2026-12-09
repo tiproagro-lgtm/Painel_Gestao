@@ -9,6 +9,7 @@ import { databaseSchema, openDatabase } from './db.js';
 import { demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { meetingInvitations } from './meeting-invitations.js';
+import { pastaSegura } from './pasta.js';
 import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, record, seedStructure, validateState,
   visibleState } from './state.js';
 
@@ -78,6 +79,7 @@ const goalDate = new Intl.DateTimeFormat('en-CA', {
 
 const db = await openDatabase({ schema: databaseSchema(demo), max: process.argv.includes('--recover-admin') ? 1 : 10 });
 const transaction = (work) => db.transaction(work);
+const pasta = pastaSegura(db);
 
 function hashPassword(password, salt = randomBytes(18).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
@@ -225,7 +227,9 @@ async function publicState(current) {
   }
   const lidas = JSON.parse((await db.get('SELECT data FROM reads WHERE uid = ?', current.user.id))?.data || '[]');
   return { uid: current.user.id, revision: current.revision,
-    data: { ...state, users, lidas, acessos, ...await invitations.status({ ...current, state }) } };
+    // A Pasta Segura de cada pessoa só vai para a própria sessão, qualquer que seja o perfil.
+    data: { ...state, users, lidas, acessos, pasta: await pasta.listar(current.user.id),
+      ...await invitations.status({ ...current, state }) } };
 }
 
 const loginAttempts = new Map();
@@ -363,6 +367,7 @@ function saveState(req, body) {
       await revoke(uid);
       await db.run('DELETE FROM credentials WHERE uid = ?', uid);
       await db.run('DELETE FROM reads WHERE uid = ?', uid);
+      await pasta.removerUsuario(uid);
       await logAccess(user, true, `usuário excluído por ${current.user.nome}`);
     }
     const reads = JSON.parse((await db.get('SELECT data FROM reads WHERE uid = ?', current.user.id))?.data || '[]');
@@ -562,13 +567,20 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
         return publicState(current);
       }));
     }
+    if (route === 'POST /api/pasta/salvar' || route === 'POST /api/pasta/excluir') {
+      return json(res, 200, await transaction(async () => {
+        const { user } = await session(req);
+        const id = route.endsWith('salvar') ? await pasta.salvar(user.id, body.item) : await pasta.excluir(user.id, body.id);
+        return { id, pasta: await pasta.listar(user.id) };
+      }));
+    }
     if (route === 'POST /api/users/reset-password' || route === 'POST /api/users/toggle-block') {
       return json(res, 200, await manageUser(req, body, path.split('/').at(-1)));
     }
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {
         if ((await session(req)).user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
-        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM workspace');
+        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM workspace');
         await initialize();
       });
       return json(res, 200, { demoUsers }, cookie('', 0));
