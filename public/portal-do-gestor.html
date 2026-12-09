@@ -244,6 +244,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .est-linha:last-child{border-bottom:0}
 .est-linha .grow{flex:1;min-width:0}
 .est-linha .acoes-linha{display:flex;gap:6px;flex:none}
+.dep-resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;padding:10px;background:var(--soft);border-radius:8px}
+.dep-resumo>div{display:flex;flex-direction:column;min-width:0}
+.dep-resumo b{font-size:20px;line-height:1.1}
+.dep-resumo span{font-size:11px;color:var(--muted)}
+.dep-seta{font-size:24px;line-height:1;color:var(--muted)}
+.dep-card:hover .dep-seta{color:var(--brand)}
 .est-grupo{margin-top:14px}
 .est-grupo:first-of-type{margin-top:4px}
 .est-grupo>h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 2px}
@@ -561,7 +567,7 @@ function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;st
 const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
-  const cur={projeto:'projetos',reuniao:'reunioes'}[state.view]||state.view;
+  const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
     [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}</button>`).join('')+
     `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
@@ -1001,10 +1007,6 @@ function departamentosDaEquipe(){
   }
   return [...grupos.values()].sort((a,b)=>Number(!a.chave)-Number(!b.chave)||a.nome.localeCompare(b.nome,'pt-BR'));
 }
-function abrirEquipeDepartamento(area){
-  state.fe={q:'',area};
-  go('equipe');
-}
 function vEquipe(){
   const ativos=db.users.filter(u=>u.ativo!==false),inat=db.users.filter(u=>u.ativo===false);
   const rows=[...ativos,...inat].map(u=>{const m=db.acoes.filter(a=>a.quem===u.id);const ab=m.filter(aberta);const atr=m.filter(a=>stA(a)==='Atrasada');const sem=ab.filter(a=>stA(a)!=='Atrasada'&&daysTo(a.quando)<=7);const ok=m.filter(a=>a.status==='Concluída');
@@ -1073,29 +1075,84 @@ async function salvarMembro(id){const fd=new FormData(document.getElementById('f
   if(created)mostrarCredenciais(U(id),created.password);else toast('Cadastro atualizado')}
 async function excluirMembro(id){db.users=db.users.filter(u=>u.id!==id);db.users.forEach(u=>{if(u.gestor===id)u.gestor='';if(u.substituto===id)u.substituto=''});db.reunioes.forEach(r=>r.participantes=r.participantes.filter(p=>p.uid!==id));if(!await save())return;fecharModal();render();toast('Cadastro excluído')}
 const ehGestor=u=>['Gestor','Administrador'].includes(u.perfil);
+/* ===================== Departamentos (agrupamento) ===================== */
+// Cada pessoa pertence ao departamento da sua área / setor. Projetos, reuniões e ações
+// entram no departamento das pessoas envolvidas; indicadores, no departamento da sua área.
+const SEM_DEP='_sem';
+const depDaPessoa=u=>{const d=departamentoDaArea(u.area);return d?d.id:SEM_DEP};
+const depDaMeta=m=>{const d=departamentoDaArea(m.area);return d?d.id:areaPorNome(m.area)?SEM_DEP:depDaPessoa(U(m.responsavel))};
+function dadosDepartamento(id,area){
+  const pessoas=db.users.filter(u=>depDaPessoa(u)===id&&(!area||chaveEst(u.area)===area));
+  const ids=new Set(pessoas.map(u=>u.id));
+  const projetos=db.projetos.filter(p=>ids.has(p.responsavel)||p.equipe.some(u=>ids.has(u)));
+  const reunioes=db.reunioes.filter(r=>ids.has(r.organizador)||r.participantes.some(x=>ids.has(x.uid)));
+  const acoes=db.acoes.filter(a=>ids.has(a.quem));
+  const metas=db.metas.filter(m=>m.ativo!==false&&(area?chaveEst(m.area)===area||(!areaPorNome(m.area)&&ids.has(m.responsavel)):depDaMeta(m)===id));
+  return {pessoas,ids,projetos,reunioes,acoes,metas};
+}
+function listaDepartamentos(){
+  const deps=[...(db.departamentos||[])].sort(porNome).map(d=>({id:d.id,nome:d.nome,areas:(db.areas||[]).filter(a=>a.departamento===d.id).sort(porNome)}));
+  const sem={id:SEM_DEP,nome:'Sem departamento',areas:(db.areas||[]).filter(a=>!DP(a.departamento)).sort(porNome)};
+  const dSem=dadosDepartamento(SEM_DEP);
+  if(dSem.pessoas.length||dSem.metas.length)deps.push(sem);
+  return deps;
+}
+const depAtivos=p=>!['Concluído','Cancelado'].includes(p.status);
+const proximas=rs=>rs.filter(r=>r.data>=HOJE).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
 function vDepartamentos(){
-  const departamentos=departamentosDaEquipe();
-  return `<div class="head"><div class="grow"><h1>Departamentos</h1><div class="muted">Equipes agrupadas pela área ou setor informado no cadastro.</div></div></div>
-  <div class="grid g3" data-lista>${departamentos.map(({chave,nome,pessoas})=>{
-    const ids=new Set(pessoas.map(u=>u.id));
-    const ativos=pessoas.filter(u=>u.ativo!==false).length;
-    const abertas=db.acoes.filter(a=>ids.has(a.quem)&&aberta(a));
-    const atrasadas=abertas.filter(a=>stA(a)==='Atrasada').length;
-    const projetos=db.projetos.filter(p=>!['Concluído','Cancelado'].includes(p.status)&&
-      (ids.has(p.responsavel)||p.equipe.some(id=>ids.has(id)))).length;
-    const equipe=[...pessoas].sort((a,b)=>Number(a.ativo===false)-Number(b.ativo===false)||a.nome.localeCompare(b.nome,'pt-BR'));
-    const resumo=[['Pessoas ativas',ativos],['Projetos ativos',projetos],['Ações abertas',abertas.length],['Ações atrasadas',atrasadas]];
-    return `<section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div style="min-width:0"><h2 style="margin:0;overflow-wrap:anywhere">${esc(nome)}</h2>${chave&&departamentoDaArea(nome)?`<div class="small muted">${esc(departamentoDaArea(nome).nome)}</div>`:''}</div>
-        <button class="btn sm" data-area="${esc(chave)}" aria-label="Ver equipe · ${esc(nome)}" onclick="abrirEquipeDepartamento(this.dataset.area)">Ver equipe</button>
-      </div>
-      <div class="grid g2" style="gap:8px;margin:14px 0;padding:10px;background:var(--soft);border-radius:8px">
-        ${resumo.map(([rotulo,total])=>`<div class="small"><b>${total}</b> <span class="muted">${rotulo}</span></div>`).join('')}
-      </div>
-      ${equipe.map(u=>`<div class="list-item">${av(u.id)}<div class="grow"><b>${esc(u.nome)}</b><div class="small muted">${esc(u.cargo)}</div></div>${u.ativo===false?badge('Inativo','gray'):''}</div>`).join('')}
+  const deps=listaDepartamentos();
+  return `<div class="head"><div class="grow"><h1>Departamentos</h1><div class="muted">Pessoas, projetos, reuniões, ações e indicadores agrupados por departamento. Cada pessoa entra no departamento da sua área / setor.</div></div>${isMgr()?`<button class="btn" onclick="go('estrutura')">🗂️ Áreas e Departamentos</button>`:''}</div>
+  <div class="grid g3" data-lista>${deps.map(d=>{
+    const x=dadosDepartamento(d.id);
+    const abertas=x.acoes.filter(aberta),atr=abertas.filter(a=>stA(a)==='Atrasada').length;
+    const resumo=[['Pessoas',x.pessoas.filter(u=>u.ativo!==false).length,''],['Projetos ativos',x.projetos.filter(depAtivos).length,''],['Próximas reuniões',proximas(x.reunioes).length,''],
+      ['Ações abertas',abertas.length,''],['Atrasadas',atr,atr?'color:var(--red)':''],['Indicadores',x.metas.length,'']];
+    return `<section class="card click dep-card" onclick="go('departamento','${d.id}')">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div style="min-width:0"><h2 style="margin:0;overflow-wrap:anywhere">${d.id===SEM_DEP?'❔ ':'🏢 '}${esc(d.nome)}</h2>
+        <div class="small muted" style="margin-top:4px">${d.areas.length?d.areas.map(a=>esc(a.nome)).join(' · '):'Nenhuma área / setor'}</div></div>
+        <span class="dep-seta" aria-hidden="true">›</span></div>
+      <div class="dep-resumo">${resumo.map(([r,t,st])=>`<div><b style="${st}">${t}</b><span>${r}</span></div>`).join('')}</div>
+      <div class="avs">${x.pessoas.filter(u=>u.ativo!==false).slice(0,8).map(u=>av(u.id)).join('')}${x.pessoas.length>8?`<span class="small muted" style="margin-left:8px">+${x.pessoas.length-8}</span>`:''}</div>
+      <button class="btn sm" style="margin-top:12px" aria-label="Abrir ${esc(d.nome)}" onclick="event.stopPropagation();go('departamento','${d.id}')">Abrir departamento</button>
     </section>`;
-  }).join('')||'<div class="card empty">Nenhuma pessoa cadastrada.</div>'}</div>`;
+  }).join('')||`<div class="card empty">Nenhum departamento cadastrado.${isMgr()?` <a onclick="go('estrutura')">Cadastre em Áreas e Departamentos</a>.`:''}</div>`}</div>`;
+}
+function vDepartamento(){
+  const d=listaDepartamentos().find(x=>x.id===state.id)||(state.id===SEM_DEP?{id:SEM_DEP,nome:'Sem departamento',areas:[]}:null);
+  if(!d){state.view='departamentos';return vDepartamentos()}
+  const area=state.depArea&&state.depArea.dep===d.id?state.depArea.chave:'';
+  const x=dadosDepartamento(d.id,area);
+  const abertas=x.acoes.filter(aberta).sort((a,b)=>a.quando.localeCompare(b.quando));
+  const atr=abertas.filter(a=>stA(a)==='Atrasada');
+  const projs=[...x.projetos].sort((a,b)=>Number(!depAtivos(a))-Number(!depAtivos(b))||a.fimPrevisto.localeCompare(b.fimPrevisto));
+  const prox=proximas(x.reunioes),ant=x.reunioes.filter(r=>r.data<HOJE).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
+  const T=[['geral','Resumo'],['projetos',`Projetos (${projs.length})`],['reunioes',`Reuniões (${x.reunioes.length})`],['acoes',`Ações (${abertas.length} abertas)`],['metas',`Indicadores (${x.metas.length})`],['pessoas',`Pessoas (${x.pessoas.length})`]];
+  const mesAnt=(()=>{const t=new Date(TODAY.getFullYear(),TODAY.getMonth()-1,1);return mKey(t.getFullYear(),t.getMonth())})();
+  const linhaMeta=m=>{const [txt,cor]=ST_META[stMeta(m,mesAnt)]||['—','gray'];return `<div class="list-item" style="cursor:pointer" onclick="abrirIndicador('${m.id}')"><div class="grow"><b>${esc(m.nome)}</b><div class="small muted">${esc(m.area||'—')} · ${esc(U(m.responsavel).nome)}</div></div><span title="${MESES[parseInt(mesAnt.slice(5),10)-1]}">${badge(txt,cor)}</span></div>`};
+  const vazio=t=>`<div class="empty">${t}</div>`;
+  let body='';
+  if(state.tab==='geral')body=`<div class="grid g4" style="margin-bottom:16px">
+      <div class="card kpi click" onclick="state.tab='projetos';render()"><div class="l">Projetos ativos</div><div class="v">${projs.filter(depAtivos).length}</div><div class="small muted">de ${projs.length} com o departamento</div></div>
+      <div class="card kpi click" onclick="state.tab='reunioes';render()"><div class="l">Próximas reuniões</div><div class="v">${prox.length}</div><div class="small muted">${prox[0]?'próxima: '+br(prox[0].data):'nenhuma agendada'}</div></div>
+      <div class="card kpi click" onclick="state.tab='acoes';render()"><div class="l">Ações abertas</div><div class="v">${abertas.length}</div><div class="small muted">${x.acoes.filter(a=>a.status==='Concluída').length} concluídas</div></div>
+      <div class="card kpi ${atr.length?'red':'green'} click" onclick="state.tab='acoes';render()"><div class="l">Ações atrasadas</div><div class="v">${atr.length}</div><div class="small muted">${abertas.length?Math.round(atr.length/abertas.length*100)+'% das abertas':'—'}</div></div></div>
+    <div class="grid g3">
+      <div class="card"><h3>📁 Projetos ativos</h3>${projs.filter(depAtivos).slice(0,6).map(p=>`<div class="list-item" style="cursor:pointer" onclick="go('projeto','${p.id}')"><div class="grow"><b class="trunc" style="display:block">${esc(p.nome)}</b><div style="display:flex;gap:6px;align-items:center;margin-top:4px">${bar(progresso(p))}<span class="small">${progresso(p)}%</span></div></div>${badge(p.status)}</div>`).join('')||vazio('Nenhum projeto ativo.')}</div>
+      <div class="card"><h3>🗓️ Próximas reuniões</h3>${prox.slice(0,6).map(r=>`<div class="list-item" style="cursor:pointer" onclick="go('reuniao','${r.id}')"><div style="text-align:center;min-width:46px;background:var(--brand-soft);border-radius:8px;padding:4px"><div style="font-weight:700;color:var(--brand)">${parse(r.data).getDate()}</div><div class="small muted">${MESES[parse(r.data).getMonth()].slice(0,3)}</div></div><div class="grow"><b class="trunc" style="display:block">${esc(r.titulo)}</b><div class="small muted">${r.hora} · ${esc(r.tipo)}</div></div></div>`).join('')||vazio('Nenhuma reunião agendada.')}</div>
+      <div class="card"><h3>⛔ Ações atrasadas</h3>${atr.slice(0,6).map(a=>`<div class="list-item" style="cursor:pointer" onclick="abrirAcao('${a.id}')">${av(a.quem)}<div class="grow"><b class="trunc" style="display:block">${esc(a.oque)}</b><div class="small" style="color:var(--red)">${prazoTxt(a)}</div></div></div>`).join('')||vazio('Nenhuma ação atrasada. 🎉')}</div>
+    </div>`;
+  if(state.tab==='projetos')body=projs.length?`<div class="grid g3" data-lista>${projs.map(cardProjeto).join('')}</div>`:`<div class="card">${vazio('Nenhum projeto com pessoas deste departamento.')}</div>`;
+  if(state.tab==='reunioes')body=`<h3 style="margin:0 0 8px">Próximas</h3>${tabelaReunioes(prox)}<h3 style="margin:18px 0 8px">Anteriores</h3>${tabelaReunioes(ant)}`;
+  if(state.tab==='acoes'){const todas=state.depAcoes==='todas';const lista=todas?[...x.acoes].sort((a,b)=>b.quando.localeCompare(a.quando)):abertas;
+    body=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><div class="seg"><button class="${todas?'':'on'}" onclick="state.depAcoes='abertas';render()">Em aberto (${abertas.length})</button><button class="${todas?'on':''}" onclick="state.depAcoes='todas';render()">Todas (${x.acoes.length})</button></div></div>${tabelaAcoes(lista)}`}
+  if(state.tab==='metas')body=`<div class="card">${x.metas.map(linhaMeta).join('')||vazio('Nenhum indicador neste departamento.')}<div class="small muted" style="margin-top:8px">Situação de ${MESES[parseInt(mesAnt.slice(5),10)-1].toLowerCase()}, o último mês fechado.</div></div>`;
+  if(state.tab==='pessoas')body=`<div class="card">${[...x.pessoas].sort((a,b)=>Number(a.ativo===false)-Number(b.ativo===false)||a.nome.localeCompare(b.nome,'pt-BR')).map(u=>{const ab=db.acoes.filter(a=>a.quem===u.id&&aberta(a));const at=ab.filter(a=>stA(a)==='Atrasada').length;
+    return `<div class="list-item" style="cursor:pointer" onclick="filtrarAcoes({quem:'${u.id}',status:'abertas'})">${av(u.id)}<div class="grow"><b>${esc(u.nome)}</b> ${u.ativo===false?badge('Inativo','gray'):''}<div class="small muted">${esc([u.cargo,u.area].filter(Boolean).join(' · '))}</div></div><span class="small muted" style="text-align:right">${ab.length} aberta(s)${at?`<br><b style="color:var(--red)">${at} atrasada(s)</b>`:''}</span></div>`}).join('')||vazio('Ninguém neste departamento.')}</div>`;
+  return `<div class="head"><div class="grow"><div class="crumb"><a onclick="go('departamentos')">Departamentos</a> / ${esc(d.nome)}</div><h1>${esc(d.nome)}</h1>
+    <div class="small muted" style="margin-top:4px">${x.pessoas.filter(u=>u.ativo!==false).length} pessoa(s) ativa(s)${d.id===SEM_DEP?' sem área ou em áreas sem departamento':''}</div></div>
+    ${d.areas.length>1?`<select style="width:auto" aria-label="Filtrar por área / setor" onchange="state.depArea={dep:'${d.id}',chave:this.value};render()"><option value="">Todas as áreas / setores</option>${d.areas.map(a=>`<option value="${esc(chaveEst(a.nome))}" ${chaveEst(a.nome)===area?'selected':''}>${esc(a.nome)}</option>`).join('')}</select>`:''}</div>
+  <div class="tabs">${T.map(([k,t])=>`<button class="${state.tab===k?'on':''}" onclick="state.tab='${k}';render()">${t}</button>`).join('')}</div>${body}`;
 }
 /* ===================== Lista de pessoas (seleção) ===================== */
 function listaPessoas(nome,pessoas,marcados,rotulo){
@@ -1520,7 +1577,7 @@ async function resetar(){
     telaLogin('Dados de exemplo restaurados.','ok');
   });
 }
-const VIEWS={dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+const VIEWS={dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>
