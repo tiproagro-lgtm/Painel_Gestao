@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 · não publicada
+
+- Minhas ações no celular (telas até 767 px): o título de cada ação passa a ocupar a linha inteira (até duas linhas) e a origem fica logo abaixo; a barra de progresso, o prazo e a prioridade vão para uma linha própria embaixo. Antes, esses itens ocupavam a largura toda e o título aparecia cortado em uma letra. Vale para as quatro seções (Atrasadas, Vencem em 7 dias, Demais em aberto e Concluídas).
+- Desktop e tablet não mudam.
+
 ## 1.10.0 · não publicada
 
 - Nova aba "Pasta Segura" (menu Pessoas), com três seções: Tarefas, Lembretes e Anotações.
