@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 · não publicada
+
+- Visão por departamento para administradores: Dashboard, Projetos, Reuniões, Planos de Ação, Gestão de Metas, Equipe e Calendário ganharam uma barra "Visão" com três botões: **Todos** (como era antes), **Meu departamento** (só o departamento da área / setor do administrador) e **Outros departamentos** (com um seletor para escolher qual departamento ver).
+- Com um departamento escolhido, aparece também o seletor de área / setor ("Todo o departamento" ou um setor específico; o setor do próprio administrador vem marcado como "meu setor").
+- Usa a mesma regra da aba Departamentos: projetos, reuniões e ações entram no departamento das pessoas envolvidas; indicadores, no departamento da sua área.
+- A escolha vale para todas essas abas ao mesmo tempo e fica guardada no navegador de cada administrador. O padrão é "Todos".
+- Exportações de Planos de Ação (Excel/PDF) e de Metas seguem a visão escolhida.
+- Gestores, membros e leitores não veem a barra; as restrições do perfil Membro continuam iguais.
+- Banco de dados não muda.
+
 ## 1.13.0 · não publicada
 
 - Projetos: a aba abre mostrando só os projetos em andamento e em planejamento. O filtro de status ganhou a opção "Em andamento e planejamento" e continua permitindo escolher "Todos os status" ou um status específico.
