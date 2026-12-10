@@ -668,8 +668,11 @@ function origemLink(a){const meta=a.metaId&&MT(a.metaId);if(meta)return `${badge
 function timeline(h){return h&&h.length?`<div class="timeline">${h.map(x=>`<div class="ti"><span class="d">${esc(x.data)}</span><span><b>${esc(abreviarNomesTexto(x.user))}</b> · ${esc(abreviarNomesTexto(x.texto))}</span></div>`).join('')}</div>`:'<div class="empty">Sem registros.</div>'}
 
 /* ===================== Estado e navegação ===================== */
+/* Filtros com que as abas abrem: projetos ativos e ações em aberto (o usuário pode trocar para ver todos) */
+function filtroPadraoProjetos(){return {q:'',status:'ativos'}}
+function filtroPadraoAcoes(){return {q:'',projeto:'',quem:'',origem:'',reuniao:'',status:'abertas',de:'',ate:''}}
 const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'cards',reuTab:'proximas',dashProj:'',cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()},
-  f:{q:'',projeto:'',quem:'',origem:'',reuniao:'',status:'',de:'',ate:''},fp:{q:'',status:''},modalTab:'w'};
+  f:filtroPadraoAcoes(),fp:filtroPadraoProjetos(),modalTab:'w'};
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';fecharModal();render();window.scrollTo(0,0)}
 const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
@@ -736,7 +739,7 @@ function vDashboard(){
     <select style="width:auto" onchange="state.dashProj=this.value;render()">${optP(fp,'Todos os projetos')}</select>
     ${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
   <div class="grid g6" style="margin-bottom:16px">
-    <div class="card kpi click" onclick="go('projetos')"><div class="l">Projetos ativos</div><div class="v">${ativos.length}</div><div class="small muted">de ${projs.length} no portfólio</div></div>
+    <div class="card kpi click" onclick="state.fp=filtroPadraoProjetos();go('projetos')"><div class="l">Projetos ativos</div><div class="v">${ativos.length}</div><div class="small muted">de ${projs.length} no portfólio</div></div>
     <div class="card kpi click" onclick="filtrarAcoes({status:'abertas'})"><div class="l">Ações em aberto</div><div class="v">${ab.length}</div><div class="small muted">${acoes.length} no total</div></div>
     <div class="card kpi red click" onclick="filtrarAcoes({status:'Atrasada'})"><div class="l">Ações atrasadas</div><div class="v">${atr.length}</div><div class="small muted">${ab.length?Math.round(atr.length/ab.length*100):0}% das abertas</div></div>
     <div class="card kpi amber click" onclick="filtrarAcoes({status:'abertas',de:HOJE,ate:D(7)})"><div class="l">Vencem em 7 dias</div><div class="v">${vence.length}</div><div class="small muted">atenção ao prazo</div></div>
@@ -764,11 +767,11 @@ function vDashboard(){
 /* ===================== Projetos ===================== */
 function vProjetos(){
   const f=state.fp;
-  const ps=db.projetos.filter(p=>(!f.status||p.status===f.status)&&(!f.q||(p.nome+p.descricao).toLowerCase().includes(f.q.toLowerCase())));
+  const ps=db.projetos.filter(p=>(!f.status||(f.status==='ativos'?['Planejamento','Em andamento'].includes(p.status):p.status===f.status))&&(!f.q||(p.nome+p.descricao).toLowerCase().includes(f.q.toLowerCase())));
   return `<div class="head"><div class="grow"><h1>Projetos</h1><div class="muted">${db.projetos.length} projetos no portfólio</div></div>
     <div class="seg"><button class="${state.projModo==='cards'?'on':''}" onclick="state.projModo='cards';render()">Cards</button><button class="${state.projModo==='lista'?'on':''}" onclick="state.projModo='lista';render()">Lista</button><button class="${state.projModo==='gantt'?'on':''}" onclick="state.projModo='gantt';render()">Gantt</button></div>
     ${isMgr()?`<button class="btn pri" onclick="formProjeto()">+ Novo projeto</button>`:''}</div>
-  <div class="filters"><input type="search" aria-label="Buscar projeto" placeholder="Buscar projeto…" value="${esc(f.q)}" oninput="state.fp.q=this.value;agendarFiltro(this)"><select onchange="state.fp.status=this.value;render()">${opts(ST_PROJ,f.status,'Todos os status')}</select></div>
+  <div class="filters"><input type="search" aria-label="Buscar projeto" placeholder="Buscar projeto…" value="${esc(f.q)}" oninput="state.fp.q=this.value;agendarFiltro(this)"><select aria-label="Status do projeto" onchange="state.fp.status=this.value;render()"><option value="">Todos os status</option><option value="ativos" ${f.status==='ativos'?'selected':''}>Em andamento e planejamento</option>${opts(ST_PROJ,f.status)}</select></div>
   ${!ps.length?'<div class="card empty">Nenhum projeto encontrado.</div>':state.projModo==='gantt'?`<div class="card">${gantt(ps)}</div>`:state.projModo==='lista'?listaProjetos(ps):`<div class="grid g3" data-lista>${ps.map(cardProjeto).join('')}</div>`}`;
 }
 function cardProjeto(p){const pr=progresso(p),as=db.acoes.filter(a=>a.projetoId===p.id);const atr=as.filter(a=>stA(a)==='Atrasada').length;
@@ -1638,7 +1641,7 @@ async function sair(){
   await conta(async()=>{
     if(currentUid)state.lgEmail=ME().email;
     await api('/api/logout',{});
-    usarSessao({});fecharModal();render();
+    state.f=filtroPadraoAcoes();state.fp=filtroPadraoProjetos();usarSessao({});fecharModal();render();
   });
 }
 function alterarMinhaSenha(){abrirModal('Alterar minha senha',`<form id="fms" class="grid" style="gap:12px;max-width:420px"><label class="f">Senha atual<input name="a" type="password" autocomplete="current-password"></label><label class="f">Nova senha<input name="n1" type="password" autocomplete="new-password"></label><label class="f">Confirme a nova senha<input name="n2" type="password" autocomplete="new-password"></label><div class="small muted">Mínimo de 8 caracteres, com letras e números.</div></form>`,

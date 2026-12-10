@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0 · não publicada
+
+- Projetos: a aba abre mostrando só os projetos em andamento e em planejamento. O filtro de status ganhou a opção "Em andamento e planejamento" e continua permitindo escolher "Todos os status" ou um status específico.
+- Planos de Ação: a aba abre mostrando só as ações em aberto (não iniciadas, em andamento e atrasadas). Para ver concluídas e canceladas, escolha "Todos os status" ou clique em "Limpar filtros".
+- Ao entrar pelo menu, as duas abas voltam sempre a esse filtro inicial. Os atalhos do Dashboard (ações atrasadas, por responsável etc.) continuam abrindo com o filtro do atalho.
+- Banco de dados não muda.
+
 ## 1.12.0 · não publicada
 
 - Nomes das pessoas aparecem abreviados em todo o painel: primeiro nome completo e iniciais dos sobrenomes ("Eduardo Rodrigues Fernandes" → "Eduardo R. F."). Partículas como de, da, do, dos e das são omitidas ("Maria da Silva Souza" → "Maria S. S.").
