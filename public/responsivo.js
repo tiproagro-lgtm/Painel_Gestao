@@ -51,6 +51,9 @@ function alternarMenu(aberto,restaurarFoco=true){
 viewportMovel.addEventListener('change',()=>alternarMenu(false,false));
 
 function navegarMenu(view){
+  // Pelo menu, as abas sempre abrem com o filtro padrão (projetos ativos, ações em aberto)
+  if(view==='projetos')state.fp=filtroPadraoProjetos();
+  if(view==='acoes')state.f=filtroPadraoAcoes();
   go(view);
   const titulo=document.querySelector('#view h1');
   if(titulo){titulo.tabIndex=-1;titulo.focus({preventScroll:true})}
