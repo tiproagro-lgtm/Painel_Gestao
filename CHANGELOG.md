@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.0 · não publicada
+
+- Planos de Ação → Comentários: cada comentário ganhou o botão **↳ Tornar subação**. A subação entra no Checklist da ação com a etiqueta "Subação", e o comentário passa a mostrar "Subação em aberto" ou "Subação concluída" (um clique leva ao Checklist).
+- A ação só pode ser concluída quando todas as suas subações estiverem feitas. A regra vale no formulário 5W2H, no quadro Kanban, no "marcar como concluída" de Minhas ações e também no servidor. O formulário mostra quantas subações faltam.
+- Se uma subação for desmarcada numa ação já concluída, a ação volta para "Em andamento".
+- Tarefas comuns do checklist continuam como antes (não bloqueiam a conclusão). Para desfazer uma subação, remova-a no Checklist (✕); o comentário volta a oferecer o botão.
+- O botão aparece para quem pode editar a ação (gestores e o responsável) e só enquanto a ação está em aberto.
+- Banco de dados não muda de estrutura (as subações ficam no checklist da ação, já existente). Versões anteriores ignoram a ligação com o comentário.
+
 ## 1.14.0 · não publicada
 
 - Visão por departamento para administradores: Dashboard, Projetos, Reuniões, Planos de Ação, Gestão de Metas, Equipe e Calendário ganharam uma barra "Visão" com três botões: **Todos** (como era antes), **Meu departamento** (só o departamento da área / setor do administrador) e **Outros departamentos** (com um seletor para escolher qual departamento ver).

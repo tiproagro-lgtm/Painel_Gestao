@@ -343,6 +343,10 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 .ck-item .ck-bts button:disabled{opacity:.3;cursor:default}
 .ck-novo{display:flex;gap:8px;margin-top:12px}
 .ck-sugestao{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px}
+.sub-badge{display:inline-block;flex:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.sub-tag{margin-top:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.sub-tag.feita{color:var(--green);border-color:var(--green)}
+.sub-criar{margin-top:6px}
 @media (max-width:767px){.ck-item{flex-wrap:wrap;column-gap:6px}.ck-item .ck-txt{flex:1 1 0}.ck-item input.ck-txt{padding:6px 4px}.ck-item .ck-por{order:5;flex-basis:100%;padding-left:26px;margin-top:-4px;white-space:normal}.ck-item .ck-bts button{min-width:32px;min-height:36px;padding:4px}}
 /* Pasta Segura (1.10.0) */
 .ps-aviso{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--green-s);color:var(--green);font-size:13px;margin-bottom:16px}
@@ -638,6 +642,9 @@ const canEdit=()=>ME().perfil!=='Leitor';
 const canEditAcao=a=>isMgr()||(ME().perfil==='Membro'&&(a.quem===ME().id||!a.id));
 const CK=a=>a.checklist||[];const ckFeitas=a=>CK(a).filter(i=>i.feita).length;
 const ckPct=a=>CK(a).length?Math.round(ckFeitas(a)/CK(a).length*100):0;
+const SUB=a=>CK(a).filter(i=>Number.isInteger(i.comentario));const subAbertas=a=>SUB(a).filter(i=>!i.feita);
+const subDoComentario=(a,k)=>CK(a).find(i=>i.comentario===k);
+function bloqueioSub(a){const n=subAbertas(a).length;return n?`Conclua ${n===1?'a subação em aberto':'as '+n+' subações em aberto'} antes de concluir a ação.`:''}
 const ckTag=a=>CK(a).length?` <span class="small muted" title="Checklist: ${ckFeitas(a)} de ${CK(a).length} tarefas feitas">☑${ckFeitas(a)}/${CK(a).length}</span>`:'';
 function hist(o,t){(o.historico=o.historico||[]).unshift({data:agora(),user:ME().nome,texto:t})}
 
@@ -1033,6 +1040,7 @@ function bindKanban(){document.querySelectorAll('.kc').forEach(k=>k.addEventList
     c.addEventListener('drop',e=>{e.preventDefault();c.classList.remove('over');moverAcao(e.dataTransfer.getData('text/plain'),c.dataset.col)})})}
 async function moverAcao(id,col){const a=AC(id);if(!a)return;if(!canEditAcao(a))return toast('Você não tem permissão para alterar esta ação');
   if(col==='Atrasada')return toast('O status "Atrasada" é definido automaticamente pelo prazo');if(stA(a)===col)return;
+  if(col==='Concluída'&&bloqueioSub(a)){render();return toast(bloqueioSub(a))}
   hist(a,`Status alterado de "${stA(a)}" para "${col}"`);a.status=col;if(col==='Concluída')a.pct=100;if(col==='Em andamento'&&a.pct===0)a.pct=10;if(!await save())return;render();toast('Status atualizado')}
 function csvCell(value){const text=String(value??'');return '"'+(/^[\t\r\n]|^\s*[=+\-@]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'}
 function exportarExcel(){const as=acoesFiltradas();const head=['O quê','Por quê','Onde','Quando','Quem','Como','Quanto custa','Origem','Projeto','Reunião','Tipo de reunião','Status','Prioridade','% conclusão','Checklist'];
@@ -1064,13 +1072,14 @@ function abrirAcao(id,preset){
     <label class="f" id="oP" style="${a.origem==='Avulsa'?'display:none':''}">Projeto ${a.origem==='Projeto'?'*':'(opcional)'}<select name="projetoId" ${dis}>${optP(a.projetoId,'—')}</select></label>
     <label class="f" id="oR" style="${a.origem!=='Reunião'?'display:none':''}">Reunião *<select name="reuniaoId" ${dis}>${optR(a.reuniaoId,'—')}</select></label>
     <label class="f">Prioridade<select name="prioridade" ${dis}>${opts(PRIOS,a.prioridade)}</select></label>
-    <label class="f">Status ${!nova&&s==='Atrasada'?'<span class="badge b-red">ATRASADA</span>':''}<select name="status" ${dis}>${opts(ST_ACAO,a.status)}</select></label>
+    <label class="f">Status ${!nova&&s==='Atrasada'?'<span class="badge b-red">ATRASADA</span>':''}<select name="status" ${dis}>${opts(ST_ACAO,a.status)}</select>${!nova&&aberta(a)&&subAbertas(a).length?`<span class="small muted">🔒 ${subAbertas(a).length} subação(ões) em aberto: conclua-as antes de concluir a ação.</span>`:''}</label>
     <label class="f">% de conclusão: <b id="pctV">${a.pct}%</b><input type="range" name="pct" min="0" max="100" step="5" value="${a.pct}" ${dis} oninput="document.getElementById('pctV').textContent=this.value+'%'">${dis?'':`<span class="pct-rapido">${[0,25,50,75,100].map(v=>`<button type="button" class="btn sm" onclick="definirPct(${v})">${v}%</button>`).join('')}</span>`}</label>
   </div></form>`;
   if(t==='prazo'&&!nova)body=`<div class="grid g2"><div><h3>Prazo atual</h3><div style="font-size:22px;font-weight:700">${br(a.quando)}</div><div class="small ${s==='Atrasada'?'pill-late':'muted'}">${s==='Atrasada'?(-daysTo(a.quando))+' dia(s) de atraso':aberta(a)?'faltam '+daysTo(a.quando)+' dia(s)':s}</div></div>
     ${ed&&aberta(a)?`<div class="card" style="background:var(--soft)"><h3>Reprogramar prazo</h3><label class="f">Novo prazo<input type="date" id="rpD" value="${a.quando>HOJE?a.quando:D(7)}"></label><label class="f" style="margin-top:8px">Motivo (obrigatório)<textarea id="rpM" style="min-height:60px" placeholder="Por que o prazo precisa mudar?"></textarea></label><button class="btn pri" style="margin-top:10px" onclick="reprogramar('${a.id}')">Reprogramar</button></div>`:''}</div>
     <h3 style="margin-top:18px">Histórico de reprogramações</h3>${a.reprogramacoes.length?`<table data-cards><thead><tr><th>Em</th><th>De</th><th>Para</th><th>Motivo</th><th>Por</th></tr></thead><tbody>${a.reprogramacoes.map(r=>`<tr><td>${esc(r.data)}</td><td>${br(r.de)}</td><td><b>${br(r.para)}</b></td><td>${esc(r.motivo)}</td><td>${esc(abreviarNomesTexto(r.user))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted small">O prazo nunca foi reprogramado.</div>'}`;
-  if(t==='com'&&!nova)body=`${a.comentarios.map(c=>`<div class="list-item" style="align-items:flex-start">${av(c.user)}<div class="grow"><div><b>${esc(NC(c.user))}</b> <span class="small muted">${esc(c.data)}</span></div><div>${esc(c.texto)}</div></div></div>`).join('')||'<div class="muted small">Nenhum comentário.</div>'}
+  if(t==='com'&&!nova)body=`${a.comentarios.map((c,k)=>{const sb=subDoComentario(a,k);return `<div class="list-item com-item" style="align-items:flex-start">${av(c.user)}<div class="grow"><div><b>${esc(NC(c.user))}</b> <span class="small muted">${esc(c.data)}</span></div><div>${esc(c.texto)}</div>
+      ${sb?`<button type="button" class="sub-tag${sb.feita?' feita':''}" onclick="state.modalTab='ck';abrirAcao('${a.id}')" title="Ver no checklist">↳ Subação ${sb.feita?'concluída ✓':'em aberto'}</button>`:ed&&aberta(a)?`<button type="button" class="btn sm sub-criar" onclick="tornarSubacao('${a.id}',${k})">↳ Tornar subação</button>`:''}</div></div>`}).join('')||'<div class="muted small">Nenhum comentário.</div>'}
     ${canEdit()?`<div style="display:flex;gap:8px;margin-top:12px"><input id="cTxt" placeholder="Escreva um comentário…" onkeydown="if(event.key==='Enter')comentar('${a.id}')"><button class="btn pri" onclick="comentar('${a.id}')">Enviar</button></div>`:''}`;
   if(t==='ev'&&!nova)body=`${a.evidencias.map(e=>`<div class="list-item"><span>📎</span><div class="grow"><b>${fileName(e)}</b><div class="small muted">${esc(e.tam)} · ${esc(e.data)} · ${esc(abreviarNomesTexto(e.user))}</div></div></div>`).join('')||'<div class="muted small">Nenhuma evidência anexada.</div>'}
     ${ed?`<label class="btn" style="margin-top:12px">📎 Anexar evidência<input type="file" hidden onchange="addEvid('${a.id}',this)"></label>`:''}`;
@@ -1090,6 +1099,7 @@ async function salvarAcao(id){const fm=document.getElementById('fa');const fd=ne
   if(o.origem==='Avulsa'){o.projetoId='';o.reuniaoId=''}if(o.origem==='Projeto')o.reuniaoId='';
   if(o.origem==='Reunião'&&!o.projetoId)o.projetoId=RE(o.reuniaoId)?.projetoId||'';
   if(o.status==='Concluída')o.pct=100;
+  if(a0&&o.status==='Concluída'&&a0.status!=='Concluída'&&bloqueioSub(a0))return toast(bloqueioSub(a0));
   if(a0){const ch=[];if(a0.status!==o.status)ch.push(`status "${a0.status}" → "${o.status}"`);if(a0.pct!==o.pct)ch.push(`conclusão ${a0.pct}% → ${o.pct}%`);if(a0.quem!==o.quem)ch.push(`responsável → ${U(o.quem).nome}`);if(a0.oque!==o.oque)ch.push('descrição');
     Object.assign(a0,o);hist(a0,ch.length?'Alterado: '+ch.join(', '):'Ação editada')}
   else db.acoes.push(novaAcao({...o,...state.acaoMeta}));
@@ -1114,16 +1124,28 @@ function checklistAcao(a,ed){const l=CK(a),n=l.length,f=ckFeitas(a),p=ckPct(a);
   ${l.map((i,k)=>`<div class="ck-item${i.feita?' feita':''}">
     <input type="checkbox" aria-label="Feita: ${esc(i.texto)}" ${i.feita?'checked':''} ${ed?`onchange="ckMarcar('${a.id}','${i.id}',this.checked)"`:'disabled'}>
     ${ed?`<input class="ck-txt" value="${esc(i.texto)}" maxlength="300" aria-label="Tarefa ${k+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onchange="ckRenomear('${a.id}','${i.id}',this)">`:`<span class="ck-txt">${esc(i.texto)}</span>`}
+    ${Number.isInteger(i.comentario)?`<span class="sub-badge" title="Criada a partir do comentário de ${esc(U(a.comentarios[i.comentario]?.user)?.nome||'')}. A ação só pode ser concluída quando esta subação estiver feita.">Subação</span>`:''}
     ${i.feita&&i.por?`<span class="ck-por">${esc(U(i.por).nome.split(' ')[0])} · ${br(i.data)}</span>`:''}
     ${ed?`<span class="ck-bts"><button type="button" title="Subir" aria-label="Subir tarefa" ${k?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',-1)">↑</button><button type="button" title="Descer" aria-label="Descer tarefa" ${k<n-1?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',1)">↓</button><button type="button" title="Remover" aria-label="Remover tarefa" onclick="ckRemover('${a.id}','${i.id}')">✕</button></span>`:''}
   </div>`).join('')||`<div class="muted small">${ed?'Nenhuma tarefa ainda. Quebre a ação em passos menores e marque cada um ao concluir.':'Nenhuma tarefa no checklist.'}</div>`}
   ${ed&&n<100?`<div class="ck-novo"><input id="ckTxt" maxlength="300" placeholder="Nova tarefa… (Enter para adicionar)" onkeydown="if(event.key==='Enter'){event.preventDefault();ckAdicionar('${a.id}')}"><button class="btn pri" onclick="ckAdicionar('${a.id}')">Adicionar</button></div>`:''}
+  ${SUB(a).length?`<div class="small muted" style="margin-top:10px">As tarefas marcadas como <span class="sub-badge">Subação</span> vieram dos comentários. A ação só pode ser concluída quando todas elas estiverem feitas${subAbertas(a).length?` (faltam <b>${subAbertas(a).length}</b>)`:''}.</div>`:''}
   ${sug}${!ed&&n?'<div class="small muted" style="margin-top:10px">Somente o responsável pela ação e os gestores marcam as tarefas.</div>':''}`}
 async function ckSalvar(id,foco){if(!await save())return;render();if(AC(id)){state.modalTab='ck';abrirAcao(id);if(foco)document.getElementById(foco)?.focus()}}
 function ckAdicionar(id){const e=document.getElementById('ckTxt'),v=e.value.trim().replace(/\s+/g,' ');if(!v)return;const a=AC(id);
   if(CK(a).length>=100)return toast('Use até 100 tarefas no checklist.');
   (a.checklist=CK(a)).push({id:uid('k'),texto:v.slice(0,300),feita:false});hist(a,`Checklist: tarefa "${v}" adicionada`);ckSalvar(id,'ckTxt')}
-function ckMarcar(id,k,v){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i)return;i.feita=v;hist(a,`Checklist: "${i.texto}" ${v?'feita':'desmarcada'} (${ckFeitas(a)}/${CK(a).length})`);ckSalvar(id)}
+function ckMarcar(id,k,v){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i)return;i.feita=v;hist(a,`Checklist: "${i.texto}" ${v?'feita':'desmarcada'} (${ckFeitas(a)}/${CK(a).length})`);
+  if(!v&&Number.isInteger(i.comentario)&&a.status==='Concluída'){a.status='Em andamento';a.pct=Math.min(ckPct(a),95);hist(a,`Status alterado de "Concluída" para "Em andamento" (subação "${i.texto}" reaberta)`);toast('A ação voltou para "Em andamento"')}
+  ckSalvar(id)}
+/* Subações a partir de comentários (1.15.0) */
+function tornarSubacao(id,k){const a=AC(id),c=a?.comentarios[k];if(!c||subDoComentario(a,k))return;
+  if(!aberta(a))return toast('Reabra a ação para criar subações.');
+  if(CK(a).length>=100)return toast('Use até 100 tarefas no checklist.');
+  const v=c.texto.trim().replace(/\s+/g,' ');const tx=v.length>300?v.slice(0,299)+'…':v;
+  (a.checklist=CK(a)).push({id:uid('k'),texto:tx,feita:false,comentario:k});
+  hist(a,`Subação "${tx}" criada a partir do comentário de ${U(c.user).nome}`);
+  save().then(ok=>{if(!ok)return;render();if(AC(id)){state.modalTab='com';abrirAcao(id)}toast('Subação criada. Ela aparece no Checklist.')})}
 function ckRenomear(id,k,e){const a=AC(id),i=CK(a).find(x=>x.id===k),v=e.value.trim().replace(/\s+/g,' ');if(!i)return;
   if(!v){e.value=i.texto;return toast('A tarefa não pode ficar em branco. Use ✕ para remover.')}if(v===i.texto)return;
   hist(a,`Checklist: "${i.texto}" renomeada para "${v}"`);i.texto=v.slice(0,300);ckSalvar(id)}
@@ -1146,7 +1168,7 @@ function vMinhas(){const me=ME();const m=db.acoes.filter(a=>a.quem===me.id);
   <div class="grid g4" style="margin-bottom:16px"><div class="card kpi red"><div class="l">Atrasadas</div><div class="v">${atr.length}</div></div><div class="card kpi amber"><div class="l">Vencem em 7 dias</div><div class="v">${sem.length}</div></div><div class="card kpi"><div class="l">Demais em aberto</div><div class="v">${dem.length}</div></div><div class="card kpi green"><div class="l">Concluídas</div><div class="v">${ok.length}</div></div></div>
   <div class="grid g3"><div class="span2">${grp('⛔ Atrasadas',atr,HEX.red)}${grp('⏰ Vencem nos próximos 7 dias',sem,HEX.amber)}${grp('📋 Demais em aberto',dem)}${grp('✅ Concluídas',ok)}</div>
   <div><div class="card"><h2>Minhas próximas reuniões</h2>${minhasReu.map(r=>`<div class="list-item" style="cursor:pointer" onclick="go('reuniao','${r.id}')"><div class="grow"><b class="trunc" style="display:block">${esc(r.titulo)}</b><div class="small muted">${br(r.data)} · ${r.hora}</div></div>${r.organizador===me.id?badge('Organizador','gray'):badgeCalendario(respostaCalendario(r,me.id).status)}</div>`).join('')||'<div class="muted small">Sem reuniões.</div>'}</div></div></div>`}
-async function concluir(id){const a=AC(id);hist(a,`Status alterado de "${stA(a)}" para "Concluída"`);a.status='Concluída';a.pct=100;if(!await save())return;render();toast('Ação concluída 🎉')}
+async function concluir(id){const a=AC(id);if(bloqueioSub(a)){render();return toast(bloqueioSub(a))}hist(a,`Status alterado de "${stA(a)}" para "Concluída"`);a.status='Concluída';a.pct=100;if(!await save())return;render();toast('Ação concluída 🎉')}
 
 /* ===================== Equipe ===================== */
 const nomeArea=u=>(u.area||'').trim().replace(/\s+/g,' ');
