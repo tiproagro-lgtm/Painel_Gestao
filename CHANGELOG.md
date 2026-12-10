@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0 · não publicada
+
+- Gestão de Metas: o formulário "Novo indicador" foi reorganizado em seções (Como medir, Responsabilidade, Etapas) e passou a trazer as opções prontas para escolher.
+- Modelos de indicador no topo (Percentual, Prazo em dias, Receita, Custo, Quantidade, Horas paradas, Produtividade t/h): um clique preenche unidade, polaridade, tolerância e os exemplos de nome e fórmula. Tudo pode ser ajustado depois.
+- Unidade vira lista (%, dias, h, qtde, un, R$, t, t/h) com a opção "Outra…" para digitar qualquer unidade. Indicadores antigos com unidade própria continuam funcionando.
+- Polaridade em botões (↑ Maior é melhor, ↓ Menor é melhor, = Igual à meta) e tolerância em botões (Sem, 2%, 5%, 10%, 15%, 20% ou Outra), com uma explicação ao vivo de quando o resultado fica amarelo ou vermelho.
+- A meta padrão mostra a unidade ao lado do número.
+- Etapas: botões que inserem listas prontas (Fechamento mensal, Coleta de dados, Inspeção / auditoria), sem duplicar as que já estão escritas.
+- Banco de dados não muda.
+
 ## 1.10.1 · não publicada
 
 - Minhas ações no celular (telas até 767 px): o título de cada ação passa a ocupar a linha inteira (até duas linhas) e a origem fica logo abaixo; a barra de progresso, o prazo e a prioridade vão para uma linha própria embaixo. Antes, esses itens ocupavam a largura toda e o título aparecia cortado em uma letra. Vale para as quatro seções (Atrasadas, Vencem em 7 dias, Demais em aberto e Concluídas).

@@ -162,21 +162,84 @@ function abrirIndicador(id){const mt=MT(id);if(!mt)return;const Y=state.metaAno|
    <h3 style="margin-top:16px">Planos de ação ligados a esta meta (${acs.length})</h3>${acs.length?tabelaAcoes(acs,true):'<div class="muted small">Nenhum plano de ação.</div>'}
    <h3 style="margin-top:16px">Histórico</h3>${timeline((mt.historico||[]).slice(0,10))}`,
    `${isMgr()?`<button class="btn" style="margin-right:auto" onclick="formIndicador('${id}')">✏️ Editar indicador</button>`:''}${canEdit()?`<button class="btn" onclick="planoDaMeta('${id}','${MES_ATUAL}')">+ Plano de ação</button>`:''}<button class="btn pri" onclick="fecharModal()">Fechar</button>`)}
+const UNIDADES=[['%','Percentual (%)'],['dias','Dias'],['h','Horas (h)'],['qtde','Quantidade (qtde)'],['un','Unidades (un)'],['R$','Reais (R$)'],['t','Toneladas (t)'],['t/h','Toneladas por hora (t/h)']];
+const TOLERANCIAS=[0,2,5,10,15,20];
+const MODELOS_IND=[
+  {id:'pct',ic:'📊',nome:'Percentual',unidade:'%',polaridade:'maior',tolerancia:5,exNome:'Índice de satisfação dos clientes',exForm:'clientes satisfeitos ÷ clientes pesquisados × 100'},
+  {id:'prazo',ic:'⏱️',nome:'Prazo em dias',unidade:'dias',polaridade:'menor',tolerancia:10,exNome:'Prazo de fechamento contábil',exForm:'dias úteis entre o fim do mês e o fechamento'},
+  {id:'receita',ic:'💰',nome:'Receita (R$)',unidade:'R$',polaridade:'maior',tolerancia:5,exNome:'Faturamento mensal',exForm:'soma das notas emitidas no mês'},
+  {id:'custo',ic:'📉',nome:'Custo (R$)',unidade:'R$',polaridade:'menor',tolerancia:5,exNome:'Custo de manutenção',exForm:'soma das despesas de manutenção no mês'},
+  {id:'qtde',ic:'🔢',nome:'Quantidade',unidade:'qtde',polaridade:'maior',tolerancia:10,exNome:'Atendimentos realizados',exForm:'total de atendimentos concluídos no mês'},
+  {id:'horas',ic:'🕒',nome:'Horas paradas',unidade:'h',polaridade:'menor',tolerancia:10,exNome:'Horas de máquina parada',exForm:'soma das paradas não programadas'},
+  {id:'prod',ic:'⚙️',nome:'Produtividade (t/h)',unidade:'t/h',polaridade:'maior',tolerancia:5,exNome:'Moagem por hora',exForm:'toneladas processadas ÷ horas efetivas'}
+];
+const ETAPAS_MODELO=[
+  ['Fechamento mensal',['Conciliações bancárias','Apuração de impostos','Revisão e aprovação']],
+  ['Coleta de dados',['Coletar os dados do mês','Validar com a área','Publicar o resultado']],
+  ['Inspeção / auditoria',['Planejar a inspeção','Executar a inspeção','Registrar não conformidades','Aprovar o relatório']]
+];
+const POLAR_IC={maior:'↑',menor:'↓',igual:'='};
+function dicaTolerancia(f){
+  const pol=(f.querySelector('[name=polaridade]:checked')?.value||'maior'),tol=parseNum(f.querySelector('[name=tolerancia]').value)||0;
+  const unidade=valorUnidade(f),meta=parseNum(f.querySelector('[name=metaPadrao]').value);
+  const lado=pol==='maior'?'abaixo':pol==='menor'?'acima':'acima ou abaixo';
+  let ex='';
+  if(typeof meta==='number'&&Number.isFinite(meta)&&tol>0){const m=Math.abs(meta)*tol/100;
+    ex=pol==='maior'?` Com meta ${numBR(meta)} ${unidade}: verde a partir de ${numBR(meta)}, amarelo até ${numBR(meta-m)}, vermelho abaixo disso.`
+     :pol==='menor'?` Com meta ${numBR(meta)} ${unidade}: verde até ${numBR(meta)}, amarelo até ${numBR(meta+m)}, vermelho acima disso.`
+     :` Com meta ${numBR(meta)} ${unidade}: amarelo entre ${numBR(meta-m)} e ${numBR(meta+m)}.`}
+  return tol>0?`Fica amarelo quando o resultado estiver até ${numBR(tol)}% ${lado} da meta.${ex}`:'Sem faixa amarela: fora da meta já fica vermelho.';
+}
+function valorUnidade(f){const s=f.querySelector('[name=unidadeSel]').value;return s==='__outra'?f.querySelector('[name=unidadeOutra]').value.trim():s}
+function atualizarFormInd(ev){const f=document.getElementById('find');if(!f)return;
+  if(ev&&['unidadeSel','unidadeOutra','polaridade','tolSel','tolerancia'].includes(ev.target?.name))f.dataset.modelo='';
+  const outraUn=f.querySelector('[name=unidadeSel]').value==='__outra';f.querySelector('.ind-un-outra').hidden=!outraUn;
+  const tolSel=f.querySelector('[name=tolSel]:checked')?.value??'outra';const tolOutra=f.querySelector('.ind-tol-outra');tolOutra.hidden=tolSel!=='outra';
+  if(tolSel!=='outra')f.querySelector('[name=tolerancia]').value=tolSel;
+  f.querySelector('.ind-sufixo').textContent=valorUnidade(f)||'';
+  f.querySelector('#indTolDica').textContent=dicaTolerancia(f);
+  f.querySelectorAll('.ind-modelo').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===f.dataset.modelo)));
+}
+function definirTolerancia(f,tol){const r=f.querySelector(`[name=tolSel][value="${tol}"]`)||f.querySelector('[name=tolSel][value=outra]');r.checked=true;f.querySelector('[name=tolerancia]').value=tol}
+function definirUnidade(f,un){const known=UNIDADES.some(([v])=>v===un);f.querySelector('[name=unidadeSel]').value=known?un:'__outra';f.querySelector('[name=unidadeOutra]').value=known?'':un}
+function aplicarModeloInd(idModelo){const f=document.getElementById('find'),m=MODELOS_IND.find(x=>x.id===idModelo);if(!f||!m)return;
+  f.dataset.modelo=m.id;definirUnidade(f,m.unidade);f.querySelector(`[name=polaridade][value=${m.polaridade}]`).checked=true;definirTolerancia(f,m.tolerancia);
+  f.querySelector('[name=nome]').placeholder='Ex.: '+m.exNome;f.querySelector('[name=descricao]').placeholder='Ex.: '+m.exForm;
+  atualizarFormInd();f.querySelector('[name=nome]').focus()}
+function inserirEtapasModelo(i){const ta=document.querySelector('#find [name=etapasTxt]');if(!ta)return;
+  const atuais=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);const novas=ETAPAS_MODELO[i][1].filter(n=>!atuais.some(a=>a.toLowerCase()===n.toLowerCase()));
+  ta.value=[...atuais,...novas].join('\n');ta.focus()}
 function formIndicador(id){if(!isMgr())return;const mt=id?MT(id):{nome:'',descricao:'',unidade:'%',polaridade:'maior',metaPadrao:'',tolerancia:5,area:ME().area||'',responsavel:ME().id,projetoId:''};
-  abrirModal(id?'Editar indicador':'Novo indicador',`<form id="find" class="grid g2">
-   <label class="f full">Nome do indicador *<input name="nome" value="${esc(mt.nome)}" placeholder="Ex.: Prazo de fechamento contábil"></label>
-   <label class="f full">Como é calculado (fórmula)<input name="descricao" value="${esc(mt.descricao)}" placeholder="Ex.: dias úteis entre o fim do mês e o fechamento"></label>
-   <label class="f">Unidade<input name="unidade" list="dlUn" value="${esc(mt.unidade)}"><datalist id="dlUn">${['%','dias','qtde','R$','h','t/h','t','un'].map(u=>`<option value="${u}">`).join('')}</datalist></label>
-   <label class="f">Polaridade<select name="polaridade">${Object.entries(POLAR).map(([k,t])=>`<option value="${k}" ${mt.polaridade===k?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label>
-   <label class="f">Meta padrão (por mês) *<input name="metaPadrao" inputmode="decimal" value="${mt.metaPadrao??''}"></label>
-   <label class="f">Tolerância (%)<input name="tolerancia" inputmode="decimal" value="${mt.tolerancia??0}" title="Faixa amarela: quanto o resultado pode passar da meta antes de ficar vermelho"></label>
+  const tol=Number(mt.tolerancia??0),tolPadrao=TOLERANCIAS.includes(tol),unPadrao=UNIDADES.some(([v])=>v===mt.unidade);
+  abrirModal(id?'Editar indicador':'Novo indicador',`<form id="find" class="grid g2 form-ind" data-modelo="${id?'':'pct'}" oninput="atualizarFormInd(event)" onchange="atualizarFormInd(event)" onsubmit="event.preventDefault()">
+   ${id?'':`<div class="full ind-bloco"><div class="ind-tit">Comece por um modelo <span>preenche unidade, polaridade e tolerância; dá para ajustar depois</span></div>
+    <div class="ind-modelos">${MODELOS_IND.map(m=>`<button type="button" class="btn sm ind-modelo" data-m="${m.id}" aria-pressed="${m.id==='pct'}" onclick="aplicarModeloInd('${m.id}')">${m.ic} ${m.nome}</button>`).join('')}</div></div>`}
+   <label class="f full">Nome do indicador *<input name="nome" value="${esc(mt.nome)}" placeholder="Ex.: Índice de satisfação dos clientes" autocomplete="off"></label>
+   <label class="f full">Como é calculado (fórmula)<input name="descricao" value="${esc(mt.descricao)}" placeholder="Ex.: clientes satisfeitos ÷ clientes pesquisados × 100" autocomplete="off"></label>
+   <div class="full ind-tit ind-sep">Como medir</div>
+   <label class="f">Unidade<select name="unidadeSel">${UNIDADES.map(([v,t])=>`<option value="${esc(v)}" ${mt.unidade===v?'selected':''}>${t}</option>`).join('')}<option value="__outra" ${unPadrao?'':'selected'}>Outra…</option></select>
+    <input class="ind-un-outra" name="unidadeOutra" value="${unPadrao?'':esc(mt.unidade)}" placeholder="Digite a unidade (ex.: km, L, sacas)" ${unPadrao?'hidden':''} maxlength="20"></label>
+   <label class="f">Meta padrão (por mês) *<span class="ind-campo-sufixo"><input name="metaPadrao" inputmode="decimal" value="${mt.metaPadrao??''}" placeholder="0"><span class="ind-sufixo" aria-hidden="true">${esc(mt.unidade)}</span></span></label>
+   <fieldset class="f full ind-fs"><legend>Polaridade: o que é um bom resultado?</legend><div class="ind-opcoes">
+    ${Object.entries(POLAR).map(([k,t])=>`<label class="ind-op"><input type="radio" name="polaridade" value="${k}" ${mt.polaridade===k?'checked':''}><span><b>${POLAR_IC[k]}</b> ${t[0].toUpperCase()+t.slice(1)}</span></label>`).join('')}</div></fieldset>
+   <fieldset class="f full ind-fs"><legend>Tolerância (faixa amarela)</legend><div class="ind-opcoes">
+    ${TOLERANCIAS.map(t=>`<label class="ind-op ind-op-c"><input type="radio" name="tolSel" value="${t}" ${tolPadrao&&tol===t?'checked':''}><span>${t===0?'Sem':t+'%'}</span></label>`).join('')}
+    <label class="ind-op ind-op-c"><input type="radio" name="tolSel" value="outra" ${tolPadrao?'':'checked'}><span>Outra</span></label>
+    <span class="ind-tol-outra ind-campo-sufixo" ${tolPadrao?'hidden':''}><input name="tolerancia" inputmode="decimal" value="${tol}" aria-label="Tolerância em %"><span class="ind-sufixo-fixo">%</span></span></div>
+    <div class="small muted" id="indTolDica" aria-live="polite"></div></fieldset>
+   <div class="full ind-tit ind-sep">Responsabilidade</div>
    <label class="f">Área / setor<select name="area">${optAreas(mt.area)}</select></label>
    <label class="f">Responsável *<select name="responsavel">${optU(mt.responsavel,'Selecione…')}</select></label>
-   <label class="f">Projeto vinculado<select name="projetoId">${optP(mt.projetoId,'Nenhum')}</select></label>
-   <label class="f full">Etapas para concluir o mês <span class="small muted" style="font-weight:400">(uma por linha; o mês só fica concluído com todas marcadas. Deixe em branco se não houver etapas)</span><textarea name="etapasTxt" style="min-height:110px" placeholder="Conciliações bancárias&#10;Apuração de impostos&#10;Revisão e aprovação">${esc((mt.etapas||[]).map(e=>e.nome).join('\n'))}</textarea></label>
-   <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);margin-top:18px"><input type="checkbox" name="aplicar" ${id?'':'checked'}> Aplicar a meta padrão aos meses de ${state.metaAno||TODAY.getFullYear()} ${id?'ainda sem realizado':''}</label></form>`,
-   `${id&&ME().perfil==='Administrador'?`<button class="btn danger" style="margin-right:auto" onclick="arquivarIndicador('${id}')">Arquivar</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarIndicador('${id||''}')">Salvar</button>`)}
+   <label class="f full">Projeto vinculado<select name="projetoId">${optP(mt.projetoId,'Nenhum')}</select></label>
+   <div class="full ind-tit ind-sep">Etapas para concluir o mês <span>opcional: o mês só fica concluído com todas marcadas</span></div>
+   <div class="full ind-modelos"><span class="small muted">Inserir etapas prontas:</span>${ETAPAS_MODELO.map(([n],i)=>`<button type="button" class="btn sm" onclick="inserirEtapasModelo(${i})">+ ${n}</button>`).join('')}</div>
+   <label class="f full"><span class="sr-only">Etapas, uma por linha</span><textarea name="etapasTxt" style="min-height:96px" placeholder="Uma etapa por linha. Deixe em branco se não houver etapas.">${esc((mt.etapas||[]).map(e=>e.nome).join('\n'))}</textarea></label>
+   <label class="f full ind-check"><input type="checkbox" name="aplicar" ${id?'':'checked'}> Aplicar a meta padrão aos meses de ${state.metaAno||TODAY.getFullYear()} ${id?'ainda sem realizado':''}</label></form>`,
+   `${id&&ME().perfil==='Administrador'?`<button class="btn danger" style="margin-right:auto" onclick="arquivarIndicador('${id}')">Arquivar</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarIndicador('${id||''}')">Salvar</button>`);
+  atualizarFormInd()}
 async function salvarIndicador(id){if(!isMgr())return;const fd=new FormData(document.getElementById('find'));const o=Object.fromEntries(fd);const ets=(o.etapasTxt||'').split('\n').map(x=>x.trim()).filter(Boolean);delete o.etapasTxt;const prev=id?(MT(id).etapas||[]):[];o.etapas=ets.map(n=>prev.find(e=>e.nome===n)||{id:uid('e'),nome:n});const apl=fd.has('aplicar');delete o.aplicar;
+  o.unidade=(o.unidadeSel==='__outra'?(o.unidadeOutra||''):o.unidadeSel||'').trim();delete o.unidadeSel;delete o.unidadeOutra;if(o.tolSel&&o.tolSel!=='outra')o.tolerancia=o.tolSel;delete o.tolSel;
+  if(!o.unidade)return toast('Informe a unidade do indicador');
   o.nome=o.nome.trim();o.metaPadrao=parseNum(o.metaPadrao);o.tolerancia=parseNum(o.tolerancia);if(o.tolerancia==='')o.tolerancia=0;
   if(!Number.isFinite(o.tolerancia)||o.tolerancia<0||o.tolerancia>100)return toast('Informe uma tolerância de 0 a 100%.');
   if(ets.length>50||new Set(ets.map(name=>name.toLowerCase())).size!==ets.length)return toast('Use até 50 etapas com nomes distintos.');
@@ -198,5 +261,5 @@ function exportarMetas(){
   toast('Planilha de metas exportada');
 }
 Object.assign(window,{ MT,mKey,stMeta,ST_META,vMetas,abrirCelula,salvarCelula,marcarEtapa,planoDaMeta,abrirIndicador,
-  formIndicador,salvarIndicador,arquivarIndicador,exportarMetas });
+  formIndicador,salvarIndicador,aplicarModeloInd,atualizarFormInd,inserirEtapasModelo,arquivarIndicador,exportarMetas });
 carregarPortal();
