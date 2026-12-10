@@ -50,13 +50,13 @@ const ST_META={ok:['Dentro da meta','green'],alerta:['Na tolerância','amber'],f
 function podeLancar(mt){return canEdit()&&(isMgr()||mt.responsavel===ME().id)}
 const mesesDoAno=year=>MESES.map((_,month)=>mKey(year,month));
 function indicadoresVisiveis(ks,f){
-  return db.metas.filter(m=>m.ativo&&(!f.area||m.area===f.area)&&
+  return escMetas().filter(m=>m.ativo&&(!f.area||m.area===f.area)&&
     (!f.quem||m.responsavel===f.quem)&&(!f.minhas||m.responsavel===ME().id)&&
     (!f.sit||ks.some(k=>stMeta(m,k)===f.sit)));
 }
 function vMetas(){
   const Y=state.metaAno||TODAY.getFullYear();const f=state.fm||{};
-  const areas=[...new Set(db.metas.map(m=>m.area).filter(Boolean))].sort();
+  const areas=[...new Set(escMetas().map(m=>m.area).filter(Boolean))].sort();
   const ks=mesesDoAno(Y),ms=indicadoresVisiveis(ks,f);
   const all=ms.flatMap(m=>ks.map(k=>({m,k,s:stMeta(m,k),v:m.valores[k]})));
   const lanc=all.filter(x=>x.v&&x.v.real!==''&&x.v.real!=null);const noPrazo=lanc.filter(x=>x.v.lancadoEm&&x.v.lancadoEm<=prazoLanc(x.k)).length;
@@ -69,6 +69,7 @@ function vMetas(){
   return `<div class="head"><div class="grow"><h1>🎯 Gestão de Metas</h1><div class="muted">Indicadores do departamento: meta x realizado mês a mês</div></div>
     ${isMgr()?`<button class="btn pri" onclick="formIndicador()">+ Novo indicador</button>`:''}<button class="btn" onclick="exportarMetas()">⬇️ Excel</button>
     <button class="btn" aria-label="Ano anterior" ${Y<=1000?'disabled':''} onclick="state.metaAno=${Y-1};render()">‹</button><b style="min-width:50px;text-align:center">${Y}</b><button class="btn" aria-label="Próximo ano" ${Y>=9999?'disabled':''} onclick="state.metaAno=${Y+1};render()">›</button></div>
+  ${barraVisao()}
   <div class="grid g6" style="margin-bottom:16px">
     ${(()=>{const cs=ms.filter(m=>m.etapas.length).flatMap(m=>ks.filter(k=>k<=MES_ATUAL&&m.valores[k]).map(k=>etapaInfo(m,k)));return `<div class="card kpi green"><div class="l">Fechamentos concluídos</div><div class="v">${cs.filter(x=>x.concl).length}/${cs.length}</div><div class="small muted">meses com todas as etapas feitas</div></div>`})()}
     <div class="card kpi green"><div class="l">Meses na meta</div><div class="v">${cnt('ok')}</div></div>

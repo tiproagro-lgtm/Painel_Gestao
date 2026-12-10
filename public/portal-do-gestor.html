@@ -101,6 +101,14 @@ h3{font-size:14px;margin:0 0 8px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
 .seg button{border:0;background:none;padding:7px 12px;font:inherit;cursor:pointer;color:var(--muted)}
 .seg button.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.visao-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:-4px 0 16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.visao-rot{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.visao-bar select{width:auto;max-width:100%}
+.visao-nome{color:var(--brand)}
+.visao-resumo{margin-left:auto}
+.visao-curto{display:none}
+@media (max-width:767px){.visao-bar{padding:10px}.visao-seg{display:grid;grid-template-columns:repeat(3,1fr);width:100%}.visao-seg button{padding:7px 4px;white-space:nowrap}.visao-longo{display:none}.visao-curto{display:inline}.visao-bar select{flex:1 1 180px}.visao-resumo{margin-left:0;width:100%}}
 input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel);width:100%}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 textarea{min-height:90px;resize:vertical}
@@ -694,6 +702,7 @@ function render(){
   lg.style.display='none';app.style.display='';
   renderSide();renderWho();renderBell();renderBarraInferior();
   const v=VIEWS[state.view]||VIEWS.dashboard;
+  escCache=null;
   document.getElementById('view').innerHTML=v();
   if(state.view==='acoes'&&state.acaoModo==='kanban')bindKanban();
   adaptarTela(document.getElementById('view'));
@@ -725,26 +734,27 @@ document.addEventListener('click',e=>{const d=document.getElementById('drop');if
 /* ===================== Dashboard ===================== */
 function vDashboard(){
   const fp=state.dashProj;
-  const acoes=db.acoes.filter(a=>!fp||a.projetoId===fp);
+  const acoes=escAcoes().filter(a=>!fp||a.projetoId===fp);
   const ab=acoes.filter(aberta),atr=acoes.filter(a=>stA(a)==='Atrasada');
   const vence=ab.filter(a=>stA(a)!=='Atrasada'&&daysTo(a.quando)<=7);
   const val=acoes.filter(a=>a.status!=='Cancelada'),conc=val.filter(a=>a.status==='Concluída');
-  const projs=db.projetos.filter(p=>!fp||p.id===fp);
+  const projs=escProjetos().filter(p=>!fp||p.id===fp);const reus=escReunioes();
   const ativos=projs.filter(p=>['Planejamento','Em andamento'].includes(p.status));
-  const prox=db.reunioes.filter(r=>r.data>=HOJE&&(!fp||r.projetoId===fp)).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).slice(0,5);
+  const prox=reus.filter(r=>r.data>=HOJE&&(!fp||r.projetoId===fp)).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).slice(0,5);
   const porSt=ST_PROJ.map(s=>[s,projs.filter(p=>p.status===s).length]);const mx=Math.max(1,...porSt.map(x=>x[1]));
   const resp=db.users.map(u=>{const m=acoes.filter(a=>a.quem===u.id);return{u,dia:m.filter(a=>aberta(a)&&stA(a)!=='Atrasada').length,atr:m.filter(a=>stA(a)==='Atrasada').length,ok:m.filter(a=>a.status==='Concluída').length}}).filter(x=>x.dia+x.atr+x.ok).sort((a,b)=>(b.atr*100+b.dia)-(a.atr*100+a.dia));
   const mr=Math.max(1,...resp.map(x=>x.dia+x.atr+x.ok));
-  return `<div class="head"><div class="grow"><div class="crumb">Visão geral do departamento</div><h1>Olá, ${esc(ME().nome.split(' ')[0])} 👋</h1><div class="muted">${TODAY.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>
+  return `<div class="head"><div class="grow"><div class="crumb">${podeVisao()?'Visão geral · '+esc(nomeEscopo()):'Visão geral do departamento'}</div><h1>Olá, ${esc(ME().nome.split(' ')[0])} 👋</h1><div class="muted">${TODAY.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>
     <select style="width:auto" onchange="state.dashProj=this.value;render()">${optP(fp,'Todos os projetos')}</select>
     ${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
+  ${barraVisao()}
   <div class="grid g6" style="margin-bottom:16px">
     <div class="card kpi click" onclick="state.fp=filtroPadraoProjetos();go('projetos')"><div class="l">Projetos ativos</div><div class="v">${ativos.length}</div><div class="small muted">de ${projs.length} no portfólio</div></div>
     <div class="card kpi click" onclick="filtrarAcoes({status:'abertas'})"><div class="l">Ações em aberto</div><div class="v">${ab.length}</div><div class="small muted">${acoes.length} no total</div></div>
     <div class="card kpi red click" onclick="filtrarAcoes({status:'Atrasada'})"><div class="l">Ações atrasadas</div><div class="v">${atr.length}</div><div class="small muted">${ab.length?Math.round(atr.length/ab.length*100):0}% das abertas</div></div>
     <div class="card kpi amber click" onclick="filtrarAcoes({status:'abertas',de:HOJE,ate:D(7)})"><div class="l">Vencem em 7 dias</div><div class="v">${vence.length}</div><div class="small muted">atenção ao prazo</div></div>
     <div class="card kpi green"><div class="l">Taxa de conclusão</div><div class="v">${val.length?Math.round(conc.length/val.length*100):0}%</div><div class="small muted">${conc.length} ações concluídas</div></div>
-    <div class="card kpi click" onclick="go('reunioes')"><div class="l">Reuniões (7 dias)</div><div class="v">${db.reunioes.filter(r=>r.data>=HOJE&&daysTo(r.data)<=7).length}</div><div class="small muted">próxima: ${prox[0]?br(prox[0].data):'—'}</div></div>
+    <div class="card kpi click" onclick="go('reunioes')"><div class="l">Reuniões (7 dias)</div><div class="v">${reus.filter(r=>r.data>=HOJE&&daysTo(r.data)<=7).length}</div><div class="small muted">próxima: ${prox[0]?br(prox[0].data):'—'}</div></div>
   </div>
   <div class="grid g3" style="margin-bottom:16px">
     <div class="card"><h2>Projetos por status</h2>${porSt.map(([s,n])=>`<div class="dashboard-status"><span class="small">${s}</span><div class="stack"><i style="width:${n/mx*100}%;background:${HEX[COR[s]]}"></i></div><b style="text-align:right">${n}</b></div>`).join('')}</div>
@@ -767,10 +777,12 @@ function vDashboard(){
 /* ===================== Projetos ===================== */
 function vProjetos(){
   const f=state.fp;
-  const ps=db.projetos.filter(p=>(!f.status||(f.status==='ativos'?['Planejamento','Em andamento'].includes(p.status):p.status===f.status))&&(!f.q||(p.nome+p.descricao).toLowerCase().includes(f.q.toLowerCase())));
-  return `<div class="head"><div class="grow"><h1>Projetos</h1><div class="muted">${db.projetos.length} projetos no portfólio</div></div>
+  const base=escProjetos();
+  const ps=base.filter(p=>(!f.status||(f.status==='ativos'?['Planejamento','Em andamento'].includes(p.status):p.status===f.status))&&(!f.q||(p.nome+p.descricao).toLowerCase().includes(f.q.toLowerCase())));
+  return `<div class="head"><div class="grow"><h1>Projetos</h1><div class="muted">${base.length} projetos ${escopo()?'com '+esc(nomeEscopo()):'no portfólio'}</div></div>
     <div class="seg"><button class="${state.projModo==='cards'?'on':''}" onclick="state.projModo='cards';render()">Cards</button><button class="${state.projModo==='lista'?'on':''}" onclick="state.projModo='lista';render()">Lista</button><button class="${state.projModo==='gantt'?'on':''}" onclick="state.projModo='gantt';render()">Gantt</button></div>
     ${isMgr()?`<button class="btn pri" onclick="formProjeto()">+ Novo projeto</button>`:''}</div>
+  ${barraVisao()}
   <div class="filters"><input type="search" aria-label="Buscar projeto" placeholder="Buscar projeto…" value="${esc(f.q)}" oninput="state.fp.q=this.value;agendarFiltro(this)"><select aria-label="Status do projeto" onchange="state.fp.status=this.value;render()"><option value="">Todos os status</option><option value="ativos" ${f.status==='ativos'?'selected':''}>Em andamento e planejamento</option>${opts(ST_PROJ,f.status)}</select></div>
   ${!ps.length?'<div class="card empty">Nenhum projeto encontrado.</div>':state.projModo==='gantt'?`<div class="card">${gantt(ps)}</div>`:state.projModo==='lista'?listaProjetos(ps):`<div class="grid g3" data-lista>${ps.map(cardProjeto).join('')}</div>`}`;
 }
@@ -860,9 +872,11 @@ async function salvarProjeto(id){const fd=new FormData(document.getElementById('
 /* ===================== Reuniões ===================== */
 function tabelaReunioes(rs){return rs.length?`<div class="card tbl"><table><thead><tr><th>Data</th><th>Reunião</th><th>Tipo</th><th>Projeto</th><th>Organizador</th><th>Participantes</th><th>Ações geradas</th><th>Ata</th></tr></thead><tbody>${rs.map(r=>{const n=db.acoes.filter(a=>a.reuniaoId===r.id).length;return `<tr class="click" onclick="go('reuniao','${r.id}')"><td style="white-space:nowrap"><b>${br(r.data)}</b><div class="small muted">${r.hora} · ${r.duracao} min</div></td><td><b>${esc(r.titulo)}</b>${r.recorrencia?` <span class="small muted">🔁 ${r.recorrencia}</span>`:''}</td><td>${badge(r.tipo,'purple')}</td><td>${PJ(r.projetoId)?esc(PJ(r.projetoId).nome):'<span class="muted">—</span>'}</td><td>${pessoa(r.organizador)}</td><td><div class="avs">${r.participantes.map(p=>av(p.uid)).join('')}</div></td><td>${n||'—'}</td><td>${r.ataEnviada?badge('Enviada','green'):r.ata?badge('Rascunho','amber'):badge('Pendente','gray')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card empty">Nenhuma reunião.</div>'}
 function vReunioes(){
-  const prox=db.reunioes.filter(r=>r.data>=HOJE).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
-  const real=db.reunioes.filter(r=>r.data<HOJE).sort((a,b)=>b.data.localeCompare(a.data));
+  const base=escReunioes();
+  const prox=base.filter(r=>r.data>=HOJE).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+  const real=base.filter(r=>r.data<HOJE).sort((a,b)=>b.data.localeCompare(a.data));
   return `<div class="head"><div class="grow"><h1>Reuniões</h1><div class="muted">Pauta, ata, decisões e ações em um só lugar</div></div>${canEdit()?`<button class="btn pri" onclick="formReuniao()">+ Agendar reunião</button>`:''}</div>
+  ${barraVisao()}
   <div class="tabs"><button class="${state.reuTab==='proximas'?'on':''}" onclick="state.reuTab='proximas';render()">Próximas (${prox.length})</button><button class="${state.reuTab==='realizadas'?'on':''}" onclick="state.reuTab='realizadas';render()">Realizadas (${real.length})</button></div>
   <div class="filters"><select onchange="state.reuTipo=this.value;render()">${opts(TIPOS_REU,state.reuTipo||'','Todos os tipos')}</select></div>
   ${tabelaReunioes((state.reuTab==='proximas'?prox:real).filter(r=>!state.reuTipo||r.tipo===state.reuTipo))}`;
@@ -985,7 +999,7 @@ function imprimirAta(rid){const r=RE(rid);const acs=db.acoes.filter(a=>a.reuniao
 
 /* ===================== Planos de Ação ===================== */
 function filtrarAcoes(f){state.f=Object.assign({q:'',projeto:'',quem:'',origem:'',reuniao:'',status:'',de:'',ate:''},f);go('acoes')}
-function acoesFiltradas(){const f=state.f;return db.acoes.filter(a=>{const s=stA(a);
+function acoesFiltradas(){const f=state.f;return escAcoes().filter(a=>{const s=stA(a);
   if(f.q&&!norm(a.oque+' '+a.porque+' '+a.como+' '+(RE(a.reuniaoId)?.titulo||'')+' '+(PJ(a.projetoId)?.nome||'')).includes(norm(f.q)))return false;
   if(f.projeto&&a.projetoId!==f.projeto)return false;if(f.quem&&a.quem!==f.quem)return false;if(f.origem&&a.origem!==f.origem)return false;if(f.reuniao&&a.reuniaoId!==f.reuniao)return false;
   if(f.status==='abertas'){if(!aberta(a))return false}else if(f.status&&s!==f.status)return false;
@@ -999,6 +1013,7 @@ function vAcoes(){
    <div class="seg"><button class="${state.acaoModo==='lista'?'on':''}" onclick="state.acaoModo='lista';render()">☰ Lista</button><button class="${state.acaoModo==='kanban'?'on':''}" onclick="state.acaoModo='kanban';render()">▦ Kanban</button></div>
    <button class="btn" onclick="exportarExcel()">⬇️ Excel</button><button class="btn" onclick="imprimirAcoes()">⬇️ PDF</button>
    ${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
+  ${barraVisao()}
   <div class="filters">
     <input type="search" placeholder="Buscar ação, reunião ou projeto…" value="${esc(f.q)}" oninput="state.f.q=this.value;agendarFiltro(this)">
     <select onchange="state.f.projeto=this.value;render()">${optP(f.projeto,'Todos os projetos')}</select>
@@ -1146,7 +1161,8 @@ function departamentosDaEquipe(){
   return [...grupos.values()].sort((a,b)=>Number(!a.chave)-Number(!b.chave)||a.nome.localeCompare(b.nome,'pt-BR'));
 }
 function vEquipe(){
-  const ativos=db.users.filter(u=>u.ativo!==false),inat=db.users.filter(u=>u.ativo===false);
+  const pessoasEsc=escPessoas();
+  const ativos=pessoasEsc.filter(u=>u.ativo!==false),inat=pessoasEsc.filter(u=>u.ativo===false);
   const rows=[...ativos,...inat].map(u=>{const m=db.acoes.filter(a=>a.quem===u.id);const ab=m.filter(aberta);const atr=m.filter(a=>stA(a)==='Atrasada');const sem=ab.filter(a=>stA(a)!=='Atrasada'&&daysTo(a.quando)<=7);const ok=m.filter(a=>a.status==='Concluída');
     const cap=+u.capacidade||6;const projs=db.projetos.filter(p=>p.responsavel===u.id||p.equipe.includes(u.id));const carga=Math.round(ab.length/cap*100);
     const noPrazo=ok.length?Math.round(ok.filter(a=>!a.reprogramacoes.length).length/ok.length*100):null;
@@ -1156,6 +1172,7 @@ function vEquipe(){
   const vis=rows.filter(x=>(!f.q||norm(x.u.nome+' '+x.u.cargo+' '+x.u.email).includes(norm(f.q)))&&(f.area==null||chaveArea(x.u)===f.area));
   const at=vis.filter(x=>!x.inativo),inativas=vis.length-at.length;
   return `<div class="head"><div class="grow"><h1>Equipe</h1><div class="muted">${at.length} pessoa(s) ativa(s)${inativas?` · ${inativas} inativa(s)`:''} · carga calculada pela capacidade de cada pessoa</div></div>${isMgr()?`<button class="btn pri" onclick="formMembro()">+ Cadastrar membro</button>`:''}</div>
+  ${barraVisao()}
   <div class="filters"><input type="search" placeholder="Buscar por nome, cargo ou e-mail…" value="${esc(f.q)}" oninput="state.fe=Object.assign(state.fe||{},{q:this.value});agendarFiltro(this)"><select aria-label="Filtrar por área ou setor" onchange="state.fe=Object.assign(state.fe||{q:''},{area:this.value?this.value.slice(5):null});render()"><option value="">Todas as áreas</option>${areas.map(area=>`<option value="area:${esc(area.chave)}" ${area.chave===f.area?'selected':''}>${esc(area.nome)}</option>`).join('')}</select></div>
   <div class="card tbl"><table><thead><tr><th>Pessoa</th><th>Área</th><th>Perfil</th><th>Projetos</th><th>Em aberto</th><th>Atrasadas</th><th>Vencem 7d</th><th>Concluídas</th><th style="width:170px">Carga</th><th>Sem reprogramação</th><th></th></tr></thead><tbody>
   ${vis.map(x=>`<tr class="click" style="${x.inativo?'opacity:.5':''}" onclick="filtrarAcoes({quem:'${x.u.id}',status:'abertas'})"><td><span class="who">${av(x.u.id)}<span><b>${esc(nomeCurto(x.u))}</b> ${x.inativo?badge('Inativo','gray'):''}<div class="small muted">${esc(x.u.cargo)}</div><div class="small muted">${esc(x.u.email)}${x.u.telefone?' · '+esc(x.u.telefone):''}</div></span></span></td>
@@ -1227,6 +1244,64 @@ function dadosDepartamento(id,area){
   const acoes=db.acoes.filter(a=>ids.has(a.quem));
   const metas=db.metas.filter(m=>m.ativo!==false&&(area?chaveEst(m.area)===area||(!areaPorNome(m.area)&&ids.has(m.responsavel)):depDaMeta(m)===id));
   return {pessoas,ids,projetos,reunioes,acoes,metas};
+}
+/* ===================== Visão por departamento (Administrador) ===================== */
+// 1.14.0: o administrador escolhe se as abas de visão geral (Dashboard, Projetos, Reuniões, Planos de Ação,
+// Metas, Equipe e Calendário) mostram tudo, só o seu departamento (ou um setor dele) ou outro departamento.
+// A escolha vale para todas essas abas e fica guardada neste navegador. Os outros perfis não mudam.
+const VISAO_ABAS=new Set(['dashboard','projetos','reunioes','acoes','metas','equipe','calendario']);
+const podeVisao=()=>!!currentUid&&ME().perfil==='Administrador';
+const visaoChave=()=>'painel-visao:'+authUid();
+let escCache=null;
+function visaoAtual(){
+  if(!state.visao||state.visao.uid!==authUid()){
+    let v=null;try{v=JSON.parse(localStorage.getItem(visaoChave())||'null')}catch{}
+    state.visao=Object.assign({modo:'todos',dep:'',area:''},v&&typeof v==='object'?v:{},{uid:authUid()});
+  }
+  return state.visao;
+}
+function definirVisao(o){
+  const v=Object.assign({},visaoAtual(),o);
+  if(v.modo==='outros'&&!o.dep){const meu=depDaPessoa(ME());const outros=listaDepartamentos().filter(d=>d.id!==meu);if(!outros.some(d=>d.id===v.dep))v.dep=outros[0]?.id||''}
+  state.visao=v;escCache=null;
+  try{localStorage.setItem(visaoChave(),JSON.stringify({modo:v.modo,dep:v.dep,area:v.area}))}catch{}
+  render();
+}
+// Departamento (e setor) escolhido, com os dados dele; null = todos os departamentos.
+function escopo(){
+  if(!podeVisao())return null;
+  const v=visaoAtual();if(v.modo!=='meu'&&v.modo!=='outros')return null;
+  const deps=listaDepartamentos(),meu=depDaPessoa(ME());
+  const d=v.modo==='meu'?(deps.find(x=>x.id===meu)||{id:meu,nome:'Sem departamento',areas:[]}):deps.find(x=>x.id===v.dep&&x.id!==meu);
+  if(!d)return null;
+  const area=v.area&&d.areas.some(a=>chaveEst(a.nome)===v.area)?v.area:'';
+  const k=d.id+'|'+area;
+  if(!escCache||escCache.k!==k){
+    const x=dadosDepartamento(d.id,area);
+    escCache={k,d,area,areaNome:area?d.areas.find(a=>chaveEst(a.nome)===area).nome:'',x,
+      proj:new Set(x.projetos.map(p=>p.id)),reu:new Set(x.reunioes.map(r=>r.id)),aco:new Set(x.acoes.map(a=>a.id)),met:new Set(x.metas.map(m=>m.id))};
+  }
+  return escCache;
+}
+// Listas já recortadas pela visão escolhida (mesma regra da aba Departamentos).
+const escProjetos=()=>{const e=escopo();return e?db.projetos.filter(p=>e.proj.has(p.id)):db.projetos};
+const escReunioes=()=>{const e=escopo();return e?db.reunioes.filter(r=>e.reu.has(r.id)):db.reunioes};
+const escAcoes=()=>{const e=escopo();return e?db.acoes.filter(a=>e.aco.has(a.id)):db.acoes};
+const escMetas=()=>{const e=escopo();return e?db.metas.filter(m=>e.met.has(m.id)):db.metas};
+const escPessoas=()=>{const e=escopo();return e?e.x.pessoas:db.users};
+const nomeEscopo=()=>{const e=escopo();return e?e.d.nome+(e.areaNome?' · '+e.areaNome:''):'Todos os departamentos'};
+function barraVisao(){
+  if(!podeVisao())return '';
+  const v=visaoAtual(),e=escopo(),deps=listaDepartamentos(),meu=depDaPessoa(ME());
+  const meuDep=deps.find(d=>d.id===meu)||{id:meu,nome:'Sem departamento',areas:[]};
+  const outros=deps.filter(d=>d.id!==meu);const minhaArea=chaveEst(ME().area);
+  const modo=e?v.modo:'todos';
+  const selDep=modo==='outros'?`<select class="visao-dep" aria-label="Escolher departamento" onchange="definirVisao({dep:this.value,area:''})">${outros.map(d=>`<option value="${d.id}" ${e.d.id===d.id?'selected':''}>${esc(d.nome)}</option>`).join('')}</select>`:'';
+  const selArea=e&&e.d.areas.length>1?`<select class="visao-area" aria-label="Escolher área / setor" onchange="definirVisao({area:this.value})"><option value="">${modo==='meu'?'Todo o departamento':'Todas as áreas / setores'}</option>${e.d.areas.map(a=>{const c=chaveEst(a.nome);return `<option value="${esc(c)}" ${c===e.area?'selected':''}>${esc(a.nome)}${modo==='meu'&&c===minhaArea?' (meu setor)':''}</option>`}).join('')}</select>`:'';
+  const resumo=e?`<span class="visao-resumo small muted">${(n=>n+(n===1?' pessoa ativa':' pessoas ativas'))(e.x.pessoas.filter(u=>u.ativo!==false).length)}</span>`:'<span class="visao-resumo small muted">Mostrando todos os departamentos</span>';
+  return `<div class="visao-bar" role="group" aria-label="Visão por departamento"><span class="visao-rot">Visão</span>
+    <div class="seg visao-seg"><button type="button" class="${modo==='todos'?'on':''}" aria-pressed="${modo==='todos'}" onclick="definirVisao({modo:'todos'})">🌐 Todos</button><button type="button" class="${modo==='meu'?'on':''}" aria-pressed="${modo==='meu'}" title="${esc(meuDep.nome)}" onclick="definirVisao({modo:'meu',area:''})">🏢 Meu <span class="visao-longo">departamento</span><span class="visao-curto">depto.</span></button><button type="button" class="${modo==='outros'?'on':''}" aria-pressed="${modo==='outros'}" ${outros.length?'':'disabled title="Não há outros departamentos cadastrados"'} onclick="definirVisao({modo:'outros',area:''})">🔀 Outros<span class="visao-longo"> departamentos</span></button></div>
+    ${modo==='meu'?`<b class="visao-nome">${esc(meuDep.nome)}</b>`:''}${selDep}${selArea}${resumo}</div>`;
 }
 function listaDepartamentos(){
   const deps=[...(db.departamentos||[])].sort(porNome).map(d=>({id:d.id,nome:d.nome,areas:(db.areas||[]).filter(a=>a.departamento===d.id).sort(porNome)}));
@@ -1447,13 +1522,14 @@ function vCalendario(){const{y,m}=state.cal;const first=new Date(y,m,1),start=ne
   const ds=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
   return `<div class="head"><div class="grow"><h1>Calendário</h1><div class="muted">Reuniões, prazos de ações e marcos de projetos</div></div>
    <button class="btn" aria-label="Mês anterior" onclick="navCal(-1)">‹</button><b style="min-width:150px;text-align:center">${MESES[m]} ${y}</b><button class="btn" aria-label="Próximo mês" onclick="navCal(1)">›</button><button class="btn" onclick="state.cal={y:TODAY.getFullYear(),m:TODAY.getMonth()};render()">Hoje</button></div>
+  ${barraVisao()}
   <div class="legend" style="margin-bottom:10px"><span><i class="dot" style="background:${HEX.blue}"></i>Reunião</span><span><i class="dot" style="background:${HEX.amber}"></i>Prazo de ação</span><span><i class="dot" style="background:${HEX.red}"></i>Ação atrasada</span><span><i class="dot" style="background:${HEX.green}"></i>Marco / concluída</span></div>
   <div class="card cal-desktop" style="padding:0"><div class="cal">${ds.map(d=>`<div class="dh">${d}</div>`).join('')}
-  ${cells.map(d=>{const s=fmt(d);const rs=db.reunioes.filter(r=>r.data===s),as=db.acoes.filter(a=>a.quando===s&&a.status!=='Cancelada'),ms=db.projetos.flatMap(p=>p.marcos.filter(x=>x.data===s).map(x=>({...x,p})));
+  ${(()=>{const R=escReunioes(),A=escAcoes(),P=escProjetos();return cells.map(d=>{const s=fmt(d);const rs=R.filter(r=>r.data===s),as=A.filter(a=>a.quando===s&&a.status!=='Cancelada'),ms=P.flatMap(p=>p.marcos.filter(x=>x.data===s).map(x=>({...x,p})));
    return `<div data-dia="${s}" class="${d.getMonth()!==m?'out':''} ${s===HOJE?'today':''}"><div class="n">${d.getDate()}</div>
    ${rs.map(r=>`<span class="ev r" onclick="go('reuniao','${r.id}')" title="${esc(r.titulo)}">${r.hora} ${esc(r.titulo)}</span>`).join('')}
    ${ms.map(x=>`<span class="ev ok" onclick="go('projeto','${x.p.id}')" title="${esc(x.p.nome)}">◆ ${esc(x.nome)}</span>`).join('')}
-   ${as.map(a=>`<span class="ev ${stA(a)==='Atrasada'?'x':a.status==='Concluída'?'ok':'a'}" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)} · ${esc(NC(a.quem))}">${esc(a.oque)}</span>`).join('')}</div>`}).join('')}</div></div>`}
+   ${as.map(a=>`<span class="ev ${stA(a)==='Atrasada'?'x':a.status==='Concluída'?'ok':'a'}" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)} · ${esc(NC(a.quem))}">${esc(a.oque)}</span>`).join('')}</div>`}).join('')})()}</div></div>`}
 function navCal(n){let{y,m}=state.cal;m+=n;if(m<0){m=11;y--}if(m>11){m=0;y++}state.cal={y,m};render()}
 
 /* ===================== Busca global ===================== */
