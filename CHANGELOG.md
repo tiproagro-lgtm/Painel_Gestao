@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0 · não publicada
+
+- Nomes das pessoas aparecem abreviados em todo o painel: primeiro nome completo e iniciais dos sobrenomes ("Eduardo Rodrigues Fernandes" → "Eduardo R. F."). Partículas como de, da, do, dos e das são omitidas ("Maria da Silva Souza" → "Maria S. S.").
+- Vale para o topo e o menu da conta, listas, cartões, seletores de responsável e participantes, comentários, históricos, registro de acessos e Usuários.
+- Se duas pessoas ficarem com a mesma abreviação, as duas aparecem com o nome completo para não confundir.
+- O nome completo continua gravado e aparece no formulário de cadastro, na dica ao passar o mouse (ou tocar no avatar), nos relatórios impressos/exportados (ata, 5W2H, CSV) e nos convites por e-mail. A busca continua encontrando pelo nome completo.
+- Banco de dados não muda.
+
 ## 1.11.0 · não publicada
 
 - Gestão de Metas: o formulário "Novo indicador" foi reorganizado em seções (Como medir, Responsabilidade, Etapas) e passou a trazer as opções prontas para escolher.
