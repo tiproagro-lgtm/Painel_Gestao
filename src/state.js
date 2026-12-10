@@ -51,7 +51,9 @@ const monthlyGoal = shape({
 export const checklistLimit = 100;
 const checkItem = shape({
   id, texto: (value) => required(value) && value.length <= 300, feita: bool,
-  data: optional(emptyOr(date)), por: optional(emptyOr(id))
+  data: optional(emptyOr(date)), por: optional(emptyOr(id)),
+  // 1.15.0: subação criada a partir de um comentário (posição do comentário na ação).
+  comentario: optional((value) => Number.isInteger(value) && value >= 0)
 });
 
 const schemas = {
@@ -154,6 +156,12 @@ export function validateState(state) {
     if (action.status === 'Concluída' && action.pct !== 100) reject('Uma ação concluída precisa ter 100% de progresso.');
     const checklist = action.checklist ?? [];
     if (checklist.length > checklistLimit || !unique(checklist.map((item) => item.id))) reject(`Use até ${checklistLimit} tarefas no checklist.`);
+    const subacoes = checklist.filter((item) => item.comentario !== undefined);
+    if (subacoes.some((item) => item.comentario >= action.comentarios.length) ||
+        !unique(subacoes.map((item) => item.comentario))) reject('Subação ligada a um comentário inválido.');
+    if (action.status === 'Concluída' && subacoes.some((item) => !item.feita)) {
+      reject('Conclua as subações antes de concluir a ação.');
+    }
     if (Boolean(action.metaId) !== Boolean(action.metaMes) || (action.metaId && !goals.has(action.metaId))) reject('Vínculo com indicador inválido.');
   }
   for (const goal of state.metas) {
