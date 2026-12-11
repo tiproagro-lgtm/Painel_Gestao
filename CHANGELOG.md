@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.0 · não publicada
+
+- Gestão de Metas com controle de acesso: quem não é Administrador só vê os indicadores com que tem vínculo ou que são do seu departamento / setor. Vínculo = responsável, quem criou, pessoa vinculada ou responsável por um plano de ação ligado ao indicador. Departamento / setor = mesma área / setor da pessoa, mesmo departamento (regra da aba Departamentos) ou a "Área / departamento sob gestão" do cadastro.
+- A regra vale no servidor: os indicadores fora do acesso nem chegam ao navegador, e um salvamento não consegue alterá-los. Dashboard, Departamentos e Calendário seguem a mesma regra. Administradores continuam vendo tudo (com a barra "Visão" da 1.14.0).
+- Novo indicador / Editar indicador ganhou a aba opcional **👥 Pessoas vinculadas**, com a lista de pessoas e busca. Só quem criou o indicador ou um administrador altera essa lista; indicadores criados antes da 1.16.0 (sem criador registrado) podem ser ajustados por gestores e administradores.
+- O detalhe do indicador mostra quem tem acesso e as pessoas vinculadas, com o botão "Vincular pessoas".
+- O servidor registra quem criou cada indicador novo (`criadoPor`). Mudanças nas pessoas vinculadas ficam no histórico do indicador.
+- Banco de dados: sem tabela nova. Os indicadores (no JSON do workspace) ganham os campos opcionais `criadoPor` e `vinculados`. Voltar para a 1.15.0 depois de usar a aba exige restaurar o backup do banco feito antes do deploy.
+
 ## 1.15.0 · não publicada
 
 - Planos de Ação → Comentários: cada comentário ganhou o botão **↳ Tornar subação**. A subação entra no Checklist da ação com a etiqueta "Subação", e o comentário passa a mostrar "Subação em aberto" ou "Subação concluída" (um clique leva ao Checklist).

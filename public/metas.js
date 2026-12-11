@@ -66,7 +66,7 @@ function vMetas(){
     return `<td style="padding:4px"><button type="button" class="mcell ${atual?'cur':''} ${s==='pend'?'pend':''}" style="background:${bg}" onclick="abrirCelula('${m.id}','${k}')" aria-label="${esc(m.nome)} · ${MESES[Number(k.slice(5))-1]} · ${ST_META[s][0]}" title="${ST_META[s][0]}${v.obs?' · '+esc(v.obs):''}">
       <div style="font-size:16px;font-weight:800;color:${col}">${v.real!==''&&v.real!=null?numBR(v.real):'<span style="font-weight:400;color:var(--muted)">+</span>'}</div>
       <div class="small muted">${numBR(metaDoMes(m,k))}</div>${s==='pend'?'<div class="mtag" style="background:var(--amber-s);color:var(--amber)">sem real.</div>':v.obs&&s!=='ok'?'<div class="mtag">💬 análise</div>':''}${(()=>{const ei=etapaInfo(m,k);if(!ei||k>MES_ATUAL)return '';return ei.concl?'<div class="mtag" style="background:var(--green-s);color:var(--green)">✓ concluído</div>':`<div class="mtag" style="background:var(--amber-s);color:var(--amber)">${ei.pend?ei.pend+' pend.':'lançar real.'}</div>`})()}${db.acoes.some(a=>a.metaId===m.id&&a.metaMes===k)?'<div class="mtag">✅ ação</div>':''}</button></td>`};
-  return `<div class="head"><div class="grow"><h1>🎯 Gestão de Metas</h1><div class="muted">Indicadores do departamento: meta x realizado mês a mês</div></div>
+  return `<div class="head"><div class="grow"><h1>🎯 Gestão de Metas</h1><div class="muted">Indicadores do departamento: meta x realizado mês a mês</div>${ME().perfil!=='Administrador'?'<div class="small muted metas-acesso-aviso">🔒 Você vê os indicadores do seu departamento / setor e aqueles a que está vinculado.</div>':''}</div>
     ${isMgr()?`<button class="btn pri" onclick="formIndicador()">+ Novo indicador</button>`:''}<button class="btn" onclick="exportarMetas()">⬇️ Excel</button>
     <button class="btn" aria-label="Ano anterior" ${Y<=1000?'disabled':''} onclick="state.metaAno=${Y-1};render()">‹</button><b style="min-width:50px;text-align:center">${Y}</b><button class="btn" aria-label="Próximo ano" ${Y>=9999?'disabled':''} onclick="state.metaAno=${Y+1};render()">›</button></div>
   ${barraVisao()}
@@ -161,8 +161,9 @@ function abrirIndicador(id){const mt=MT(id);if(!mt)return;const Y=state.metaAno|
    ${(mt.etapas||[]).length?`<h3 style="margin-top:16px">Etapas (${mt.etapas.length}) e observações</h3><div class="small muted" style="margin-bottom:6px">${mt.etapas.map((e,i)=>(i+1)+'. '+esc(e.nome)).join(' · ')}</div>${Object.entries(mt.valores).flatMap(([k,v])=>Object.entries(v.etapas||{}).filter(([eid,x])=>x.obs).map(([eid,x])=>[k,eid,x])).sort((a,b)=>b[0].localeCompare(a[0])).map(([k,eid,x])=>{const[y,mm]=k.split('-').map(Number);return `<div class="list-item small"><b style="min-width:70px">${MESES[mm-1].slice(0,3)}/${y}</b><span class="badge b-gray">${esc((mt.etapas.find(e=>e.id===eid)||{}).nome||'Etapa anterior')}</span><div class="grow">⚠️ ${esc(x.obs)}</div></div>`}).join('')||'<div class="muted small">Nenhuma observação nas etapas.</div>'}`:''}
    <h3 style="margin-top:16px">Análises registradas</h3>${an.length?an.map(([k,v])=>{const[y,mm]=k.split('-').map(Number);return `<div class="list-item small" style="align-items:flex-start"><b style="min-width:70px">${MESES[mm-1].slice(0,3)}/${y}</b>${badge(ST_META[stMeta(mt,k)][0],ST_META[stMeta(mt,k)][1])}<div class="grow">${esc(v.obs)}</div></div>`}).join(''):'<div class="muted small">Nenhuma análise registrada.</div>'}
    <h3 style="margin-top:16px">Planos de ação ligados a esta meta (${acs.length})</h3>${acs.length?tabelaAcoes(acs,true):'<div class="muted small">Nenhum plano de ação.</div>'}
+   <h3 style="margin-top:16px">Pessoas vinculadas (${(mt.vinculados||[]).length})</h3><div class="small muted" style="margin-bottom:6px">${textoAcesso(mt.area,mt.responsavel,mt.criadoPor)}</div>${listaVinculados(mt)}
    <h3 style="margin-top:16px">Histórico</h3>${timeline((mt.historico||[]).slice(0,10))}`,
-   `${isMgr()?`<button class="btn" style="margin-right:auto" onclick="formIndicador('${id}')">✏️ Editar indicador</button>`:''}${canEdit()?`<button class="btn" onclick="planoDaMeta('${id}','${MES_ATUAL}')">+ Plano de ação</button>`:''}<button class="btn pri" onclick="fecharModal()">Fechar</button>`)}
+   `${isMgr()?`<button class="btn" style="margin-right:auto" onclick="formIndicador('${id}')">✏️ Editar indicador</button>`:''}${isMgr()&&podeVincular(mt)?`<button class="btn" onclick="formIndicador('${id}','acesso')">👥 Vincular pessoas</button>`:''}${canEdit()?`<button class="btn" onclick="planoDaMeta('${id}','${MES_ATUAL}')">+ Plano de ação</button>`:''}<button class="btn pri" onclick="fecharModal()">Fechar</button>`)}
 const UNIDADES=[['%','Percentual (%)'],['dias','Dias'],['h','Horas (h)'],['qtde','Quantidade (qtde)'],['un','Unidades (un)'],['R$','Reais (R$)'],['t','Toneladas (t)'],['t/h','Toneladas por hora (t/h)']];
 const TOLERANCIAS=[0,2,5,10,15,20];
 const MODELOS_IND=[
@@ -199,6 +200,8 @@ function atualizarFormInd(ev){const f=document.getElementById('find');if(!f)retu
   if(tolSel!=='outra')f.querySelector('[name=tolerancia]').value=tolSel;
   f.querySelector('.ind-sufixo').textContent=valorUnidade(f)||'';
   f.querySelector('#indTolDica').textContent=dicaTolerancia(f);
+  const ac=f.querySelector('#indAcessoTxt');if(ac&&ev&&['area','responsavel'].includes(ev.target?.name))ac.innerHTML=textoAcesso(f.querySelector('[name=area]').value,f.querySelector('[name=responsavel]').value,MT(f.dataset.id)?.criadoPor||(f.dataset.id?'':ME().id));
+  const n=f.querySelectorAll('[name=vinculados]:checked').length,nEl=document.querySelector('.ind-vinc-n');if(nEl&&f.querySelector('[name=vinculados]'))nEl.textContent=n?' ('+n+')':'';
   f.querySelectorAll('.ind-modelo').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===f.dataset.modelo)));
 }
 function definirTolerancia(f,tol){const r=f.querySelector(`[name=tolSel][value="${tol}"]`)||f.querySelector('[name=tolSel][value=outra]');r.checked=true;f.querySelector('[name=tolerancia]').value=tol}
@@ -210,9 +213,23 @@ function aplicarModeloInd(idModelo){const f=document.getElementById('find'),m=MO
 function inserirEtapasModelo(i){const ta=document.querySelector('#find [name=etapasTxt]');if(!ta)return;
   const atuais=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);const novas=ETAPAS_MODELO[i][1].filter(n=>!atuais.some(a=>a.toLowerCase()===n.toLowerCase()));
   ta.value=[...atuais,...novas].join('\n');ta.focus()}
-function formIndicador(id){if(!isMgr())return;const mt=id?MT(id):{nome:'',descricao:'',unidade:'%',polaridade:'maior',metaPadrao:'',tolerancia:5,area:ME().area||'',responsavel:ME().id,projetoId:''};
+/* 1.16.0: acesso ao indicador. Quem não é Administrador vê os indicadores com vínculo ou do seu departamento / setor. */
+const podeVincular=mt=>ME().perfil==='Administrador'||(mt?.id?(mt.criadoPor?mt.criadoPor===ME().id:isMgr()):isMgr());
+function textoAcesso(area,resp,criador){
+  const a=areaPorNome(area),d=a?DP(a.departamento):departamentoDaArea(U(resp)?.area);
+  const quem=[d?`as pessoas do departamento <b>${esc(d.nome)}</b>`:'',area?`as pessoas da área / setor <b>${esc(area)}</b>`:''].filter(Boolean).join(' e ');
+  return `Sem vincular ninguém, este indicador já aparece para os administradores, o responsável${criador?', quem criou ('+esc(NC(criador))+')':', quem criou'}${quem?' e '+quem:''}. Vincule outras pessoas que também precisam ver e acompanhar o indicador.`;
+}
+function abaIndicador(aba){const f=document.getElementById('find');if(!f)return;f.dataset.aba=aba;
+  document.querySelectorAll('.ind-abas button').forEach(b=>{const on=b.dataset.aba===aba;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});
+  document.querySelector('#modal .mb')?.scrollTo?.(0,0)}
+function listaVinculados(mt){const vs=(mt.vinculados||[]).filter(id=>db.users.some(u=>u.id===id));
+  return vs.length?`<div class="ind-vinc-lista">${vs.map(id=>pessoa(id)).join('')}</div>`:'<div class="small muted">Nenhuma pessoa vinculada.</div>'}
+function formIndicador(id,aba){if(!isMgr())return;const mt=id?MT(id):{nome:'',descricao:'',unidade:'%',polaridade:'maior',metaPadrao:'',tolerancia:5,area:ME().area||'',responsavel:ME().id,projetoId:''};
   const tol=Number(mt.tolerancia??0),tolPadrao=TOLERANCIAS.includes(tol),unPadrao=UNIDADES.some(([v])=>v===mt.unidade);
-  abrirModal(id?'Editar indicador':'Novo indicador',`<form id="find" class="grid g2 form-ind" data-modelo="${id?'':'pct'}" oninput="atualizarFormInd(event)" onchange="atualizarFormInd(event)" onsubmit="event.preventDefault()">
+  const pv=podeVincular(id?mt:null),nv=(mt.vinculados||[]).length;
+  abrirModal(id?'Editar indicador':'Novo indicador',`<div class="tabs ind-abas" role="tablist"><button type="button" role="tab" class="${aba==='acesso'?'':'on'}" aria-selected="${aba!=='acesso'}" data-aba="dados" onclick="abaIndicador('dados')">📋 Dados</button><button type="button" role="tab" class="${aba==='acesso'?'on':''}" aria-selected="${aba==='acesso'}" data-aba="acesso" onclick="abaIndicador('acesso')">👥 Pessoas vinculadas<span class="ind-vinc-n">${nv?' ('+nv+')':''}</span> <span class="ind-opcional">opcional</span></button></div>
+  <form id="find" class="grid g2 form-ind" data-aba="${aba==='acesso'?'acesso':'dados'}" data-id="${id||''}" data-modelo="${id?'':'pct'}" oninput="atualizarFormInd(event)" onchange="atualizarFormInd(event)" onsubmit="event.preventDefault()">
    ${id?'':`<div class="full ind-bloco"><div class="ind-tit">Comece por um modelo <span>preenche unidade, polaridade e tolerância; dá para ajustar depois</span></div>
     <div class="ind-modelos">${MODELOS_IND.map(m=>`<button type="button" class="btn sm ind-modelo" data-m="${m.id}" aria-pressed="${m.id==='pct'}" onclick="aplicarModeloInd('${m.id}')">${m.ic} ${m.nome}</button>`).join('')}</div></div>`}
    <label class="f full">Nome do indicador *<input name="nome" value="${esc(mt.nome)}" placeholder="Ex.: Índice de satisfação dos clientes" autocomplete="off"></label>
@@ -235,10 +252,14 @@ function formIndicador(id){if(!isMgr())return;const mt=id?MT(id):{nome:'',descri
    <div class="full ind-tit ind-sep">Etapas para concluir o mês <span>opcional: o mês só fica concluído com todas marcadas</span></div>
    <div class="full ind-modelos"><span class="small muted">Inserir etapas prontas:</span>${ETAPAS_MODELO.map(([n],i)=>`<button type="button" class="btn sm" onclick="inserirEtapasModelo(${i})">+ ${n}</button>`).join('')}</div>
    <label class="f full"><span class="sr-only">Etapas, uma por linha</span><textarea name="etapasTxt" style="min-height:96px" placeholder="Uma etapa por linha. Deixe em branco se não houver etapas.">${esc((mt.etapas||[]).map(e=>e.nome).join('\n'))}</textarea></label>
-   <label class="f full ind-check"><input type="checkbox" name="aplicar" ${id?'':'checked'}> Aplicar a meta padrão aos meses de ${state.metaAno||TODAY.getFullYear()} ${id?'ainda sem realizado':''}</label></form>`,
+   <label class="f full ind-check"><input type="checkbox" name="aplicar" ${id?'':'checked'}> Aplicar a meta padrão aos meses de ${state.metaAno||TODAY.getFullYear()} ${id?'ainda sem realizado':''}</label>
+   <div class="full ind-acesso"><div class="ind-acesso-txt small" id="indAcessoTxt">${textoAcesso(mt.area,mt.responsavel,id?mt.criadoPor:ME().id)}</div>
+    ${pv?`<div class="f"><span class="ind-tit">Pessoas vinculadas</span>${listaPessoas('vinculados',db.users.filter(u=>u.ativo!==false||(mt.vinculados||[]).includes(u.id)),mt.vinculados||[],'Pessoas vinculadas ao indicador')}</div>`
+      :`<div class="ind-tit">Pessoas vinculadas</div>${listaVinculados(mt)}<div class="small muted" style="margin-top:8px">Só quem criou o indicador${mt.criadoPor?' ('+esc(NC(mt.criadoPor))+')':''} ou um administrador altera esta lista.</div>`}</div></form>`,
    `${id&&ME().perfil==='Administrador'?`<button class="btn danger" style="margin-right:auto" onclick="arquivarIndicador('${id}')">Arquivar</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarIndicador('${id||''}')">Salvar</button>`);
   atualizarFormInd()}
 async function salvarIndicador(id){if(!isMgr())return;const fd=new FormData(document.getElementById('find'));const o=Object.fromEntries(fd);const ets=(o.etapasTxt||'').split('\n').map(x=>x.trim()).filter(Boolean);delete o.etapasTxt;const prev=id?(MT(id).etapas||[]):[];o.etapas=ets.map(n=>prev.find(e=>e.nome===n)||{id:uid('e'),nome:n});const apl=fd.has('aplicar');delete o.aplicar;
+  const vinc=fd.getAll('vinculados');delete o.vinculados;const mexeVinc=podeVincular(id?MT(id):null)&&!!document.querySelector('#find [name=vinculados]');
   o.unidade=(o.unidadeSel==='__outra'?(o.unidadeOutra||''):o.unidadeSel||'').trim();delete o.unidadeSel;delete o.unidadeOutra;if(o.tolSel&&o.tolSel!=='outra')o.tolerancia=o.tolSel;delete o.tolSel;
   if(!o.unidade)return toast('Informe a unidade do indicador');
   o.nome=o.nome.trim();o.metaPadrao=parseNum(o.metaPadrao);o.tolerancia=parseNum(o.tolerancia);if(o.tolerancia==='')o.tolerancia=0;
@@ -246,7 +267,10 @@ async function salvarIndicador(id){if(!isMgr())return;const fd=new FormData(docu
   if(ets.length>50||new Set(ets.map(name=>name.toLowerCase())).size!==ets.length)return toast('Use até 50 etapas com nomes distintos.');
   if(!o.nome)return toast('Informe o nome do indicador');if(o.metaPadrao===''||Number.isNaN(o.metaPadrao))return toast('Informe a meta padrão (número)');if(!o.responsavel)return toast('Escolha o responsável');
   const Y=state.metaAno||TODAY.getFullYear();let mt;
-  if(id){mt=MT(id);Object.assign(mt,o);hist(mt,'Indicador editado')}else{mt=Object.assign({id:uid('mt'),ativo:true,valores:{},historico:[]},o);hist(mt,'Indicador criado');db.metas.push(mt)}
+  if(id){mt=MT(id);Object.assign(mt,o);hist(mt,'Indicador editado')}else{mt=Object.assign({id:uid('mt'),ativo:true,valores:{},historico:[],criadoPor:ME().id},o);hist(mt,'Indicador criado');db.metas.push(mt)}
+  if(mexeVinc){const antes=mt.vinculados||[];const mais=vinc.filter(x=>!antes.includes(x)),menos=antes.filter(x=>!vinc.includes(x));
+    if(mais.length||menos.length){hist(mt,'Pessoas vinculadas: '+[...mais.map(x=>'+ '+U(x).nome),...menos.map(x=>'− '+U(x).nome)].join(', '))}
+    if(vinc.length)mt.vinculados=vinc;else delete mt.vinculados}
   if(apl)for(let m=0;m<12;m++){const k=mKey(Y,m);const v=mt.valores[k]=mt.valores[k]||{};if(v.real===''||v.real==null)v.meta=o.metaPadrao}
   if(!await save())return;fecharModal();render();toast('Indicador salvo')}
 async function arquivarIndicador(id){const mt=MT(id);if(!mt||ME().perfil!=='Administrador'||!confirm('Arquivar este indicador? O histórico e as ações serão mantidos.'))return;mt.ativo=false;hist(mt,'Indicador arquivado');if(!await save())return;fecharModal();render();toast('Indicador arquivado')}
@@ -261,6 +285,6 @@ function exportarMetas(){
   baixarTexto('metas-'+year+'.csv',[header.map(csvCell),...rows].map(row=>row.join(';')).join('\r\n'));
   toast('Planilha de metas exportada');
 }
-Object.assign(window,{ MT,mKey,stMeta,ST_META,vMetas,abrirCelula,salvarCelula,marcarEtapa,planoDaMeta,abrirIndicador,
+Object.assign(window,{ abaIndicador,MT,mKey,stMeta,ST_META,vMetas,abrirCelula,salvarCelula,marcarEtapa,planoDaMeta,abrirIndicador,
   formIndicador,salvarIndicador,aplicarModeloInd,atualizarFormInd,inserirEtapasModelo,arquivarIndicador,exportarMetas });
 carregarPortal();

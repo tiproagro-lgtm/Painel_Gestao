@@ -47,6 +47,7 @@ const monthlyGoal = shape({
   })))
 });
 
+export const linkLimit = 500;
 // 1.9.0: tarefas do checklist da ação. `data` e `por` são preenchidos pelo servidor ao marcar.
 export const checklistLimit = 100;
 const checkItem = shape({
@@ -94,7 +95,9 @@ const schemas = {
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),
     metaPadrao: goalNumber, tolerancia: number(0, 100), area: text, responsavel: id,
     projetoId: emptyOr(id), ativo: bool, valores: entries(month, monthlyGoal),
-    etapas: list(shape({ id, nome: required })), historico: history
+    etapas: list(shape({ id, nome: required })), historico: history,
+    // 1.16.0: quem criou (carimbado pelo servidor) e pessoas vinculadas pelo criador.
+    criadoPor: optional(id), vinculados: optional(list(id))
   })
 };
 
@@ -168,6 +171,9 @@ export function validateState(state) {
     if (!users.has(goal.responsavel) || (goal.projetoId && !projects.has(goal.projetoId))) reject('Responsável ou projeto do indicador inválido.');
     if (goal.etapas.length > 50 || !unique(goal.etapas.map((step) => step.id)) ||
         !unique(goal.etapas.map((step) => step.nome.toLowerCase()))) reject('Use até 50 etapas com nomes distintos.');
+    const links = goal.vinculados ?? [];
+    if (links.length > linkLimit || !unique(links) || !links.every((key) => users.has(key)) ||
+        (goal.criadoPor && !users.has(goal.criadoPor))) reject('Pessoas vinculadas ao indicador inválidas.');
   }
 }
 
@@ -229,13 +235,26 @@ export function authorizeState(before, next, actor, today) {
         !prepended(old.historico, action.historico) ||
         action.historico.length - old.historico.length !== action.comentarios.length - old.comentarios.length) deny();
   }
+  const people = new Set(next.users.map((user) => user.id));
   for (const [old, goal] of changes(before.metas, next.metas)) {
     if (!goal || (!old && !manager) || ((old?.ativo ?? true) !== goal.ativo && !admin)) deny();
+    // 1.16.0: o servidor registra quem criou; só o criador (ou um administrador) muda as pessoas vinculadas.
+    // Indicadores criados antes da 1.16.0 não têm criador: gestores e administradores podem vincular.
+    if (!old) goal.criadoPor = actor.id;
+    else if (goal.criadoPor !== old.criadoPor) deny();
+    if (old && linksChanged(old, goal, people) && !admin && !(old.criadoPor ? old.criadoPor === actor.id : manager)) deny();
     if (!manager && (!member || !old.ativo || old.responsavel !== actor.id ||
         !same({ ...old, valores: goal.valores, historico: goal.historico }, goal))) deny();
     if (old && !prepended(old.historico, goal.historico)) deny();
     checkGoalMonths(old, goal, actor, manager, today);
   }
+}
+
+// Tirar da lista uma pessoa excluída do cadastro não conta como mudança de vínculo.
+function linksChanged(old, goal, people) {
+  const before = new Set(old.vinculados ?? []);
+  const after = new Set(goal.vinculados ?? []);
+  return [...after].some((key) => !before.has(key)) || [...before].some((key) => !after.has(key) && people.has(key));
 }
 
 function checkGoalMonths(old, goal, actor, manager, today) {
@@ -291,7 +310,42 @@ function prepended(old, current) {
 // Reunião: organizador, participante ou responsável por alguma ação da reunião.
 // Ação: responsável, quem criou, ou ação de um projeto/reunião visível.
 export const restricted = (user) => user.perfil === 'Membro';
-const filtered = ['projetos', 'reunioes', 'acoes'];
+// 1.16.0: Gestão de Metas. Quem não é Administrador só recebe os indicadores com que tem vínculo
+// ou que são do seu departamento / setor (ver goalVisible).
+export const goalsRestricted = (user) => user.perfil !== 'Administrador';
+const hiddenCollections = (user) => [
+  ...(restricted(user) ? ['projetos', 'reunioes', 'acoes'] : []), ...(goalsRestricted(user) ? ['metas'] : [])
+];
+
+// Departamento de uma área pelo nome: id, '' (área sem departamento) ou null (área não cadastrada).
+function areaDepartment(state, name) {
+  const key = nameKey(name);
+  const area = key ? (state.areas ?? []).find((item) => nameKey(item.nome) === key) : undefined;
+  return area ? area.departamento || '' : null;
+}
+// Mesma regra da aba Departamentos: a área do indicador; se a área não estiver cadastrada, a do responsável.
+function goalDepartment(state, goal) {
+  const dept = areaDepartment(state, goal.area);
+  if (dept !== null) return dept;
+  const owner = state.users.find((user) => user.id === goal.responsavel);
+  return owner ? areaDepartment(state, owner.area) || '' : '';
+}
+
+// Vínculo: responsável, quem criou, pessoa vinculada ou responsável por uma ação ligada ao indicador.
+// Departamento / setor: mesma área / setor da pessoa, mesmo departamento, ou a área / departamento sob sua gestão.
+export function goalVisible(state, user, goal) {
+  const uid = user.id;
+  if (goal.responsavel === uid || goal.criadoPor === uid || (goal.vinculados ?? []).includes(uid)) return true;
+  if (state.acoes.some((action) => action.metaId === goal.id && action.quem === uid)) return true;
+  const area = nameKey(goal.area);
+  if (area && area === nameKey(user.area)) return true;
+  const dept = goalDepartment(state, goal);
+  if (dept && dept === areaDepartment(state, user.area)) return true;
+  const managed = nameKey(user.areaGestao);
+  if (!managed) return false;
+  const deptName = (state.departamentos ?? []).find((item) => item.id === dept)?.nome;
+  return area === managed || (Boolean(deptName) && nameKey(deptName) === managed);
+}
 
 export function visibleIds(state, user) {
   const uid = user.id;
@@ -303,22 +357,25 @@ export function visibleIds(state, user) {
     own.some((action) => action.reuniaoId === meeting.id)).map((meeting) => meeting.id));
   const acoes = new Set(state.acoes.filter((action) => action.quem === uid || action.criadoPor === uid ||
     projetos.has(action.projetoId) || reunioes.has(action.reuniaoId)).map((action) => action.id));
-  return { projetos, reunioes, acoes };
+  const metas = new Set((state.metas ?? []).filter((goal) => goalVisible(state, user, goal)).map((goal) => goal.id));
+  return { projetos, reunioes, acoes, metas };
 }
 
 export function visibleState(state, user) {
-  if (!restricted(user)) return state;
+  const names = hiddenCollections(user);
+  if (!names.length) return state;
   const ids = visibleIds(state, user);
   const view = { ...state };
-  for (const name of filtered) view[name] = state[name].filter((row) => ids[name].has(row.id));
+  for (const name of names) view[name] = state[name].filter((row) => ids[name].has(row.id));
   return view;
 }
 
-// Recoloca nos dados enviados por um Membro os itens que ele não recebeu, nas posições originais.
+// Recoloca nos dados enviados os itens que a pessoa não recebeu, nas posições originais.
 export function mergeHidden(state, data, user) {
-  if (!restricted(user) || !record(data)) return data;
+  const names = hiddenCollections(user);
+  if (!names.length || !record(data)) return data;
   const ids = visibleIds(state, user);
-  for (const name of filtered) {
+  for (const name of names) {
     if (!Array.isArray(data[name])) continue;
     if (data[name].some((row) => record(row) && state[name].some((item) => item.id === row.id && !ids[name].has(item.id)))) deny();
     // Cada item oculto volta logo depois do item que o antecedia no servidor (ou antes do primeiro já conhecido).
@@ -332,12 +389,27 @@ export function mergeHidden(state, data, user) {
       }
       const first = rows.findIndex((item) => known.has(item?.id));
       const at = previous === null ? (first < 0 ? rows.length : first) : rows.findIndex((item) => item?.id === previous) + 1;
-      rows.splice(at, 0, row);
+      rows.splice(at, 0, name === 'metas' ? hiddenGoal(state, data, row) : row);
       previous = row.id;
     }
     data[name] = rows;
   }
   return data;
+}
+
+// Indicador oculto: acompanha a renomeação de áreas e a exclusão de pessoas feitas por quem não o vê.
+function hiddenGoal(state, data, goal) {
+  const copy = { ...goal };
+  if (Array.isArray(data.areas)) {
+    const renamed = new Map(data.areas.filter(record).map((area) => [area.id, area.nome]));
+    const old = (state.areas ?? []).find((area) => nameKey(area.nome) === nameKey(goal.area));
+    if (old && typeof renamed.get(old.id) === 'string' && renamed.get(old.id) !== old.nome) copy.area = renamed.get(old.id);
+  }
+  if (copy.vinculados && Array.isArray(data.users)) {
+    const people = new Set(data.users.filter(record).map((user) => user.id));
+    copy.vinculados = copy.vinculados.filter((key) => people.has(key));
+  }
+  return copy;
 }
 
 export function canReadAttachment(state, user, fileId) {

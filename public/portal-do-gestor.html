@@ -273,6 +273,15 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .form-ind .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ind-tit{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--brand)}
 .ind-tit span{font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);margin-left:6px}
+.ind-abas{margin:-4px 0 14px}
+.ind-abas .ind-opcional{font-size:11px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:999px;padding:1px 7px;margin-left:4px}
+.form-ind[data-aba=acesso]>:not(.ind-acesso){display:none!important}
+.form-ind:not([data-aba=acesso])>.ind-acesso{display:none}
+.ind-acesso{display:grid;gap:14px}
+.ind-acesso-txt{background:var(--brand-soft);border-radius:10px;padding:10px 12px;line-height:1.5}
+.ind-vinc-lista{display:flex;flex-wrap:wrap;gap:8px 16px}
+.metas-acesso-aviso{margin-top:4px}
+@media (max-width:480px){.ind-abas .ind-opcional{display:none}}
 .ind-sep{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
 .ind-bloco{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px}
 .ind-modelos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
@@ -1250,7 +1259,7 @@ async function salvarMembro(id){const fd=new FormData(document.getElementById('f
   const result=await save();if(!result)return;fecharModal();render();
   const created=result.credentials.find(item=>item.id===id);
   if(created)mostrarCredenciais(U(id),created.password);else toast('Cadastro atualizado')}
-async function excluirMembro(id){db.users=db.users.filter(u=>u.id!==id);db.users.forEach(u=>{if(u.gestor===id)u.gestor='';if(u.substituto===id)u.substituto=''});db.reunioes.forEach(r=>r.participantes=r.participantes.filter(p=>p.uid!==id));if(!await save())return;fecharModal();render();toast('Cadastro excluído')}
+async function excluirMembro(id){db.users=db.users.filter(u=>u.id!==id);db.users.forEach(u=>{if(u.gestor===id)u.gestor='';if(u.substituto===id)u.substituto=''});db.reunioes.forEach(r=>r.participantes=r.participantes.filter(p=>p.uid!==id));db.metas.forEach(m=>{if(m.vinculados){m.vinculados=m.vinculados.filter(x=>x!==id);if(!m.vinculados.length)delete m.vinculados}});if(!await save())return;fecharModal();render();toast('Cadastro excluído')}
 const ehGestor=u=>['Gestor','Administrador'].includes(u.perfil);
 /* ===================== Departamentos (agrupamento) ===================== */
 // Cada pessoa pertence ao departamento da sua área / setor. Projetos, reuniões e ações
