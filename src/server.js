@@ -9,6 +9,7 @@ import { databaseSchema, openDatabase } from './db.js';
 import { demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { accessMail } from './access-mail.js';
+import { captcha } from './captcha.js';
 import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
 import { pastaSegura } from './pasta.js';
 import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, record, seedStructure, validateState,
@@ -168,6 +169,15 @@ const initialAdmin = await transaction(initialize);
 const invitations = await meetingInvitations(db, workspace, demo);
 const mail = accessMail(demo ? null : smtpConfig());
 const demoUsers = demo ? demoState().users : [];
+const challenges = captcha();
+// 1.19.0: o código da imagem é conferido no servidor antes de olhar e-mail e senha; cada código vale uma tentativa.
+function requireCaptcha(body) {
+  if (!challenges.check(body.captchaId, body.captcha)) {
+    const error = new HttpError(400, 'Código de verificação incorreto ou expirado. Digite o novo código da imagem.');
+    error.captcha = true;
+    throw error;
+  }
+}
 const dummyPassword = hashPassword(temporaryPassword());
 if (initialAdmin) {
   console.log(`Primeiro acesso: ${initialAdmin.email}`);
@@ -253,6 +263,7 @@ async function login(req, body) {
   if (!emailPattern.test(email) || email.length > 254 || typeof password !== 'string' || !password || password.length > 128) {
     throw new HttpError(400, 'Informe um e-mail e uma senha válidos.');
   }
+  requireCaptcha(body);
   limitLogin(req.socket.remoteAddress);
   return transaction(async () => {
     const snapshot = await workspace();
@@ -299,6 +310,7 @@ async function login(req, body) {
 const recoveryWindow = 60 * 60 * 1000;
 const recoveryByAddress = new Map();
 const recoveryByEmail = new Map();
+const captchaByAddress = new Map();
 function allow(map, key, max, windowMs) {
   const now = Date.now();
   for (const [name, entry] of map) {
@@ -312,6 +324,7 @@ function allow(map, key, max, windowMs) {
 async function forgotPassword(req, body) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!emailPattern.test(email) || email.length > 254) throw new HttpError(400, 'Informe um e-mail válido.');
+  requireCaptcha(body);
   if (!allow(recoveryByAddress, req.socket.remoteAddress, 30, 15 * 60 * 1000)) {
     throw new HttpError(429, 'Muitos pedidos de recuperação. Aguarde alguns minutos e tente novamente.');
   }
@@ -594,6 +607,13 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       });
       return json(res, 200, { ...payload, demoUsers });
     }
+    if (route === 'GET /api/captcha') {
+      // Desenhar a imagem custa alguns milissegundos de CPU; o limite evita que alguém ocupe o servidor só com isso.
+      if (!allow(captchaByAddress, req.socket.remoteAddress, 120, 60 * 1000)) {
+        throw new HttpError(429, 'Muitos pedidos de código de verificação. Aguarde um minuto e tente novamente.');
+      }
+      return json(res, 200, challenges.create());
+    }
     if (route === 'GET /api/updates') return await openStream(req, res);
     if (req.method === 'GET' && /^\/api\/files\/[a-z][a-z0-9-]{0,50}$/i.test(path)) {
       const file = await transaction(async () => {
@@ -675,7 +695,8 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
   } catch (error) {
     if (!(error instanceof HttpError)) console.error(error);
     if (!res.destroyed && !res.headersSent) {
-      json(res, error.status || 500, { message: error.status ? error.message : 'Não foi possível concluir a solicitação.' });
+      json(res, error.status || 500, { message: error.status ? error.message : 'Não foi possível concluir a solicitação.',
+        ...(error.captcha ? { captcha: true } : {}) });
     }
   }
 });

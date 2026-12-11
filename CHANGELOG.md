@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.19.0 · não publicada
+
+- CAPTCHA de acesso: a tela de login ganhou o campo **Código de verificação**, com uma imagem de 5 números tortos e riscados. Sem o código certo o servidor nem confere o e-mail e a senha, o que dificulta robôs que testam senhas em massa.
+- O **Esqueci minha senha** também exige o código, para que ninguém dispare e-mails de recuperação em massa.
+- O CAPTCHA é próprio do painel: o servidor desenha a imagem (PNG) e guarda a resposta só na memória. Não usa Google, Cloudflare nem outro serviço externo, não precisa de chave nem de variável nova no `.env`, e a resposta não vai para o navegador.
+- Cada código vale uma tentativa e expira em 5 minutos. Errou o código: a tela avisa, mostra um código novo e mantém o e-mail e a senha digitados. O botão ↻ gera outro código se a imagem estiver difícil de ler.
+- No celular o campo abre o teclado numérico. Funciona no tema claro e no escuro, e no modo demonstração.
+- Limite de 120 imagens por minuto por IP (atrás do proxy reverso, para o painel inteiro), para que ninguém ocupe o servidor só pedindo imagens.
+- Reiniciar a aplicação descarta os códigos pendentes: quem estava com a tela de login aberta só precisa digitar o código novo que aparece.
+- Banco de dados: sem mudança.
+
 ## 1.18.0 · não publicada
 
 - Recuperação de senha pela tela de login: a pessoa digita o e-mail e clica em **Esqueci minha senha**. O painel envia para esse e-mail uma senha temporária, válida por 1 hora. Ao entrar com ela, o portal exige a criação de uma nova senha (a mesma tela do primeiro acesso).
