@@ -359,6 +359,52 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 .sub-tag.feita{color:var(--green);border-color:var(--green)}
 .sub-criar{margin-top:6px}
 @media (max-width:767px){.ck-item{flex-wrap:wrap;column-gap:6px}.ck-item .ck-txt{flex:1 1 0}.ck-item input.ck-txt{padding:6px 4px}.ck-item .ck-por{order:5;flex-basis:100%;padding-left:26px;margin-top:-4px;white-space:normal}.ck-item .ck-bts button{min-width:32px;min-height:36px;padding:4px}}
+/* Quadro de avisos (1.20.0) */
+.av-lista{display:grid;gap:14px}
+.av-card{border-left:4px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.av-card.imp-importante{border-left-color:var(--amber)}
+.av-card.imp-urgente{border-left-color:var(--red)}
+.av-card.novo h3{color:var(--ink)}
+.av-card.foco{outline:2px solid var(--brand);outline-offset:2px}
+.av-card.encerrado{opacity:.7}
+.av-card h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.av-topo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.av-pin{font-size:15px}
+.av-texto{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.av-meta{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.av-meta .av{width:22px;height:22px;font-size:9px}
+.av-para{background:var(--soft);border-radius:8px;padding:6px 10px;overflow-wrap:anywhere}
+.av-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.av-acoes .av-bts{display:flex;gap:6px;margin-left:auto}
+.av-lido{color:var(--green);font-weight:600}
+.av-dash{margin-bottom:16px;border-left:4px solid var(--brand)}
+.av-dash-ic{font-size:18px;width:28px;text-align:center;flex:none}
+.av-imp{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.av-imp-op{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px;background:var(--panel)}
+.av-imp-op input{width:auto;margin:0;accent-color:var(--brand)}
+.av-imp-op input[type=radio]{min-height:0;height:16px;width:16px;padding:0}
+.av-imp-op:has(input:checked){border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+.av-imp-op.amber:has(input:checked){border-color:var(--amber);background:var(--amber-s)}
+.av-imp-op.red:has(input:checked){border-color:var(--red);background:var(--red-s)}
+.av-fixar{display:flex;gap:8px;align-items:center;font-size:13px;align-self:end;padding-bottom:22px}
+.av-fixar input{width:auto}
+.av-publico{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;min-width:0}
+.av-publico legend{padding:0 6px}
+.av-grupos{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.av-grupos[hidden]{display:none}
+.av-chips{display:flex;flex-wrap:wrap;gap:6px}
+.av-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;background:var(--panel)}
+.av-chip input{width:auto;margin:0;accent-color:var(--brand)}
+.av-chip small{color:var(--muted)}
+.av-chip:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.av-alcance{margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--green-s);color:var(--green);font-size:13px}
+.av-alcance.vazio{background:var(--amber-s);color:var(--amber)}
+@media (max-width:767px){
+  .av-acoes .av-bts{margin-left:0;width:100%}
+  .av-acoes .btn{min-height:40px}
+  .av-acoes .av-bts .btn{flex:1}
+  .av-fixar{padding-bottom:0}
+}
 /* Pasta Segura (1.10.0) */
 .ps-aviso{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--green-s);color:var(--green);font-size:13px;margin-bottom:16px}
 .ps-lista{margin:0}
@@ -461,7 +507,7 @@ const HEX={gray:'var(--visual-gray)',blue:'var(--blue)',amber:'var(--visual-ambe
 const badge=(t,c)=>`<span class="badge b-${c||COR[t]||'gray'}">${esc(t)}</span>`;
 
 /* ===================== Dados ===================== */
-let db={users:[],projetos:[],reunioes:[],acoes:[],metas:[],lidas:[],acessos:[]};
+let db={users:[],projetos:[],reunioes:[],acoes:[],metas:[],lidas:[],acessos:[],avisos:[]};
 let currentUid=null,pendingUser=null,demoUsers=[],revision=0;
 let confirmed=structuredClone(db),queue=Promise.resolve(),generation=0,sequence=0;
 let busy=false,writes=0,sessionStamp=0;
@@ -701,12 +747,12 @@ function filtroPadraoAcoes(){return {q:'',projeto:'',quem:'',origem:'',reuniao:'
 const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'cards',reuTab:'proximas',dashProj:'',cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()},
   f:filtroPadraoAcoes(),fp:filtroPadraoProjetos(),modalTab:'w'};
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';fecharModal();render();window.scrollTo(0,0)}
-const NAV=[['dashboard','📊','Dashboard'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
+const NAV=[['dashboard','📊','Dashboard'],['avisos','📢','Quadro de avisos'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
-    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
+    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
     `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
 }
 function renderWho(){
@@ -740,7 +786,7 @@ function notifs(){
     if(r.data>=HOJE&&daysTo(r.data)<=14)out.push({k:'conv'+r.id,ic:'📨',t:`Convite: ${br(r.data)} às ${r.hora}`,d:r.titulo,f:`go('reuniao','${r.id}')`});
     if(r.ataEnviada&&daysTo(r.ataEnviada)>=-7)out.push({k:'ata'+r.id,ic:'📝',t:'Ata publicada',d:r.titulo,f:`go('reuniao','${r.id}')`});
   });
-  return [...out,...psNotifs()];
+  return [...avNotifs(),...out,...psNotifs()];
 }
 function renderBell(){const n=notifs().filter(x=>!db.lidas.includes(x.k)).length;const e=document.getElementById('bellN');e.textContent=n||'';e.style.display=n?'':'none';if(document.getElementById('drop').classList.contains('on'))fillDrop()}
 function fillDrop(){const ns=notifs();document.getElementById('drop').innerHTML=`<div style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><b style="flex:1">Notificações</b><a class="small" onclick="marcarLidas()">Marcar todas como lidas</a></div>`+
@@ -767,6 +813,7 @@ function vDashboard(){
     <select style="width:auto" onchange="state.dashProj=this.value;render()">${optP(fp,'Todos os projetos')}</select>
     ${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
   ${barraVisao()}
+  ${avDashboard()}
   <div class="grid g6" style="margin-bottom:16px">
     <div class="card kpi click" onclick="state.fp=filtroPadraoProjetos();go('projetos')"><div class="l">Projetos ativos</div><div class="v">${ativos.length}</div><div class="small muted">de ${projs.length} no portfólio</div></div>
     <div class="card kpi click" onclick="filtrarAcoes({status:'abertas'})"><div class="l">Ações em aberto</div><div class="v">${ab.length}</div><div class="small muted">${acoes.length} no total</div></div>
@@ -2048,7 +2095,146 @@ function psVerificar(){
   if(state.view==='pasta'&&!editando())render();
 }
 setInterval(psVerificar,20_000);
-const VIEWS={pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+/* ===================== Quadro de avisos (1.20.0) ===================== */
+// O servidor só envia os avisos destinados à pessoa (e, a quem publicou ou é administrador, os que pode editar).
+const AV=()=>db.avisos||[];
+const AVI=id=>AV().find(a=>a.id===id);
+const IMPORT={normal:['Normal','gray','📢'],importante:['Importante','amber','⚠️'],urgente:['Urgente','red','🚨']};
+const PERFIS_AV=['Administrador','Gestor','Membro','Leitor'];
+const avEncerrado=a=>Boolean(a.validade)&&a.validade<hojeLocal();
+const avRecebido=a=>a.paraMim&&!avEncerrado(a);
+const avNovos=()=>AV().filter(a=>avRecebido(a)&&!a.lido);
+const avOrdem=(a,b)=>(b.fixado-a.fixado)||(Boolean(a.lido)-Boolean(b.lido))||b.criado-a.criado;
+const avData=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+function avNotifs(){return avNovos().map(a=>({k:'avi'+a.id,ic:IMPORT[a.importancia][2],t:a.importancia==='normal'?'Novo aviso':`Aviso ${IMPORT[a.importancia][0].toLowerCase()}`,d:a.titulo,f:`irAviso('${a.id}')`}))}
+function irAviso(id){state.avTab='recebidos';state.avFoco=id;go('avisos')}
+
+// Mesma regra do servidor, usada só para mostrar o alcance enquanto o aviso é escrito.
+function avDestinado(u,p){
+  if(p.todos||p.pessoas.includes(u.id)||p.perfis.includes(u.perfil))return true;
+  const minha=chaveEst(u.area),gestao=chaveEst(u.areaGestao);
+  const areas=(db.areas||[]).filter(a=>p.areas.includes(a.id)).map(a=>chaveEst(a.nome));
+  if((minha&&areas.includes(minha))||(gestao&&areas.includes(gestao)))return true;
+  const ar=(db.areas||[]).find(a=>chaveEst(a.nome)===minha);
+  if(ar?.departamento&&p.departamentos.includes(ar.departamento))return true;
+  return Boolean(gestao)&&(db.departamentos||[]).some(d=>p.departamentos.includes(d.id)&&chaveEst(d.nome)===gestao);
+}
+function avPublicoTexto(p){
+  if(!p)return '';
+  if(p.todos)return 'Todos os usuários';
+  const partes=[...p.departamentos.map(id=>DP(id)?'Depto. '+DP(id).nome:null),...p.areas.map(id=>AR(id)?.nome),
+    ...p.perfis.map(x=>'Perfil '+x),...(p.pessoas.length?[p.pessoas.length===1?NC(p.pessoas[0]):p.pessoas.length+' pessoas']:[])].filter(Boolean);
+  return partes.join(' · ')||'Ninguém (os grupos escolhidos foram excluídos)';
+}
+
+async function avEnviar(op,body){
+  let ok=false;
+  await conta(async()=>{
+    const r=await api('/api/avisos/'+op,body);
+    db.avisos=r.avisos;confirmed.avisos=structuredClone(r.avisos);ok=true;
+  });
+  render();
+  return ok;
+}
+async function avLido(id){if(await avEnviar('lido',{id}))toast('Aviso marcado como lido.')}
+async function avExcluir(id){if(!confirm('Excluir este aviso? Ele some do quadro de todos que o receberam.'))return;if(await avEnviar('excluir',{id})){fecharModal();toast('Aviso excluído.')}}
+
+function avChips(nome,itens,marcados){
+  return itens.length?`<div class="av-chips">${itens.map(([v,t,d])=>`<label class="av-chip"><input type="checkbox" name="${nome}" value="${esc(v)}" ${marcados.includes(v)?'checked':''}><span>${esc(t)}${d?` <small>${esc(d)}</small>`:''}</span></label>`).join('')}</div>`:'<div class="small muted">Nenhum cadastrado.</div>';
+}
+function avAbrir(id){
+  const a=id?AVI(id):{titulo:'',texto:'',importancia:'normal',fixado:false,validade:'',publico:{todos:true,departamentos:[],areas:[],perfis:[],pessoas:[]}};
+  const p=a.publico;
+  const deps=(db.departamentos||[]).slice().sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')).map(d=>[d.id,d.nome]);
+  const areas=(db.areas||[]).slice().sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')).map(x=>[x.id,x.nome,DP(x.departamento)?.nome||'']);
+  abrirModal(id?'Editar aviso':'Novo aviso',`<form id="fav" class="grid g2" oninput="avAlcance()" onchange="avAlcance()" onsubmit="event.preventDefault();avGravar('${id||''}')">
+    <label class="f full">Título *<input name="titulo" maxlength="200" required value="${esc(a.titulo)}" placeholder="Ex.: Troca de senhas do ERP até sexta"></label>
+    <label class="f full">Aviso<textarea name="texto" maxlength="5000" style="min-height:120px" placeholder="Escreva o comunicado…">${esc(a.texto)}</textarea></label>
+    <div class="f full"><span class="ind-tit">Importância</span><div class="av-imp" role="radiogroup" aria-label="Importância">${Object.entries(IMPORT).map(([k,[t,c,i]])=>`<label class="av-imp-op ${c}"><input type="radio" name="importancia" value="${k}" ${a.importancia===k?'checked':''}><span>${i} ${t}</span></label>`).join('')}</div></div>
+    <label class="f">Válido até<input name="validade" type="date" value="${a.validade||''}"><span class="small muted" style="font-size:12px;font-weight:400">Opcional. Depois desta data o aviso sai do quadro.</span></label>
+    <label class="av-fixar"><input type="checkbox" name="fixado" ${a.fixado?'checked':''}> 📌 Fixar no topo do quadro</label>
+    <fieldset class="f full av-publico"><legend class="ind-tit">Para quem é o aviso? *</legend>
+      <div class="av-imp"><label class="av-imp-op"><input type="radio" name="alvo" value="todos" ${p.todos?'checked':''}><span>🌐 Todos os usuários</span></label><label class="av-imp-op"><input type="radio" name="alvo" value="grupos" ${p.todos?'':'checked'}><span>🎯 Grupos ou pessoas</span></label></div>
+      <div class="av-grupos" ${p.todos?'hidden':''}>
+        <div class="small muted">Recebe o aviso quem se encaixar em qualquer um dos itens marcados.</div>
+        <div class="ind-tit">🏢 Departamentos</div>${avChips('departamentos',deps,p.departamentos)}
+        <div class="ind-tit">🗂️ Áreas / setores</div>${avChips('areas',areas,p.areas)}
+        <div class="ind-tit">🔐 Perfis</div>${avChips('perfis',PERFIS_AV.map(x=>[x,x]),p.perfis)}
+        <div class="ind-tit">👤 Pessoas</div>${listaPessoas('pessoas',db.users.filter(u=>u.ativo!==false||p.pessoas.includes(u.id)),p.pessoas,'Pessoas que recebem o aviso')}
+      </div>
+      <div class="av-alcance" id="avAlcance" aria-live="polite"></div>
+    </fieldset></form>`,
+  `${id?`<button class="btn" style="margin-right:auto;color:var(--red)" onclick="avExcluir('${id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="avGravar('${id||''}')">${id?'Salvar':'Publicar aviso'}</button>`);
+  avAlcance();
+  if(!id)document.querySelector('#fav [name=titulo]')?.focus();
+}
+function avLerPublico(f){
+  const fd=new FormData(f);
+  if(fd.get('alvo')==='todos')return {todos:true,departamentos:[],areas:[],perfis:[],pessoas:[]};
+  return {todos:false,departamentos:fd.getAll('departamentos'),areas:fd.getAll('areas'),perfis:fd.getAll('perfis'),pessoas:fd.getAll('pessoas')};
+}
+function avAlcance(){
+  const f=document.getElementById('fav'),el=document.getElementById('avAlcance');if(!f||!el)return;
+  const p=avLerPublico(f);
+  f.querySelector('.av-grupos').hidden=p.todos;
+  const ativos=db.users.filter(u=>u.ativo!==false),n=ativos.filter(u=>avDestinado(u,p)).length;
+  const vazio=!p.todos&&!p.departamentos.length&&!p.areas.length&&!p.perfis.length&&!p.pessoas.length;
+  el.className='av-alcance'+(vazio||!n?' vazio':'');
+  el.innerHTML=vazio?'Marque ao menos um departamento, área, perfil ou pessoa.':`👥 Este aviso chega a <b>${n}</b> de ${ativos.length} pessoa(s) ativa(s).`;
+}
+async function avGravar(id){
+  const f=document.getElementById('fav');if(!f.reportValidity())return;
+  const fd=new FormData(f),publico=avLerPublico(f);
+  if(!publico.todos&&!publico.departamentos.length&&!publico.areas.length&&!publico.perfis.length&&!publico.pessoas.length){toast('Escolha para quem é o aviso.');return}
+  const aviso={...(id?{id}:{}),titulo:fd.get('titulo').trim(),texto:fd.get('texto'),importancia:fd.get('importancia')||'normal',fixado:fd.get('fixado')==='on',validade:fd.get('validade')||'',publico};
+  if(await avEnviar('salvar',{aviso})){fecharModal();toast(id?'Aviso atualizado.':'Aviso publicado.')}
+}
+function avLeitura(id){
+  const a=AVI(id);if(!a?.leitura)return;
+  const lidos=new Map(a.leitura.lidos),pend=a.leitura.publico.filter(u=>!lidos.has(u));
+  const linha=(u,t)=>`<div class="list-item">${av(u)}<div class="grow"><div style="font-weight:600">${esc(NC(u))}</div><div class="small muted">${esc([U(u).cargo,U(u).area].filter(Boolean).join(' · '))}</div></div>${t?`<span class="small muted">${t}</span>`:''}</div>`;
+  abrirModal('Leitura do aviso',`<div style="font-weight:600;margin-bottom:4px">${esc(a.titulo)}</div><div class="small muted" style="margin-bottom:12px">Para: ${esc(avPublicoTexto(a.publico))}</div>
+    <div class="tabs"><button class="on" type="button">✓ Leram (${lidos.size})</button></div>${[...lidos].sort((x,y)=>y[1]-x[1]).filter(([u])=>a.leitura.publico.includes(u)).map(([u,t])=>linha(u,avData(t))).join('')||'<div class="empty">Ninguém leu ainda.</div>'}
+    <div class="tabs" style="margin-top:16px"><button class="on" type="button">⏳ Ainda não leram (${pend.length})</button></div>${pend.map(u=>linha(u)).join('')||'<div class="empty">Todos já leram. 🎉</div>'}`,
+    `<button class="btn" onclick="fecharModal()">Fechar</button>`);
+}
+function avCartao(a,gerenciar){
+  const [t,c,i]=IMPORT[a.importancia],novo=avRecebido(a)&&!a.lido,enc=avEncerrado(a);
+  const lidos=a.leitura?a.leitura.lidos.filter(([u])=>a.leitura.publico.includes(u)).length:0,tot=a.leitura?.publico.length||0;
+  return `<article class="card av-card imp-${a.importancia}${novo?' novo':''}${enc?' encerrado':''}${state.avFoco===a.id?' foco':''}" id="aviso-${a.id}">
+    <div class="av-topo">${a.fixado?'<span class="av-pin" title="Fixado no topo">📌</span>':''}${badge(i+' '+t,c)}${novo?badge('Novo','blue'):''}${enc?badge('Encerrado','gray'):''}${a.editar&&!a.paraMim?'<span class="small muted">Você não está no público deste aviso</span>':''}</div>
+    <h3>${esc(a.titulo)}</h3>
+    ${a.texto?`<div class="av-texto">${esc(a.texto)}</div>`:''}
+    <div class="av-meta small muted"><span class="who">${av(a.autor)}<span>${esc(NC(a.autor))}</span></span><span>${avData(a.criado)}${a.atualizado>a.criado+60000?' · editado':''}</span>${a.validade?`<span>${enc?'Encerrado em':'Válido até'} ${br(a.validade)}</span>`:''}</div>
+    ${gerenciar&&a.publico?`<div class="av-para small"><b>Para:</b> ${esc(avPublicoTexto(a.publico))}</div>`:''}
+    <div class="av-acoes">
+      ${avRecebido(a)?(a.lido?`<span class="av-lido small">✓ Lido em ${avData(a.lido)}</span>`:`<button class="btn pri sm" onclick="avLido('${a.id}')">✓ Li o aviso</button>`):''}
+      ${a.leitura?`<button class="btn sm av-leitura" onclick="avLeitura('${a.id}')" title="Ver quem já leu">👁 Lido por ${lidos} de ${tot}</button>`:''}
+      ${a.editar?`<span class="av-bts"><button class="btn sm" onclick="avAbrir('${a.id}')">✎ Editar</button><button class="btn sm" style="color:var(--red)" onclick="avExcluir('${a.id}')">🗑 Excluir</button></span>`:''}
+    </div></article>`;
+}
+function vAvisos(){
+  const mgr=isMgr(),admin=ME().perfil==='Administrador';
+  let t=state.avTab||'recebidos';if(t!=='recebidos'&&!mgr)t='recebidos';
+  const rec=AV().filter(avRecebido).sort(avOrdem),meus=AV().filter(a=>a.editar).sort((a,b)=>avEncerrado(a)-avEncerrado(b)||(b.fixado-a.fixado)||b.criado-a.criado);
+  const novos=rec.filter(a=>!a.lido).length;
+  const T=[['recebidos',`📥 Para mim${novos?` <span class="cnt-tab">${novos}</span>`:` (${rec.length})`}`],...(mgr?[['gerenciar',`${admin?'🗂️ Todos os avisos':'✍️ Publicados por mim'} (${meus.length})`]]:[])];
+  const lista=t==='gerenciar'?meus:rec;
+  const foco=state.avFoco;if(foco)setTimeout(()=>{document.getElementById('aviso-'+foco)?.scrollIntoView({block:'center'});state.avFoco=null},50);
+  return `<div class="head"><div class="grow"><h1>📢 Quadro de avisos</h1><div class="muted">Comunicados da empresa para você${mgr?' e os que você publicou':''}</div></div>${mgr?`<button class="btn pri" onclick="avAbrir()">+ Novo aviso</button>`:''}</div>
+  ${mgr?'':'<div class="small muted" style="margin-bottom:12px">Os avisos são publicados por gestores e administradores. Você vê só os destinados a você.</div>'}
+  <div class="tabs">${T.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="state.avTab='${k}';render()">${l}</button>`).join('')}</div>
+  ${lista.length?`<div class="av-lista">${lista.map(a=>avCartao(a,t==='gerenciar')).join('')}</div>`
+    :`<div class="card"><div class="empty">${t==='gerenciar'?'Você ainda não publicou avisos.':'Nenhum aviso para você no momento.'}${mgr&&t==='gerenciar'?'<br><button class="btn pri" style="margin-top:12px" onclick="avAbrir()">+ Novo aviso</button>':''}</div></div>`}`;
+}
+function avDashboard(){
+  const l=AV().filter(a=>avRecebido(a)&&(!a.lido||a.fixado)).sort(avOrdem).slice(0,3);
+  if(!l.length)return '';
+  const n=avNovos().length;
+  return `<div class="card av-dash"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">📢 Quadro de avisos${n?` <span class="cnt-tab">${n} novo${n>1?'s':''}</span>`:''}</h2><a class="small" onclick="go('avisos')">ver todos</a></div>
+    ${l.map(a=>`<div class="list-item av-dash-it" style="cursor:pointer" onclick="irAviso('${a.id}')"><span class="av-dash-ic" aria-hidden="true">${a.fixado?'📌':IMPORT[a.importancia][2]}</span><div class="grow"><div class="trunc" style="font-weight:600">${esc(a.titulo)}</div><div class="small muted trunc">${esc(NC(a.autor))} · ${avData(a.criado)}</div></div>${a.importancia!=='normal'?badge(IMPORT[a.importancia][0],IMPORT[a.importancia][1]):''}${a.lido?'':badge('Novo','blue')}</div>`).join('')}</div>`;
+}
+const VIEWS={avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>

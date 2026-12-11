@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.20.0 · não publicada
+
+- Novo **📢 Quadro de avisos** no menu, logo abaixo do Dashboard. Gestores e administradores publicam comunicados; as demais pessoas só leem.
+- Ao publicar, quem escreve escolhe **para quem é o aviso**: todos os usuários, ou qualquer combinação de departamentos, áreas / setores, perfis (Gestor, Membro…) e pessoas específicas. Recebe o aviso quem se encaixar em qualquer item marcado. A tela mostra na hora quantas pessoas o aviso vai alcançar.
+- Departamento e área usam o cadastro da aba Áreas e Departamentos: a pessoa recebe pelo seu setor, pelo departamento do seu setor ou pela "Área / departamento sob gestão" do cadastro.
+- Cada pessoa vê **só os avisos destinados a ela**. A regra vale no servidor: os outros avisos nem chegam ao navegador, e só Gestor e Administrador conseguem publicar, editar ou excluir (a API recusa os demais perfis).
+- Gestor edita e exclui os avisos que publicou; Administrador gerencia todos. A aba "Publicados por mim" (ou "Todos os avisos", para o administrador) mostra o público de cada aviso e os encerrados.
+- Importância (Normal, Importante, Urgente), opção de fixar no topo e data de validade opcional: depois dela o aviso sai do quadro de quem recebeu e fica como "Encerrado" para quem publicou.
+- Botão **✓ Li o aviso**. Quem publicou vê "Lido por X de Y" e a lista de quem já leu e de quem ainda não leu.
+- Avisos não lidos aparecem no sino de notificações, com contador no menu e um cartão no topo do Dashboard. O quadro atualiza sozinho nas telas abertas.
+- Funciona no celular e nos temas claro e escuro. O modo demonstração vem com avisos de exemplo.
+- Banco de dados: duas tabelas novas, `avisos` e `avisos_leitura` (criadas sozinhas na inicialização). Voltar para a 1.19.0 é seguro: as tabelas são ignoradas.
+
 ## 1.19.0 · não publicada
 
 - CAPTCHA de acesso: a tela de login ganhou o campo **Código de verificação**, com uma imagem de 5 números tortos e riscados. Sem o código certo o servidor nem confere o e-mail e a senha, o que dificulta robôs que testam senhas em massa.
