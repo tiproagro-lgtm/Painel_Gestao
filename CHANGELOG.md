@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.18.0 · não publicada
+
+- Recuperação de senha pela tela de login: a pessoa digita o e-mail e clica em **Esqueci minha senha**. O painel envia para esse e-mail uma senha temporária, válida por 1 hora. Ao entrar com ela, o portal exige a criação de uma nova senha (a mesma tela do primeiro acesso).
+- A senha atual continua valendo até a senha temporária ser usada. Assim, um pedido feito por outra pessoa não tranca ninguém para fora. Se a pessoa entrar com a senha atual, a senha temporária pendente deixa de valer. Um novo pedido substitui o anterior.
+- A tela responde sempre a mesma mensagem, exista ou não o e-mail, e o envio acontece depois da resposta (o tempo de resposta também não revela se a conta existe).
+- Limites: até 3 e-mails de recuperação por hora para o mesmo endereço (os excedentes são ignorados em silêncio) e até 30 pedidos a cada 15 minutos por IP (acima disso a tela pede para aguardar). Atrás do proxy reverso todos chegam com o mesmo IP, por isso esse limite é folgado; a proteção contra excesso de e-mails é o limite por endereço.
+- Quem foi bloqueado por errar a senha 5 vezes pode se desbloquear com a recuperação. Usuários inativos ou bloqueados pelo administrador não recebem e-mail.
+- O registro de acessos mostra "recuperação de senha solicitada", "senha de recuperação enviada por e-mail" (ou a falha) e "entrou com a senha temporária de recuperação".
+- Usa o mesmo SMTP dos convites e da 1.17.0; o link do e-mail usa `PUBLIC_ORIGIN`. Nenhuma variável nova. No modo demonstração não há e-mail: a senha temporária aparece no console do servidor.
+- Banco de dados: tabela nova `password_recovery` (criada sozinha na inicialização; guarda só o hash da senha temporária e a validade). Voltar para a 1.17.0 é seguro: a tabela é ignorada.
+
 ## 1.17.0 · não publicada
 
 - Todo usuário novo recebe por e-mail as credenciais de primeiro acesso: endereço do painel, login (e-mail) e uma senha temporária. No primeiro login o portal continua exigindo a troca por uma senha pessoal.
