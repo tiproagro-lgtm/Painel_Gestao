@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.17.0 · não publicada
+
+- Todo usuário novo recebe por e-mail as credenciais de primeiro acesso: endereço do painel, login (e-mail) e uma senha temporária. No primeiro login o portal continua exigindo a troca por uma senha pessoal.
+- O botão 🔑 Senha (redefinir senha) da aba Usuários também envia a nova senha temporária por e-mail.
+- O administrador vê o resultado do envio. Se o SMTP falhar, o cadastro fica salvo, a senha temporária aparece na tela para ser compartilhada e há o botão **Gerar nova senha e reenviar**. Sem SMTP configurado, o comportamento é o de antes (o administrador repassa os dados).
+- O envio usa o mesmo SMTP dos convites de reunião (`SMTP_HOST`, `SMTP_FROM` etc.). O link do e-mail usa `PUBLIC_ORIGIN` ou, sem ela, o endereço pelo qual o administrador acessou o painel. Nenhuma variável nova.
+- O registro de acessos mostra "credenciais enviadas por e-mail" ou "falha no envio das credenciais por e-mail". A senha temporária não é guardada em texto no banco.
+- Banco de dados: sem mudança de estrutura.
+
 ## 1.16.0 · não publicada
 
 - Gestão de Metas com controle de acesso: quem não é Administrador só vê os indicadores com que tem vínculo ou que são do seu departamento / setor. Vínculo = responsável, quem criou, pessoa vinculada ou responsável por um plano de ação ligado ao indicador. Departamento / setor = mesma área / setor da pessoa, mesmo departamento (regra da aba Departamentos) ou a "Área / departamento sob gestão" do cadastro.

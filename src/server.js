@@ -8,7 +8,8 @@ import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:z
 import { databaseSchema, openDatabase } from './db.js';
 import { demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
-import { meetingInvitations } from './meeting-invitations.js';
+import { accessMail } from './access-mail.js';
+import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
 import { pastaSegura } from './pasta.js';
 import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, record, seedStructure, validateState,
   visibleState } from './state.js';
@@ -164,6 +165,7 @@ if (process.argv.includes('--recover-admin')) {
 
 const initialAdmin = await transaction(initialize);
 const invitations = await meetingInvitations(db, workspace, demo);
+const mail = accessMail(demo ? null : smtpConfig());
 const demoUsers = demo ? demoState().users : [];
 const dummyPassword = hashPassword(temporaryPassword());
 if (initialAdmin) {
@@ -230,7 +232,7 @@ async function publicState(current) {
   return { uid: current.user.id, revision: current.revision,
     // A Pasta Segura de cada pessoa só vai para a própria sessão, qualquer que seja o perfil.
     data: { ...state, users, lidas, acessos, pasta: await pasta.listar(current.user.id),
-      ...await invitations.status({ ...current, state }) } };
+      emailAcesso: mail.enabled, ...await invitations.status({ ...current, state }) } };
 }
 
 const loginAttempts = new Map();
@@ -357,7 +359,7 @@ function saveState(req, body) {
       if (!old) {
         const password = temporaryPassword();
         await setCredential(user.id, password, true);
-        credentials.push({ id: user.id, password });
+        credentials.push({ id: user.id, password, user });
         await logAccess(user, true, `usuário criado por ${current.user.nome}`);
       } else if (old.ativo !== user.ativo || old.perfil !== user.perfil || old.email !== user.email) {
         if (user.id !== current.user.id) await revoke(user.id);
@@ -402,13 +404,14 @@ function manageUser(req, body, operation) {
       await setCredential(user.id, password, true);
       await revoke(user.id);
       await logAccess(user, true, `senha redefinida por ${current.user.nome}`);
+      current.reset = user;
     } else {
       const blocked = !(await credential(user.id)).blocked;
       await db.run('UPDATE credentials SET blocked = ?, failed = 0 WHERE uid = ?', Number(blocked), user.id);
       if (blocked) await revoke(user.id);
       await logAccess(user, true, `${blocked ? 'bloqueado' : 'desbloqueado'} por ${current.user.nome}`);
     }
-    return { ...await publicState(current), password };
+    return { ...await publicState(current), password, reset: current.reset };
   });
 }
 
@@ -436,8 +439,20 @@ async function readJson(req) {
   throw new HttpError(400, 'Conteúdo JSON inválido.');
 }
 
+const publicOrigin = (req) => process.env.PUBLIC_ORIGIN || `${secure ? 'https' : 'http'}://${req.headers.host}`;
+
+// Envia as credenciais depois do commit, para não segurar a transação enquanto o SMTP responde.
+async function mailCredentials(req, user, password, kind) {
+  const status = await mail.send(user, password, publicOrigin(req), kind);
+  if (status !== 'sem-smtp') {
+    await logAccess(user, status === 'enviado', status === 'enviado' ? 'credenciais enviadas por e-mail'
+      : 'falha no envio das credenciais por e-mail').catch(() => {});
+  }
+  return status;
+}
+
 function checkOrigin(req) {
-  const expected = process.env.PUBLIC_ORIGIN || `${secure ? 'https' : 'http'}://${req.headers.host}`;
+  const expected = publicOrigin(req);
   if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== expected)) {
     throw new HttpError(403, 'Origem da solicitação inválida.');
   }
@@ -560,7 +575,12 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       const result = await changePassword(req, body);
       return json(res, 200, result.payload, result.sessionCookie);
     }
-    if (route === 'POST /api/state') return json(res, 200, await saveState(req, body));
+    if (route === 'POST /api/state') {
+      const result = await saveState(req, body);
+      result.credentials = await Promise.all(result.credentials.map(async ({ id, password, user }) =>
+        ({ id, password, email: await mailCredentials(req, user, password, 'criada') })));
+      return json(res, 200, result);
+    }
     if (route === 'POST /api/meetings/resend-calendar') {
       return json(res, 200, await transaction(async () => {
         const current = await session(req);
@@ -576,7 +596,9 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       }));
     }
     if (route === 'POST /api/users/reset-password' || route === 'POST /api/users/toggle-block') {
-      return json(res, 200, await manageUser(req, body, path.split('/').at(-1)));
+      const { reset, ...result } = await manageUser(req, body, path.split('/').at(-1));
+      if (reset) result.email = await mailCredentials(req, reset, result.password, 'redefinida');
+      return json(res, 200, result);
     }
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {

@@ -7,7 +7,7 @@ const zone = process.env.TZ || 'America/Fortaleza';
 const maxAttempts = 5;
 const minute = 60_000;
 
-function smtpConfig() {
+export function smtpConfig() {
   const host = process.env.SMTP_HOST?.trim();
   const from = process.env.SMTP_FROM?.trim();
   if (!host && !from) return null;
@@ -16,7 +16,7 @@ function smtpConfig() {
   const pass = process.env.SMTP_PASS;
   if (!host || !from || !emailPattern.test(from) || !Number.isInteger(port) || port < 1 || port > 65535 ||
       Boolean(user) !== Boolean(pass)) {
-    console.error('Configuração SMTP incompleta ou inválida. Os convites ficam na fila.');
+    console.error('Configuração SMTP incompleta ou inválida. Convites e e-mails de acesso não serão enviados.');
     return null;
   }
   const local = ['127.0.0.1', '::1', 'localhost'].includes(host);

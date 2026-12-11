@@ -1258,7 +1258,7 @@ async function salvarMembro(id){const fd=new FormData(document.getElementById('f
   const eu=U(id);if(ehGestor(eu)&&document.getElementById('blocoGestor')){db.users.forEach(x=>{if(subsSel.includes(x.id))x.gestor=id;else if(x.gestor===id&&!ehGestor(x))x.gestor=''})}
   const result=await save();if(!result)return;fecharModal();render();
   const created=result.credentials.find(item=>item.id===id);
-  if(created)mostrarCredenciais(U(id),created.password);else toast('Cadastro atualizado')}
+  if(created)mostrarCredenciais(U(id),created.password,'',created.email);else toast('Cadastro atualizado')}
 async function excluirMembro(id){db.users=db.users.filter(u=>u.id!==id);db.users.forEach(u=>{if(u.gestor===id)u.gestor='';if(u.substituto===id)u.substituto=''});db.reunioes.forEach(r=>r.participantes=r.participantes.filter(p=>p.uid!==id));db.metas.forEach(m=>{if(m.vinculados){m.vinculados=m.vinculados.filter(x=>x!==id);if(!m.vinculados.length)delete m.vinculados}});if(!await save())return;fecharModal();render();toast('Cadastro excluído')}
 const ehGestor=u=>['Gestor','Administrador'].includes(u.perfil);
 /* ===================== Departamentos (agrupamento) ===================== */
@@ -1762,10 +1762,27 @@ async function salvarMinhaSenha(){
     fecharModal();render();toast('Senha alterada');
   });
 }
-function mostrarCredenciais(u,t,titulo){
-  abrirModal(titulo||'Acesso criado',`<p>Compartilhe estes dados com <b>${esc(nomeCurto(u))}</b>. O portal vai pedir uma nova senha no primeiro acesso.</p>
-  <div class="card" style="background:var(--soft);font-size:15px"><div><span class="muted small">Login (e-mail)</span><br><b id="credEmail">${esc(u.email)}</b></div><div style="margin-top:10px"><span class="muted small">Senha temporária</span><br><code id="credSenha" style="font-size:20px;font-weight:700;letter-spacing:.08em">${esc(t)}</code></div></div>`,
-  '<button class="btn" onclick="copiarCredenciais()">📋 Copiar</button><button class="btn pri" onclick="fecharModal()">Concluir</button>');
+// 1.17.0: as credenciais seguem por e-mail. Se o envio falhar, o administrador vê a senha e pode reenviar.
+function mostrarCredenciais(u,t,titulo,email){
+  const card=`<div class="card" style="background:var(--soft);font-size:15px"><div><span class="muted small">Login (e-mail)</span><br><b id="credEmail">${esc(u.email)}</b></div><div style="margin-top:10px"><span class="muted small">Senha temporária</span><br><code id="credSenha" style="font-size:20px;font-weight:700;letter-spacing:.08em">${esc(t)}</code></div></div>`;
+  const aviso=(cor,txt)=>`<div class="small" style="background:var(--${cor}-s);color:var(--${cor});padding:10px 12px;border-radius:8px;margin-bottom:12px">${txt}</div>`;
+  const copiar='<button class="btn" onclick="copiarCredenciais()">📋 Copiar</button>';
+  const reenviar=`<button class="btn" onclick="reenviarAcesso('${u.id}')">✉️ Gerar nova senha e reenviar</button>`;
+  if(email==='enviado')return abrirModal(titulo||'Acesso criado',`${aviso('green',`✉️ Enviamos o login e a senha temporária para <b>${esc(u.email)}</b>.`)}<p>O portal vai pedir que <b>${esc(nomeCurto(u))}</b> crie uma nova senha no primeiro acesso.</p>
+  <details><summary class="small muted" style="cursor:pointer">Ver a senha temporária enviada</summary><div style="margin-top:10px">${card}</div></details>`,
+  `${copiar}<button class="btn pri" onclick="fecharModal()">Concluir</button>`);
+  const motivo=email==='falhou'?aviso('red',`⚠️ Não foi possível enviar o e-mail para <b>${esc(u.email)}</b>. O cadastro foi salvo. Compartilhe os dados abaixo ou tente reenviar.`)
+    :email==='sem-smtp'?aviso('amber','O envio de e-mails não está configurado neste painel. Compartilhe os dados abaixo com a pessoa.'):'';
+  abrirModal(titulo||'Acesso criado',`${motivo}<p>Compartilhe estes dados com <b>${esc(nomeCurto(u))}</b>: o portal vai pedir uma nova senha no primeiro acesso.</p>${card}`,
+  `${copiar}${email==='falhou'?reenviar:''}<button class="btn pri" onclick="fecharModal()">Concluir</button>`);
+}
+async function reenviarAcesso(id){
+  await conta(async()=>{
+    const result=await api('/api/users/reset-password',{id});
+    usarSessao(result);render();
+    if(result.email==='enviado'){fecharModal();toast('Nova senha temporária enviada por e-mail')}
+    else mostrarCredenciais(U(id),result.password,'Senha redefinida',result.email);
+  });
 }
 async function copiarCredenciais(){
   const email=document.getElementById('credEmail').textContent,senha=document.getElementById('credSenha').textContent;
@@ -1775,7 +1792,7 @@ async function copiarCredenciais(){
 async function redefinirSenha(id){
   await conta(async()=>{
     const result=await api('/api/users/reset-password',{id});
-    usarSessao(result);render();mostrarCredenciais(U(id),result.password,'Senha redefinida');
+    usarSessao(result);render();mostrarCredenciais(U(id),result.password,'Senha redefinida',result.email);
   });
 }
 async function toggleBloqueio(id){

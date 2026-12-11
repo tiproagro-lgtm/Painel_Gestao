@@ -59,7 +59,7 @@ Para testar com os exemplos do HTML original, execute `npm.cmd run demo`. O pain
 - Se perder o acesso de administrador, execute `npm.cmd run recuperar-admin -- admin@painel.local` no servidor, usando o e-mail da conta e o mesmo `DATABASE_URL` da aplicação. O comando gera uma senha temporária e encerra as sessões dessa conta.
 - Para disponibilizar o portal pela rede, configure um proxy reverso com HTTPS e defina `SECURE_COOKIE=1` e `PUBLIC_ORIGIN` com a origem HTTPS do portal. O servidor escuta em `127.0.0.1` por padrão. Configure o proxy para transmitir `/api/updates` sem buffering.
 - Anexos e evidências novos são guardados no PostgreSQL e podem ser baixados pelo portal. O limite é de 5 MB por arquivo. Os anexos fictícios da demonstração têm apenas os metadados do HTML original.
-- Atas são publicadas nas notificações do portal. Senhas temporárias são entregues pelo administrador.
+- Atas são publicadas nas notificações do portal. Com o SMTP configurado, a senha temporária de cada usuário novo (ou redefinida) segue por e-mail para a pessoa, com o link do painel; sem SMTP, o administrador repassa os dados exibidos na tela.
 - Dados que tenham sido cadastrados no HTML antigo ficam no armazenamento local daquele navegador. O novo banco começa com o administrador inicial ou com os exemplos no modo de demonstração.
 
 ## Convites de reunião por e-mail
