@@ -103,7 +103,7 @@ const schemas = {
 
 const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
 export const structureName = (value) => (typeof value === 'string' ? value : '').trim().replace(/\s+/g, ' ');
-const nameKey = (value) => structureName(value).toLocaleLowerCase('pt-BR');
+export const nameKey = (value) => structureName(value).toLocaleLowerCase('pt-BR');
 
 // Cria o cadastro de áreas/setores a partir dos nomes já usados nas pessoas e nos indicadores (versões até a 1.5.0).
 // `groups` (opcional) agrupa as áreas em departamentos: { 'Departamento': ['Área', ...] }.
@@ -318,7 +318,7 @@ const hiddenCollections = (user) => [
 ];
 
 // Departamento de uma área pelo nome: id, '' (área sem departamento) ou null (área não cadastrada).
-function areaDepartment(state, name) {
+export function areaDepartment(state, name) {
   const key = nameKey(name);
   const area = key ? (state.areas ?? []).find((item) => nameKey(item.nome) === key) : undefined;
   return area ? area.departamento || '' : null;

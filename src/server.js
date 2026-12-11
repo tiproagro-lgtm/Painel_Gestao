@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { databaseSchema, openDatabase } from './db.js';
-import { demoDepartments, demoState } from './demo.js';
+import { demoAvisos, demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { accessMail } from './access-mail.js';
+import { quadroDeAvisos } from './avisos.js';
 import { captcha } from './captcha.js';
 import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
 import { pastaSegura } from './pasta.js';
@@ -82,6 +83,8 @@ const goalDate = new Intl.DateTimeFormat('en-CA', {
 const db = await openDatabase({ schema: databaseSchema(demo), max: process.argv.includes('--recover-admin') ? 1 : 10 });
 const transaction = (work) => db.transaction(work);
 const pasta = pastaSegura(db);
+const avisos = quadroDeAvisos(db);
+const today = () => goalDate.format(new Date());
 
 function hashPassword(password, salt = randomBytes(18).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
@@ -143,6 +146,7 @@ async function initialize() {
   if (!demo) validatePassword(password);
   await db.run('INSERT INTO workspace (id, mode, revision, data) VALUES (1, ?, 0, ?)', mode, JSON.stringify(initial));
   for (const user of initial.users) await setCredential(user.id, password, !demo);
+  if (demo) await avisos.exemplo(demoAvisos(initial));
   return demo ? null : { email: admin.email, generatedPassword: process.env.ADMIN_PASSWORD ? null : password };
 }
 
@@ -243,6 +247,8 @@ async function publicState(current) {
   return { uid: current.user.id, revision: current.revision,
     // A Pasta Segura de cada pessoa só vai para a própria sessão, qualquer que seja o perfil.
     data: { ...state, users, lidas, acessos, pasta: await pasta.listar(current.user.id),
+      // 1.20.0: só os avisos destinados à pessoa (e os que ela pode editar).
+      avisos: await avisos.listar(current.state, current.user, today()),
       emailAcesso: mail.enabled, ...await invitations.status({ ...current, state }) } };
 }
 
@@ -437,6 +443,7 @@ function saveState(req, body) {
       await db.run('DELETE FROM credentials WHERE uid = ?', uid);
       await db.run('DELETE FROM reads WHERE uid = ?', uid);
       await pasta.removerUsuario(uid);
+      await avisos.removerUsuario(uid);
       await logAccess(user, true, `usuário excluído por ${current.user.nome}`);
     }
     const reads = JSON.parse((await db.get('SELECT data FROM reads WHERE uid = ?', current.user.id))?.data || '[]');
@@ -678,6 +685,16 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
         return { id, pasta: await pasta.listar(user.id) };
       }));
     }
+    if (route === 'POST /api/avisos/salvar' || route === 'POST /api/avisos/excluir' || route === 'POST /api/avisos/lido') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        const operation = path.split('/').at(-1);
+        const id = operation === 'salvar' ? await avisos.salvar(current.state, current.user, body.aviso)
+          : operation === 'excluir' ? await avisos.excluir(current.user, body.id)
+            : await avisos.marcarLido(current.state, current.user, body.id, today());
+        return { id, avisos: await avisos.listar(current.state, current.user, today()) };
+      }));
+    }
     if (route === 'POST /api/users/reset-password' || route === 'POST /api/users/toggle-block') {
       const { reset, ...result } = await manageUser(req, body, path.split('/').at(-1));
       if (reset) result.email = await mailCredentials(req, reset, result.password, 'redefinida');
@@ -686,7 +703,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {
         if ((await session(req)).user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
-        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM workspace');
+        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM avisos_leitura; DELETE FROM avisos; DELETE FROM workspace');
         await initialize();
       });
       return json(res, 200, { demoUsers }, cookie('', 0));

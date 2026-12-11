@@ -88,3 +88,32 @@ export function demoState(){
   for (const user of users) Object.assign(user, management[user.id]);
   return { users, projetos, reunioes, acoes };
 }
+
+// 1.20.0: avisos de exemplo do quadro de avisos (o estado já tem departamentos e áreas cadastrados).
+export function demoAvisos(state) {
+  const dept = (nome) => state.departamentos.find((item) => item.nome === nome)?.id;
+  const area = (nome) => state.areas.find((item) => item.nome === nome)?.id;
+  const today = new Date();
+  const D = (n) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() + n);
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  };
+  const vazio = { todos: false, departamentos: [], areas: [], perfis: [], pessoas: [] };
+  return [
+    { autor: 'u7', titulo: 'Manutenção programada do servidor', importancia: 'normal', fixado: false, validade: D(-2),
+      texto: 'O painel ficou fora do ar por 30 minutos para atualização.', publico: { ...vazio, todos: true }, lidos: ['u1', 'u2', 'u3'] },
+    { autor: 'u3', titulo: 'Troca de senhas do ERP até sexta', importancia: 'importante', fixado: false, validade: D(5),
+      texto: 'Todos do departamento Administrativo precisam trocar a senha do ERP até sexta-feira. Em caso de dúvida, procure a equipe de TI.',
+      publico: { ...vazio, departamentos: [dept('Administrativo')].filter(Boolean) }, lidos: ['u7'] },
+    { autor: 'u1', titulo: 'Reunião geral de resultados na segunda, 9h', importancia: 'normal', fixado: false, validade: D(4),
+      texto: 'Vamos apresentar os resultados do trimestre do departamento de Operações. Sala 2 ou pelo link da agenda.',
+      publico: { ...vazio, departamentos: [dept('Operações')].filter(Boolean) }, lidos: ['u2'] },
+    { autor: 'u1', titulo: 'Auditoria interna da ISO 9001', importancia: 'urgente', fixado: false, validade: D(10),
+      texto: 'A auditoria interna começa na próxima semana. Revisem os procedimentos e os registros das suas áreas.',
+      publico: { ...vazio, areas: [area('Qualidade'), area('Processos')].filter(Boolean), pessoas: ['u6'] }, lidos: [] },
+    { autor: 'u7', titulo: 'Bem-vindos ao novo quadro de avisos', importancia: 'normal', fixado: true, validade: '',
+      texto: 'A partir de hoje os comunicados da empresa ficam aqui. Ao ler, clique em "Li o aviso" para que quem publicou saiba que você está ciente.',
+      publico: { ...vazio, todos: true }, lidos: ['u3'] }
+  ];
+}
