@@ -327,6 +327,8 @@ label.f.ind-check input{width:auto}
 .tema-sol,:root[data-tema="escuro"] .tema-lua{display:none}
 :root[data-tema="escuro"] .tema-sol{display:inline}
 .lg-msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px}.lg-msg.erro{background:var(--red-s);color:var(--red)}.lg-msg.ok{background:var(--green-s);color:var(--green)}.lg-msg.info{background:var(--blue-s);color:var(--blue)}
+.lg-captcha{display:flex;gap:6px;align-items:center}.lg-captcha img{flex:1 1 auto;min-width:0;max-width:260px;aspect-ratio:10/3;height:auto;border-radius:8px;border:1px solid var(--line);background:var(--soft);display:block}
+.lg-captcha .btn{flex:none;font-size:18px;line-height:1}
 .lg-demo{margin-top:18px;padding:12px;border-radius:10px;background:var(--soft);font-size:12.5px;color:var(--muted)}
 code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 @media print{
@@ -478,6 +480,7 @@ async function api(path,body){
   if(!response.ok){
     const error=new Error(result.message||'Não foi possível comunicar com o servidor.');
     error.status=response.status;
+    if(result.captcha)error.captcha=true;
     throw error;
   }
   return result;
@@ -1698,12 +1701,43 @@ function telaLogin(msg,tipo){
    <form onsubmit="event.preventDefault();entrar()" class="grid" style="gap:12px">
      <label class="f">E-mail<input id="lgEmail" type="email" autocomplete="username" value="${esc(state.lgEmail||'')}" placeholder="nome@empresa.com"></label>
      <label class="f">Senha<span style="display:flex;gap:6px"><input id="lgSenha" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="btn" onclick="const i=document.getElementById('lgSenha');i.type=i.type==='password'?'text':'password'" title="Mostrar senha">👁</button></span></label>
+     <label class="f">Código de verificação<span class="lg-captcha"><img id="lgCaptchaImg" width="200" height="60" alt="Imagem com o código de verificação de 5 números"><button type="button" class="btn" onclick="carregarCaptcha()" title="Gerar outro código" aria-label="Gerar outro código">↻</button></span><input id="lgCaptcha" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="7" placeholder="Digite os 5 números da imagem"></label>
      <div style="display:flex;align-items:center;justify-content:space-between"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lgLembrar"> Manter conectado</label><a class="small" onclick="esqueciSenha()">Esqueci minha senha</a></div>
      <button class="btn pri" style="justify-content:center;padding:10px">Entrar</button>
    </form>
    ${demo.length?`<div class="lg-demo"><b>Demonstração</b> · Senha inicial dos usuários de exemplo <code>${SENHA_DEMO}</code>. Clique em um usuário para preencher o login.<div style="margin-top:8px">${demo.map(u=>`<span class="chip" style="cursor:pointer" onclick="preencherDemo('${u.id}')">${avatar(u)}${esc(u.nome.split(' ')[0])} · ${esc(u.perfil)}</span>`).join('')}</div></div>`:''}
   </div>`;
+  carregarCaptcha();
 }
+// 1.19.0: CAPTCHA da tela de login. O servidor desenha a imagem e confere a resposta; cada código vale uma tentativa.
+let captchaId='',captchaPedido=0;
+async function carregarCaptcha(){
+  const img=document.getElementById('lgCaptchaImg'),campo=document.getElementById('lgCaptcha');
+  if(!img)return;
+  const pedido=++captchaPedido;
+  captchaId='';campo.value='';img.removeAttribute('src');img.alt='Carregando o código de verificação…';
+  try{
+    const r=await api('/api/captcha');
+    if(pedido!==captchaPedido||!img.isConnected)return;
+    captchaId=r.id;img.src=r.imagem;img.alt='Imagem com o código de verificação de 5 números';
+  }catch(e){
+    if(pedido===captchaPedido&&img.isConnected)img.alt='Não foi possível carregar o código. Clique em ↻ para tentar de novo.';
+  }
+}
+// Mostra o aviso sem redesenhar a tela, para não apagar a senha já digitada.
+function avisoLogin(msg,tipo){
+  const form=document.querySelector('#login form');
+  if(!form)return telaLogin(msg,tipo);
+  let aviso=form.parentElement.querySelector('.lg-msg');
+  if(!aviso){aviso=document.createElement('div');form.before(aviso)}
+  aviso.className='lg-msg '+(tipo||'erro');aviso.setAttribute('role','alert');aviso.innerHTML=msg;
+  document.getElementById('lgCaptcha')?.focus();
+}
+function erroLogin(e){
+  if(e.captcha){avisoLogin(esc(e.message));return carregarCaptcha()}
+  telaLogin(esc(e.message));
+}
+function lerCaptcha(){return {captchaId,captcha:(document.getElementById('lgCaptcha')?.value||'').replace(/\s+/g,'')}}
 function preencherDemo(id){
   const user=demoUsers.find(u=>u.id===id);
   document.getElementById('lgEmail').value=user.email;
@@ -1714,10 +1748,12 @@ async function entrar(){
   const remember=document.getElementById('lgLembrar').checked;
   state.lgEmail=email;
   if(!email||!password)return telaLogin('Informe e-mail e senha.');
+  const verificacao=lerCaptcha();
+  if(!/^\d{5}$/.test(verificacao.captcha))return avisoLogin('Digite os 5 números da imagem no campo <b>Código de verificação</b>.');
   await conta(async()=>{
-    const result=await api('/api/login',{email,password,remember});
+    const result=await api('/api/login',{email,password,remember,...verificacao});
     iniciarSessao(result);
-  },e=>telaLogin(esc(e.message)));
+  },erroLogin);
 }
 function iniciarSessao(result){
   usarSessao(result);state.view='dashboard';state.id=null;state.tab='geral';render();
@@ -1746,10 +1782,12 @@ async function esqueciSenha(){
   const email=document.getElementById('lgEmail').value.trim();
   state.lgEmail=email;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return telaLogin('Digite o seu e-mail no campo <b>E-mail</b> e clique de novo em <b>Esqueci minha senha</b>.','info');
+  const verificacao=lerCaptcha();
+  if(!/^\d{5}$/.test(verificacao.captcha))return avisoLogin('Digite os 5 números da imagem no campo <b>Código de verificação</b> e clique de novo em <b>Esqueci minha senha</b>.','info');
   await conta(async()=>{
-    const result=await api('/api/password/forgot',{email});
+    const result=await api('/api/password/forgot',{email,...verificacao});
     telaLogin(`✉️ ${esc(result.message)}<br>Use a senha temporária do e-mail no campo <b>Senha</b>. Depois de entrar, o painel vai pedir uma nova senha. Sua senha atual continua valendo até lá.`,'ok');
-  },e=>telaLogin(esc(e.message)));
+  },erroLogin);
 }
 async function sair(){
   await conta(async()=>{
