@@ -43,6 +43,8 @@ const schemaSql = `
     id INTEGER PRIMARY KEY CHECK (id = 1), account TEXT NOT NULL, validity TEXT NOT NULL, last_uid BIGINT NOT NULL
   );
   ${pastaSql}
+  -- 1.18.0: senha temporária pedida em "Esqueci minha senha". A senha atual continua valendo até esta ser usada.
+  CREATE TABLE IF NOT EXISTS password_recovery (uid TEXT PRIMARY KEY, secret TEXT NOT NULL, expires BIGINT NOT NULL);
   CREATE OR REPLACE FUNCTION painel_avisar() RETURNS trigger LANGUAGE plpgsql AS $$
   BEGIN
     PERFORM pg_notify('${changes}', current_schema());

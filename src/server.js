@@ -101,6 +101,7 @@ async function setCredential(uid, password, changeRequired) {
   await db.run(`INSERT INTO credentials (uid, secret, change_required) VALUES (?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET secret = excluded.secret, change_required = excluded.change_required,
     failed = 0, blocked = 0`, uid, hashPassword(password), Number(changeRequired));
+  await db.run('DELETE FROM password_recovery WHERE uid = ?', uid);
 }
 
 async function logAccess(user, ok, detail) {
@@ -259,14 +260,29 @@ async function login(req, body) {
     const user = state.users.find((person) => person.email.toLowerCase() === email);
     const auth = user && await credential(user.id);
     const valid = verifyPassword(password, auth?.secret || dummyPassword);
-    if (!auth || !user.ativo || auth.blocked || !valid) {
-      if (auth && user.ativo && !auth.blocked && !valid) {
+    // 1.18.0: a senha temporária de "Esqueci minha senha" também entra (e só então substitui a senha atual).
+    const recovery = auth && await db.get('SELECT secret, expires FROM password_recovery WHERE uid = ?', user.id);
+    const recoveryOk = verifyPassword(password, recovery?.secret || dummyPassword);
+    const recovered = Boolean(!valid && recoveryOk && Number(recovery.expires) > Date.now());
+    // Quem foi bloqueado por errar a senha pode se desbloquear com a recuperação; o bloqueio do administrador continua valendo.
+    const usable = auth && user.ativo && (!auth.blocked || (recovered && auth.failed >= maxAttempts));
+    if (!usable || !(valid || recovered)) {
+      if (auth && user.ativo && !auth.blocked && !valid && !recovered) {
         const failed = auth.failed + 1;
         await db.run('UPDATE credentials SET failed = ?, blocked = ? WHERE uid = ?', failed, Number(failed >= maxAttempts), user.id);
         if (failed >= maxAttempts) await revoke(user.id);
       }
       await logAccess(user || { email }, false, 'tentativa de login recusada');
       return null;
+    }
+    if (recovered) {
+      await setCredential(user.id, password, true);
+      await revoke(user.id);
+      auth.change_required = 1;
+      await logAccess(user, true, 'entrou com a senha temporária de recuperação');
+    } else if (recovery) {
+      // Lembrou a senha: a senha temporária pedida deixa de valer.
+      await db.run('DELETE FROM password_recovery WHERE uid = ?', user.id);
     }
     await db.run('UPDATE credentials SET failed = 0, last_login = ? WHERE uid = ?', time(), user.id);
     await db.run('DELETE FROM sessions WHERE token = ?', sessionKey(req));
@@ -275,6 +291,43 @@ async function login(req, body) {
     const payload = auth.change_required ? { pending: { id: user.id, nome: user.nome } }
       : await publicState({ user, state, revision: snapshot.revision });
     return { payload, sessionCookie };
+  });
+}
+
+// 1.18.0: "Esqueci minha senha". A resposta é sempre a mesma, exista ou não o e-mail, e o envio
+// acontece depois da resposta, para que o tempo de resposta também não revele se a conta existe.
+const recoveryWindow = 60 * 60 * 1000;
+const recoveryByAddress = new Map();
+const recoveryByEmail = new Map();
+function allow(map, key, max, windowMs) {
+  const now = Date.now();
+  for (const [name, entry] of map) {
+    if (entry.until <= now) map.delete(name);
+  }
+  const entry = map.get(key) || { count: 0, until: now + windowMs };
+  map.set(key, entry);
+  return ++entry.count <= max;
+}
+
+async function forgotPassword(req, body) {
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!emailPattern.test(email) || email.length > 254) throw new HttpError(400, 'Informe um e-mail válido.');
+  if (!allow(recoveryByAddress, req.socket.remoteAddress, 30, 15 * 60 * 1000)) {
+    throw new HttpError(429, 'Muitos pedidos de recuperação. Aguarde alguns minutos e tente novamente.');
+  }
+  // Até 3 e-mails por hora para o mesmo endereço; acima disso o pedido é ignorado em silêncio.
+  if (!allow(recoveryByEmail, email, 3, recoveryWindow)) return null;
+  return transaction(async () => {
+    const state = JSON.parse((await workspace()).data);
+    const user = state.users.find((person) => person.email.toLowerCase() === email);
+    const auth = user && await credential(user.id);
+    if (!auth || !user.ativo || (auth.blocked && auth.failed < maxAttempts)) return null;
+    const password = temporaryPassword();
+    await db.run(`INSERT INTO password_recovery (uid, secret, expires) VALUES (?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET secret = excluded.secret, expires = excluded.expires`,
+    user.id, hashPassword(password), Date.now() + recoveryWindow);
+    await logAccess(user, true, 'recuperação de senha solicitada');
+    return { user, password };
   });
 }
 
@@ -445,8 +498,10 @@ const publicOrigin = (req) => process.env.PUBLIC_ORIGIN || `${secure ? 'https' :
 async function mailCredentials(req, user, password, kind) {
   const status = await mail.send(user, password, publicOrigin(req), kind);
   if (status !== 'sem-smtp') {
-    await logAccess(user, status === 'enviado', status === 'enviado' ? 'credenciais enviadas por e-mail'
-      : 'falha no envio das credenciais por e-mail').catch(() => {});
+    const detail = kind === 'recuperacao'
+      ? (status === 'enviado' ? 'senha de recuperação enviada por e-mail' : 'falha no envio da senha de recuperação por e-mail')
+      : (status === 'enviado' ? 'credenciais enviadas por e-mail' : 'falha no envio das credenciais por e-mail');
+    await logAccess(user, status === 'enviado', detail).catch(() => {});
   }
   return status;
 }
@@ -571,6 +626,14 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       });
       return json(res, 200, {}, cookie('', 0));
     }
+    if (route === 'POST /api/password/forgot') {
+      const target = await forgotPassword(req, body);
+      if (target) {
+        if (demo) console.log(`Demonstração: senha temporária de recuperação para ${target.user.email}: ${target.password}`);
+        mailCredentials(req, target.user, target.password, 'recuperacao').catch(() => {});
+      }
+      return json(res, 200, { message: 'Se o e-mail estiver cadastrado e ativo, você vai receber uma senha temporária em alguns minutos.' });
+    }
     if (route === 'POST /api/password') {
       const result = await changePassword(req, body);
       return json(res, 200, result.payload, result.sessionCookie);
@@ -603,7 +666,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {
         if ((await session(req)).user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
-        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM workspace');
+        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM workspace');
         await initialize();
       });
       return json(res, 200, { demoUsers }, cookie('', 0));

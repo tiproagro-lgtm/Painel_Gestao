@@ -1741,8 +1741,15 @@ async function salvarNovaSenha(){
     telaTrocaSenha(pendingUser,esc(error.message));
   });
 }
-function esqueciSenha(){
-  telaLogin('Peça ao administrador do portal uma senha temporária para a sua conta.','info');
+// 1.18.0: envia uma senha temporária para o e-mail digitado. A resposta é a mesma, exista ou não a conta.
+async function esqueciSenha(){
+  const email=document.getElementById('lgEmail').value.trim();
+  state.lgEmail=email;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return telaLogin('Digite o seu e-mail no campo <b>E-mail</b> e clique de novo em <b>Esqueci minha senha</b>.','info');
+  await conta(async()=>{
+    const result=await api('/api/password/forgot',{email});
+    telaLogin(`✉️ ${esc(result.message)}<br>Use a senha temporária do e-mail no campo <b>Senha</b>. Depois de entrar, o painel vai pedir uma nova senha. Sua senha atual continua valendo até lá.`,'ok');
+  },e=>telaLogin(esc(e.message)));
 }
 async function sair(){
   await conta(async()=>{
