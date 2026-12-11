@@ -211,7 +211,8 @@ async function session(req, allowPending = false) {
 }
 
 async function publicState(current) {
-  // O Membro só recebe os projetos, reuniões e ações com que tem vínculo (ver visibleState).
+  // O Membro só recebe os projetos, reuniões e ações com que tem vínculo; quem não é Administrador
+  // só recebe os indicadores com vínculo ou do seu departamento / setor (ver visibleState).
   const state = visibleState(current.state, current.user);
   let users = state.users;
   let acessos = [];

@@ -27,6 +27,9 @@ const checklist = {
   2: ['Levantar as NCs abertas no mês', 'Classificar por gravidade', 'Validar com os donos dos processos']
 };
 
+// Pessoas de outros departamentos vinculadas a alguns indicadores (1.16.0).
+const vinculos = { 1: ['u2'], 4: ['u6'] };
+
 export function demoGoals(users, today = new Date()) {
   const year = today.getFullYear();
   const current = today.getMonth();
@@ -50,7 +53,11 @@ export function demoGoals(users, today = new Date()) {
       }
       valores[key] = value;
     }
+    // 1.16.0: indicadores de gestores foram criados por eles; os demais, pela administradora.
+    const owner = users.find((user) => user.id === responsavel);
+    const criadoPor = owner?.perfil === 'Gestor' ? responsavel : users.find((user) => user.perfil === 'Administrador')?.id;
     return { id: 'mt' + (index + 1), nome, descricao, unidade, polaridade, metaPadrao, tolerancia, area, responsavel,
-      projetoId: '', ativo: true, valores, etapas, historico: [] };
+      projetoId: '', ativo: true, valores, etapas, historico: [], ...(criadoPor ? { criadoPor } : {}),
+      ...(vinculos[index] ? { vinculados: vinculos[index].filter((key) => users.some((user) => user.id === key)) } : {}) };
   }).filter((goal) => users.some((user) => user.id === goal.responsavel));
 }
