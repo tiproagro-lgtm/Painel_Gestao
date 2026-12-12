@@ -338,7 +338,7 @@ document.addEventListener('change',event=>{
 },true);
 
 /* Navegação móvel: título, busca, barra inferior, conta */
-const TITULOS={projeto:'Projetos',departamento:'Departamentos',reuniao:'Reuniões',usuarios:'Usuários',monitoramento:'Monitoramento',busca:'Busca',metas:'Metas'};
+const TITULOS={projeto:'Projetos',departamento:'Departamentos',reuniao:'Reuniões',usuarios:'Usuários',monitoramento:'Monitoramento',balanco:'Balanço',busca:'Busca',metas:'Metas'};
 function atualizarTitulo(view){
   const nome=TITULOS[state.view]||(NAV.find(([k])=>k===state.view)||[])[2]||'';
   const alvo=document.getElementById('top-titulo');

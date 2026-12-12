@@ -236,6 +236,48 @@ export function auditoria(db) {
     return { itens, pagina, porPagina, resumo, pessoas, dias: dias.reverse(), conectados };
   }
 
+  // 1.22.0: Balanço por departamento. Soma os registros de cada pessoa no período; o painel agrupa as pessoas
+  // pelo departamento da sua área / setor. Também devolve a evolução (por dia ou por mês) e o período anterior.
+  const entrou = `categoria = 'acesso' AND ok = 1 AND acao IN ('Entrou no sistema', 'Primeiro acesso', 'Entrou com senha de recuperação')`;
+  const atividade = `categoria <> 'acesso' AND ok = 1`;
+  async function balanco(state, f) {
+    if (!record(f)) throw new HttpError(422, 'Filtro inválido.');
+    const periodo = { ...(f.desde !== undefined ? { desde: f.desde } : {}), ...(f.ate !== undefined ? { ate: f.ate } : {}) };
+    const { sql, params } = filtro(periodo, state.users);
+    const e = sql ? ' AND ' : 'WHERE ';
+    const dia = 24 * 60 * 60 * 1000;
+    const porDia = periodo.desde !== undefined && (periodo.ate ?? Date.now()) - periodo.desde <= 62 * dia;
+    const formato = porDia ? 'YYYY-MM-DD' : 'YYYY-MM';
+    const [pessoas, serie] = await Promise.all([
+      db.all(`SELECT uid, count(*) FILTER (WHERE ${entrou}) AS acessos,
+          count(DISTINCT to_char(to_timestamp(quando / 1000.0) AT TIME ZONE ?, 'YYYY-MM-DD')) FILTER (WHERE ok = 1) AS dias,
+          count(*) FILTER (WHERE ${atividade}) AS atividades,
+          count(*) FILTER (WHERE ok = 1 AND acao LIKE 'Criou %') AS criados,
+          count(*) FILTER (WHERE ${atividade} AND categoria <> 'arquivos' AND acao NOT LIKE 'Criou %' AND acao NOT LIKE 'Excluiu %') AS editados,
+          count(*) FILTER (WHERE ok = 1 AND acao LIKE 'Excluiu %') AS excluidos,
+          count(*) FILTER (WHERE ok = 1 AND acao = 'Concluiu ação') AS concluidas,
+          count(*) FILTER (WHERE ok = 1 AND acao = 'Comentou em ação') AS comentarios,
+          count(*) FILTER (WHERE ok = 1 AND acao = 'Lançou resultado do indicador') AS resultados,
+          count(*) FILTER (WHERE ok = 1 AND acao = 'Publicou ata da reunião') AS atas,
+          max(quando) AS ultimo
+        FROM auditoria ${sql}${e}uid <> '' GROUP BY uid`, fuso, ...params),
+      db.all(`SELECT uid, to_char(to_timestamp(quando / 1000.0) AT TIME ZONE ?, '${formato}') AS periodo,
+          count(*) FILTER (WHERE ${atividade}) AS atividades, count(*) FILTER (WHERE ${entrou}) AS acessos
+        FROM auditoria ${sql}${e}uid <> '' GROUP BY uid, periodo`, fuso, ...params)
+    ]);
+    // Período anterior de mesmo tamanho, para comparar.
+    let anterior = null;
+    if (periodo.desde !== undefined) {
+      const ate = periodo.ate ?? Date.now();
+      const desde = Math.max(0, periodo.desde - (ate - periodo.desde));
+      anterior = await db.all(`SELECT uid, count(*) FILTER (WHERE ${entrou}) AS acessos, count(*) FILTER (WHERE ${atividade}) AS atividades,
+          count(*) FILTER (WHERE ok = 1 AND acao = 'Concluiu ação') AS concluidas
+        FROM auditoria WHERE quando >= ? AND quando < ? AND uid <> '' GROUP BY uid`, desde, periodo.desde);
+    }
+    const primeiro = await db.get('SELECT min(quando) AS desde FROM auditoria');
+    return { pessoas, serie, escala: porDia ? 'dia' : 'mes', anterior, registrosDesde: primeiro?.desde ?? null };
+  }
+
   // Modo demonstração: uma semana de acessos e atividades de exemplo.
   async function exemplo(state) {
     const agora = Date.now();
@@ -273,9 +315,30 @@ export function auditoria(db) {
       detalhe: 'Status: Em andamento → Concluída · Progresso: 80% → 100%', ip: '177.37.15.55', dispositivo: aparelhos[1] });
     em(0, 7, 40, 'u3', { categoria: 'acoes', acao: 'Criou ação', alvo: acoes[4]?.oque, alvoTipo: 'acao', alvoId: acoes[4]?.id,
       ip: '177.37.12.34', dispositivo: aparelhos[2] });
+    // 1.22.0: um mês de atividade para o Balanço por departamento (Henrique não usa o sistema; Felipe, pouco).
+    const ritmo = { u1: 5, u2: 4, u3: 4, u4: 2, u5: 3, u6: 1, u7: 3 };
+    const tipos = [['acoes', 'Editou ação', 'Progresso: 20% → 40%'], ['acoes', 'Comentou em ação', 'Comentou: "Andamento atualizado."'],
+      ['acoes', 'Criou ação', ''], ['acoes', 'Concluiu ação', 'Status: Em andamento → Concluída'], ['metas', 'Lançou resultado do indicador', ''],
+      ['projetos', 'Editou projeto', 'Marcos'], ['reunioes', 'Criou reunião', ''], ['reunioes', 'Publicou ata da reunião', 'Ata']];
+    Object.entries(ritmo).forEach(([uid, n], i) => {
+      const proprias = state.acoes.filter((acao) => acao.quem === uid);
+      for (let d = 29; d >= 7; d--) {
+        if ((d * 7 + i * 3) % 6 >= n) continue;
+        em(d, 8 + (i % 3), 2 + i * 5, uid, login(uid, i));
+        for (let k = 0; k < 1 + ((d + i) % n); k++) {
+          const [categoria, acao, detalhe] = tipos[(d * 3 + i + k * 5) % tipos.length];
+          const alvo = categoria === 'acoes' ? proprias[(d + k) % Math.max(1, proprias.length)] ?? acoes[k % acoes.length] : null;
+          const item = categoria === 'acoes' ? { alvo: alvo?.oque, alvoTipo: 'acao', alvoId: alvo?.id }
+            : categoria === 'metas' ? { alvo: state.metas[(d + i) % state.metas.length]?.nome, alvoTipo: 'meta' }
+              : categoria === 'projetos' ? { alvo: projeto?.nome, alvoTipo: 'projeto', alvoId: projeto?.id }
+                : { alvo: reuniao?.titulo, alvoTipo: 'reuniao', alvoId: reuniao?.id };
+          em(d, 10 + k * 2, 15 + i, uid, { categoria, acao, detalhe, ...item, ip: `177.37.${10 + i}.${20 + i * 7}`, dispositivo: aparelhos[i % aparelhos.length] });
+        }
+      }
+    });
     eventos.sort((a, b) => a[1].quando - b[1].quando);
     for (const [ator, evento] of eventos) await registrar(ator, evento);
   }
 
-  return { registrar, consultar, exemplo };
+  return { registrar, consultar, balanco, exemplo };
 }

@@ -763,6 +763,13 @@ async function atender(req, res) {
         return audit.consultar(current.state, body, await conectados());
       }));
     }
+    if (route === 'POST /api/balanco') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        if (current.user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
+        return audit.balanco(current.state, body);
+      }));
+    }
     if (route === 'POST /api/users/reset-password' || route === 'POST /api/users/toggle-block') {
       const { reset, ...result } = await manageUser(req, body, path.split('/').at(-1));
       if (reset) result.email = await mailCredentials(req, reset, result.password, 'redefinida');

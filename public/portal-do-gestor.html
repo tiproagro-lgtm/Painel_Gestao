@@ -463,6 +463,26 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 .tabela-monitoramento .mon-det{max-width:360px;overflow-wrap:anywhere}
 .tabela-monitoramento tr.mon-falha td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 .mon-pag{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px}
+/* 1.22.0: Balanço por departamento */
+.bal-topo{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.bal-barras{display:flex;flex-direction:column;gap:4px}
+.bal-linha{display:grid;grid-template-columns:minmax(90px,30%) 1fr 48px;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.bal-linha:hover,.bal-linha.on{background:var(--brand-soft)}.bal-linha b{text-align:right}
+.bal-nome{font-size:13px;font-weight:600}
+.bal-trilho{display:flex;height:14px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--line) 60%,transparent)}
+.bal-seg{display:block;height:100%}.bal-seg.c,.bal-sw.c{background:var(--brand)}.bal-seg.k,.bal-sw.k{background:var(--blue)}.bal-seg.e,.bal-sw.e{background:color-mix(in srgb,var(--brand) 35%,transparent)}
+.bal-sw{display:inline-block;width:10px;height:10px;border-radius:2px}
+.bal-var{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}.bal-var.up{color:var(--green)}.bal-var.down{color:var(--red)}
+.bal-de{font-size:16px;color:var(--muted);font-weight:600}
+.bal-uso{height:5px;border-radius:3px;background:color-mix(in srgb,var(--line) 70%,transparent);margin-top:4px;max-width:110px;overflow:hidden}.bal-uso span{display:block;height:100%;background:var(--green)}
+.bal-tbl tr.click{cursor:pointer}.bal-tbl tr.bal-on td{background:var(--brand-soft)}.bal-tbl tr.bal-on td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.bal-tbl tr.bal-sem td{color:var(--muted)}
+.bal-tbl td:first-child{min-width:190px}.bal-tbl th{white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none}
+.bal-detalhe{margin-top:16px;scroll-margin-top:80px}.bal-det-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bal-det-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bal-feito .list-item{padding:6px 0}
+.bal-dias{height:120px}
+.bal-tbl .mon-tit{flex-wrap:wrap}.bal-tbl .mon-tit h3{min-width:200px}
+@media (max-width:1023px){.bal-topo,.bal-det-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="/responsivo.css">
 </head>
@@ -767,7 +787,7 @@ function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
-    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários'],['monitoramento','🖥️','Monitoramento']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
+    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários'],['monitoramento','🖥️','Monitoramento'],['balanco','📊','Balanço por depto.']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
     `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
 }
 function renderWho(){
@@ -2330,7 +2350,164 @@ function vMonitoramento(){
   </div>
   <div class="small muted" style="margin-top:10px">Os registros ficam guardados por 400 dias. Conteúdo da Pasta Segura não é registrado. Visível somente para o perfil Administrador.</div>`;
 }
-const VIEWS={monitoramento:vMonitoramento,avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+/* ===================== Balanço por departamento (1.22.0, só Administrador) ===================== */
+// Atividade no sistema (registros do Monitoramento) e andamento do trabalho (ações, projetos, indicadores) de cada
+// departamento. Cada pessoa conta no departamento da sua área / setor atual, a mesma regra da aba Departamentos.
+const BAL_PER=[['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['mes','Este mês'],['mesant','Mês passado'],['tudo','Todo o histórico'],['custom','Personalizado…']];
+const balFiltroPadrao=()=>({per:'30',de:'',ate:'',dep:'',area:''});
+let balDados=null,balChave='',balCarregando=false,balEm=0,balErro='';
+function balPeriodo(f){
+  const dia=86400000,hoje=monInicioDia(Date.now()),fim=hoje+dia,t=new Date(hoje);
+  if(f.per==='tudo')return {};
+  if(f.per==='custom'){const r={};if(f.de)r.desde=monInicioDia(f.de+'T00:00');if(f.ate)r.ate=monInicioDia(f.ate+'T00:00')+dia;return r}
+  if(f.per==='mes')return {desde:new Date(t.getFullYear(),t.getMonth(),1).getTime(),ate:fim};
+  if(f.per==='mesant')return {desde:new Date(t.getFullYear(),t.getMonth()-1,1).getTime(),ate:new Date(t.getFullYear(),t.getMonth(),1).getTime()};
+  return {desde:hoje-(Number(f.per)-1)*dia,ate:fim};
+}
+async function balCarregar(silencioso){
+  const f=state.bal,consulta=balPeriodo(f),chave=JSON.stringify(consulta);
+  balCarregando=true;balChave=chave;if(!silencioso)balErro='';
+  try{const r=await api('/api/balanco',consulta);if(balChave===chave){balDados=r;balEm=Date.now();balErro=''}}
+  catch(e){if(e.status===401){usarSessao({});render();return}balErro=e.message}
+  finally{balCarregando=false}
+  if(state.view==='balanco'&&!editando())render();
+}
+function balFiltrar(campo,valor){state.bal[campo]=valor;if(campo==='dep')state.bal.area='';render()}
+function balDep(id){state.bal.dep=state.bal.dep===id?'':id;state.bal.area='';render();if(state.bal.dep)setTimeout(()=>document.getElementById('bal-detalhe')?.scrollIntoView({behavior:'smooth',block:'start'}),30)}
+const BAL_CAMPOS=['acessos','dias','atividades','criados','editados','excluidos','concluidas','comentarios','resultados','atas'];
+// Soma os registros das pessoas e junta o andamento do trabalho do grupo (departamento ou área / setor).
+function balGrupo(x,d){
+  const porUid=new Map((d?.pessoas||[]).map(p=>[p.uid,p])),ant=d?.anterior?new Map(d.anterior.map(p=>[p.uid,p])):null;
+  const soma={};BAL_CAMPOS.forEach(c=>soma[c]=x.pessoas.reduce((s,u)=>s+Number(porUid.get(u.id)?.[c]||0),0));
+  const ativos=x.pessoas.filter(u=>u.ativo!==false);
+  const usaram=x.pessoas.filter(u=>Number(porUid.get(u.id)?.dias||0)>0);
+  const ultimo=Math.max(0,...x.pessoas.map(u=>Number(porUid.get(u.id)?.ultimo||0)));
+  const anterior=ant?{atividades:x.pessoas.reduce((s,u)=>s+Number(ant.get(u.id)?.atividades||0),0),concluidas:x.pessoas.reduce((s,u)=>s+Number(ant.get(u.id)?.concluidas||0),0),acessos:x.pessoas.reduce((s,u)=>s+Number(ant.get(u.id)?.acessos||0),0)}:null;
+  const abertas=x.acoes.filter(aberta),atrasadas=abertas.filter(a=>stA(a)==='Atrasada');
+  const mesAnt=(()=>{const t=new Date(TODAY.getFullYear(),TODAY.getMonth()-1,1);return mKey(t.getFullYear(),t.getMonth())})();
+  const comMeta=x.metas.filter(m=>!['sem','fut'].includes(stMeta(m,mesAnt))),naMeta=comMeta.filter(m=>stMeta(m,mesAnt)==='ok');
+  return {...soma,ativos:ativos.length,usaram:usaram.length,ultimo,anterior,porUid,abertas:abertas.length,atrasadas:atrasadas.length,
+    concluidasTotal:x.acoes.filter(a=>a.status==='Concluída').length,projetos:x.projetos.filter(depAtivos).length,metas:x.metas.length,comMeta:comMeta.length,naMeta:naMeta.length,mesAnt};
+}
+function balVar(atual,antes){
+  if(antes==null)return '';
+  if(!antes&&!atual)return '<span class="bal-var">=</span>';
+  if(!antes)return '<span class="bal-var up" title="Sem registros no período anterior">novo</span>';
+  const p=Math.round((atual-antes)/antes*100);
+  return `<span class="bal-var ${p>0?'up':p<0?'down':''}" title="Período anterior: ${antes.toLocaleString('pt-BR')}">${p>0?'▲ ':p<0?'▼ ':''}${p>0?'+':''}${p}%</span>`;
+}
+const balAbertas=(ab,at)=>`${ab}${at?`<div class="small" style="color:var(--red);font-weight:600">${at} atrasada${at>1?'s':''} (${balPct(at,ab)}%)</div>`:ab?'<div class="small muted">nenhuma atrasada</div>':''}`;
+const balN=v=>Number(v||0).toLocaleString('pt-BR');
+const balPct=(a,b)=>b?Math.round(a/b*100):0;
+function balNomePeriodo(f){
+  const p=balPeriodo(f);if(f.per!=='custom')return BAL_PER.find(x=>x[0]===f.per)?.[1]||'';
+  const d=t=>new Date(t).toLocaleDateString('pt-BR');return p.desde&&p.ate?`${d(p.desde)} a ${d(p.ate-86400000)}`:p.desde?`desde ${d(p.desde)}`:p.ate?`até ${d(p.ate-86400000)}`:'Todo o histórico';
+}
+function balLinhas(d){
+  return listaDepartamentos().map(dep=>{const x=dadosDepartamento(dep.id);return {dep,x,g:balGrupo(x,d)}})
+    .sort((a,b)=>b.g.atividades-a.g.atividades||b.g.acessos-a.g.acessos||a.dep.nome.localeCompare(b.dep.nome,'pt-BR'));
+}
+async function balExportar(){
+  const d=balDados;if(!d)return;
+  const linhas=balLinhas(d),head=['Departamento','Área / setor','Pessoa','Pessoas ativas','Pessoas que usaram','Acessos','Dias com uso','Atividades','Itens criados','Edições','Ações concluídas no período','Comentários','Resultados lançados','Atas publicadas','Exclusões','Ações abertas','Ações atrasadas','Projetos ativos','Indicadores','Indicadores na meta'];
+  const row=(dep,area,pessoa,g)=>[dep,area,pessoa,g.ativos,g.usaram,g.acessos,g.dias,g.atividades,g.criados,g.editados,g.concluidas,g.comentarios,g.resultados,g.atas,g.excluidos,g.abertas,g.atrasadas,g.projetos,g.metas,g.comMeta?`${g.naMeta} de ${g.comMeta}`:''];
+  const rows=[];
+  linhas.forEach(({dep,x,g})=>{
+    rows.push(row(dep.nome,'','',g));
+    dep.areas.forEach(a=>{const xa=dadosDepartamento(dep.id,chaveEst(a.nome));if(xa.pessoas.length)rows.push(row(dep.nome,a.nome,'',balGrupo(xa,d)))});
+    x.pessoas.forEach(u=>{const p=g.porUid.get(u.id)||{},ab=db.acoes.filter(a=>a.quem===u.id&&aberta(a));rows.push([dep.nome,u.area||'',u.nome,u.ativo===false?0:1,Number(p.dias||0)>0?1:0,...['acessos','dias','atividades','criados','editados','concluidas','comentarios','resultados','atas','excluidos'].map(c=>Number(p[c]||0)),ab.length,ab.filter(a=>stA(a)==='Atrasada').length,'','',''])});
+  });
+  const csv='﻿'+[['Balanço por departamento — '+balNomePeriodo(state.bal)],head,...rows].map(l=>l.map(csvCell).join(';')).join('\r\n');
+  const b=new Blob([csv],{type:'text/csv;charset=utf-8'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`balanco-departamentos-${hojeLocal()}.csv`;l.click();
+  toast('Planilha exportada.');
+}
+// Barras da evolução: soma por dia (ou por mês) das pessoas do grupo.
+function balEvolucao(d,ids){
+  const porPer=new Map();
+  (d.serie||[]).forEach(s=>{if(ids&&!ids.has(s.uid))return;const o=porPer.get(s.periodo)||{atividades:0,acessos:0};o.atividades+=Number(s.atividades);o.acessos+=Number(s.acessos);porPer.set(s.periodo,o)});
+  let chaves=[...porPer.keys()].sort();
+  const p=balPeriodo(state.bal);
+  if(d.escala==='dia'&&p.desde){chaves=[];for(let t=p.desde;t<Math.min(p.ate||Date.now(),Date.now());t+=86400000){const x=new Date(t);chaves.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`)}}
+  if(!chaves.length||![...porPer.values()].some(v=>v.atividades+v.acessos))return '<div class="muted small">Sem registros no período.</div>';
+  const max=Math.max(1,...chaves.map(k=>{const v=porPer.get(k);return v?v.atividades+v.acessos:0}));
+  const rot=k=>d.escala==='dia'?`${k.slice(8)}/${k.slice(5,7)}`:`${MESES[parseInt(k.slice(5),10)-1].slice(0,3)}/${k.slice(2,4)}`;
+  const passo=Math.ceil(chaves.length/8);
+  return `<div class="mon-dias bal-dias">${chaves.map((k,i)=>{const v=porPer.get(k)||{atividades:0,acessos:0},t=v.atividades+v.acessos;return `<div class="mon-dia" title="${rot(k)}: ${v.atividades} atividade(s), ${v.acessos} acesso(s)"><div class="mon-barra" style="height:${t?Math.max(4,Math.round(t/max*100)):0}%"><span class="mon-barra-ac" style="height:${Math.round(v.acessos/Math.max(1,t)*100)}%"></span></div><span style="${i%passo?'visibility:hidden':''}">${rot(k)}</span></div>`}).join('')}</div><div class="small muted mon-legenda"><span class="mon-sw ac"></span>acessos <span class="mon-sw"></span>atividades</div>`;
+}
+function vBalanco(){
+  if(ME().perfil!=='Administrador')return `<div class="card empty">🔒 Acesso restrito ao perfil Administrador.</div>`;
+  const f=state.bal||(state.bal=balFiltroPadrao());
+  const chave=JSON.stringify(balPeriodo(f));
+  if(!balCarregando&&(chave!==balChave||Date.now()-balEm>60000))setTimeout(()=>balCarregar(chave===balChave),0);
+  const d=chave===balChave?balDados:null;
+  const linhas=balLinhas(d);
+  const T=linhas.reduce((t,{g})=>{['ativos','usaram','acessos','atividades','criados','concluidas','abertas','atrasadas'].forEach(c=>t[c]=(t[c]||0)+g[c]);if(g.anterior){t.ant=t.ant||{atividades:0,concluidas:0,acessos:0};['atividades','concluidas','acessos'].forEach(c=>t.ant[c]+=g.anterior[c])}return t},{});
+  const v=x=>d?balN(x):'…';
+  const comparar=!!d?.anterior;
+  const kpi=(l,val,c,t)=>`<div class="card kpi ${c||''}"><div class="l">${l}</div><div class="v">${val}</div>${t?`<div class="small muted">${t}</div>`:''}</div>`;
+  const maxAt=Math.max(1,...linhas.map(l=>l.g.atividades));
+  const seg=(n,cls,t)=>n?`<span class="bal-seg ${cls}" style="width:${n/maxAt*100}%" title="${t}: ${balN(n)}"></span>`:'';
+  const sel=linhas.find(l=>l.dep.id===f.dep);
+  let detalhe='';
+  if(sel&&d){
+    const {dep,g}=sel,area=f.area&&dep.areas.some(a=>chaveEst(a.nome)===f.area)?f.area:'';
+    const x=area?dadosDepartamento(dep.id,area):sel.x,ga=area?balGrupo(x,d):g;
+    const areas=dep.areas.map(a=>{const xa=dadosDepartamento(dep.id,chaveEst(a.nome));return {a,xa,ga:balGrupo(xa,d)}}).filter(r=>r.xa.pessoas.length||r.xa.metas.length);
+    const pessoas=[...x.pessoas].filter(u=>u.ativo!==false||ga.porUid.has(u.id)).map(u=>{const p=ga.porUid.get(u.id)||{},ab=db.acoes.filter(a=>a.quem===u.id&&aberta(a));return {u,p,ab:ab.length,at:ab.filter(a=>stA(a)==='Atrasada').length}})
+      .sort((a,b)=>Number(b.p.atividades||0)-Number(a.p.atividades||0)||Number(b.p.acessos||0)-Number(a.p.acessos||0)||a.u.nome.localeCompare(b.u.nome,'pt-BR'));
+    const semUso=pessoas.filter(r=>r.u.ativo!==false&&!Number(r.p.dias||0));
+    detalhe=`<section class="card bal-detalhe" id="bal-detalhe">
+      <div class="bal-det-head"><div class="grow"><div class="crumb">Detalhe do departamento</div><h2 style="margin:0">${dep.id===SEM_DEP?'❔ ':'🏢 '}${esc(dep.nome)}${area?` · ${esc(dep.areas.find(a=>chaveEst(a.nome)===area).nome)}`:''}</h2></div>
+      ${dep.areas.length>1?`<select style="width:auto" aria-label="Filtrar por área / setor" onchange="balFiltrar('area',this.value)"><option value="">Todas as áreas / setores</option>${dep.areas.map(a=>`<option value="${esc(chaveEst(a.nome))}" ${chaveEst(a.nome)===area?'selected':''}>${esc(a.nome)}</option>`).join('')}</select>`:''}
+      ${dep.id!==SEM_DEP?`<button class="btn sm" onclick="go('departamento','${dep.id}')">Abrir departamento</button>`:''}<button class="btn sm" onclick="balDep('')" aria-label="Fechar detalhe">✕</button></div>
+      <div class="grid g4" style="margin:12px 0 16px">
+        ${kpi('Pessoas que usaram',`${ga.usaram}<span class="bal-de"> / ${ga.ativos}</span>`,'',`${balPct(ga.usaram,ga.ativos)}% das pessoas ativas`)}
+        ${kpi('Atividades',balN(ga.atividades),'',`${balN(ga.acessos)} acesso(s) ${balVar(ga.atividades,ga.anterior?.atividades)}`)}
+        ${kpi('Ações concluídas',balN(ga.concluidas),'green',`no período ${balVar(ga.concluidas,ga.anterior?.concluidas)}`)}
+        ${kpi('Ações atrasadas',balN(ga.atrasadas),ga.atrasadas?'red':'green',`de ${ga.abertas} aberta(s) hoje`)}
+      </div>
+      <div class="grid g2 bal-det-grid">
+        <div><h3>📈 Evolução no período</h3>${balEvolucao(d,new Set(x.pessoas.map(u=>u.id)))}</div>
+        <div><h3>📋 O que foi feito</h3><div class="bal-feito">${[['🆕','Itens criados',ga.criados],['✏️','Edições',ga.editados],['✅','Ações concluídas',ga.concluidas],['💬','Comentários em ações',ga.comentarios],['🎯','Resultados de indicadores lançados',ga.resultados],['📝','Atas publicadas',ga.atas],['🗑️','Exclusões',ga.excluidos]].map(([i,t,n])=>`<div class="list-item"><span aria-hidden="true">${i}</span><span class="grow">${t}</span><b>${balN(n)}</b></div>`).join('')}</div></div>
+      </div>
+      ${!area&&areas.length>1?`<h3 style="margin:18px 0 8px">Por área / setor</h3><div class="tbl bal-tbl"><table data-cards><thead><tr><th>Área / setor</th><th>Pessoas que usaram</th><th>Acessos</th><th>Atividades</th><th>Ações concluídas no período</th><th>Ações abertas hoje</th><th>Indicadores na meta</th></tr></thead><tbody>
+        ${areas.map(({a,ga:r})=>`<tr class="click" onclick="balFiltrar('area','${esc(chaveEst(a.nome))}')"><td><b>${esc(a.nome)}</b></td><td>${r.usaram} de ${r.ativos}</td><td>${balN(r.acessos)}</td><td>${balN(r.atividades)} ${balVar(r.atividades,r.anterior?.atividades)}</td><td>${balN(r.concluidas)}</td><td>${balAbertas(r.abertas,r.atrasadas)}</td><td>${r.comMeta?`${r.naMeta} de ${r.comMeta}`:'—'}</td></tr>`).join('')}</tbody></table></div>`:''}
+      <h3 style="margin:18px 0 8px">Por pessoa</h3><div class="tbl bal-tbl"><table data-cards><thead><tr><th>Pessoa</th><th>Acessos</th><th>Dias com uso</th><th>Atividades</th><th>Criados</th><th>Concluídas</th><th>Comentários</th><th>Último registro</th><th>Ações abertas</th></tr></thead><tbody>
+        ${pessoas.map(({u,p,ab,at})=>`<tr class="${Number(p.dias||0)?'':'bal-sem'}"><td><span class="who">${av(u.id)}<span><b>${esc(nomeCurto(u))}</b>${u.ativo===false?' '+badge('Inativo','gray'):''}<div class="small muted">${esc([u.cargo,u.area].filter(Boolean).join(' · '))}</div></span></span></td><td>${balN(p.acessos)}</td><td>${balN(p.dias)}</td><td><b>${balN(p.atividades)}</b></td><td>${balN(p.criados)}</td><td>${balN(p.concluidas)}</td><td>${balN(p.comentarios)}</td><td class="small">${p.ultimo?monData(p.ultimo):'<span class="muted">sem uso no período</span>'}</td><td><a onclick="filtrarAcoes({quem:'${u.id}',status:'abertas'})">${ab}</a>${at?` <b style="color:var(--red)">(${at} atrasada${at>1?'s':''})</b>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Ninguém nesta área / setor.</td></tr>'}</tbody></table></div>
+      ${semUso.length?`<div class="small muted" style="margin-top:8px">⚠️ ${semUso.length} pessoa(s) ativa(s) sem nenhum uso no período: ${semUso.map(r=>esc(nomeCurto(r.u))).join(', ')}.</div>`:''}
+    </section>`;
+  }
+  const desde=d?.registrosDesde;
+  return `<div class="head"><div class="grow"><div class="crumb">Administração</div><h1>📊 Balanço por departamento</h1><div class="muted">Uso do sistema e andamento do trabalho de cada departamento e área / setor</div></div>
+    <button class="btn" onclick="balCarregar()" ${balCarregando?'disabled':''}>↻ Atualizar</button><button class="btn" onclick="balExportar()" ${d?'':'disabled'}>⬇ Exportar planilha</button></div>
+  <div class="filters bal-filtros">
+    <select aria-label="Período" onchange="balFiltrar('per',this.value)">${BAL_PER.map(([k,t])=>`<option value="${k}" ${f.per===k?'selected':''}>${t}</option>`).join('')}</select>
+    ${f.per==='custom'?`<input type="date" aria-label="De" value="${f.de}" onchange="balFiltrar('de',this.value)"><input type="date" aria-label="Até" value="${f.ate}" onchange="balFiltrar('ate',this.value)">`:''}
+    <span class="small muted">${comparar?'Comparação com o período anterior de mesmo tamanho.':''}${balCarregando?' Atualizando…':balEm?` Atualizado às ${monHora(balEm)}.`:''}</span>
+  </div>
+  ${balErro?`<div class="card" style="border-left:4px solid var(--red);margin-bottom:12px">⚠️ ${esc(balErro)} <a onclick="balCarregar()">Tentar novamente</a></div>`:''}
+  <div class="grid g4" style="margin-bottom:16px">
+    ${kpi('Pessoas que usaram',d?`${T.usaram||0}<span class="bal-de"> / ${T.ativos||0}</span>`:'…','',d?`${balPct(T.usaram,T.ativos)}% das pessoas ativas`:'')}
+    ${kpi('Atividades no sistema',v(T.atividades),'',d?`${balN(T.acessos)} acesso(s) ${comparar?balVar(T.atividades,T.ant?.atividades):''}`:'')}
+    ${kpi('Ações concluídas',v(T.concluidas),'green',d?`no período ${comparar?balVar(T.concluidas,T.ant?.concluidas):''}`:'')}
+    ${kpi('Ações atrasadas hoje',balN(T.atrasadas),T.atrasadas?'red':'green',`de ${balN(T.abertas)} aberta(s) · ${balPct(T.atrasadas,T.abertas)}%`)}
+  </div>
+  <div class="grid bal-topo" style="margin-bottom:16px">
+    <div class="card"><h3>🏢 Atividades por departamento</h3>${d?(linhas.length?`<div class="bal-barras">${linhas.map(({dep,g})=>`<button type="button" class="bal-linha ${f.dep===dep.id?'on':''}" onclick="balDep('${dep.id}')" aria-pressed="${f.dep===dep.id}"><span class="bal-nome trunc">${esc(dep.nome)}</span><span class="bal-trilho">${seg(g.criados,'c','Itens criados')}${seg(g.concluidas,'k','Ações concluídas')}${seg(Math.max(0,g.atividades-g.criados-g.concluidas),'e','Edições e outras atividades')}</span><b>${balN(g.atividades)}</b></button>`).join('')}</div><div class="small muted mon-legenda"><span class="bal-sw c"></span>criados <span class="bal-sw k"></span>ações concluídas <span class="bal-sw e"></span>edições e outras</div>`:'<div class="muted small">Nenhum departamento cadastrado.</div>'):'<div class="muted small">Carregando…</div>'}</div>
+    <div class="card"><h3>📈 Evolução${sel?` · ${esc(sel.dep.nome)}`:' · todos os departamentos'}</h3>${d?balEvolucao(d,sel?new Set(sel.x.pessoas.map(u=>u.id)):null):'<div class="muted small">Carregando…</div>'}</div>
+  </div>
+  <div class="card tbl bal-tbl" id="bal-tabela"><div class="mon-tit"><h3 style="margin:0;flex:1">Balanço — ${esc(balNomePeriodo(f))}</h3><span class="small muted">Clique em um departamento para ver as áreas / setores e as pessoas</span></div>
+  <table data-cards><thead><tr><th>Departamento</th><th>Pessoas que usaram</th><th>Acessos</th><th>Atividades</th><th>Ações concluídas no período</th><th>Ações abertas hoje</th><th>Projetos ativos</th><th>Indicadores na meta</th></tr></thead><tbody>
+  ${linhas.map(({dep,g})=>`<tr class="click ${f.dep===dep.id?'bal-on':''}" onclick="balDep('${dep.id}')"><td><b>${dep.id===SEM_DEP?'❔ ':'🏢 '}${esc(dep.nome)}</b><div class="small muted">${dep.areas.length?dep.areas.map(a=>esc(a.nome)).join(' · '):'Nenhuma área / setor'}</div></td>
+    <td>${d?`${g.usaram} de ${g.ativos} <div class="bal-uso" title="${balPct(g.usaram,g.ativos)}%"><span style="width:${balPct(g.usaram,g.ativos)}%"></span></div>`:'…'}</td>
+    <td>${v(g.acessos)}</td><td><b>${v(g.atividades)}</b> ${d?balVar(g.atividades,g.anterior?.atividades):''}${d&&g.criados?`<div class="small muted">${balN(g.criados)} item(ns) criado(s)</div>`:''}</td><td>${v(g.concluidas)} ${d?balVar(g.concluidas,g.anterior?.concluidas):''}</td>
+    <td>${balAbertas(g.abertas,g.atrasadas)}</td>
+    <td>${g.projetos}</td><td>${g.comMeta?`${g.naMeta} de ${g.comMeta}`:'—'}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum departamento cadastrado.</td></tr>'}
+  </tbody></table></div>
+  ${detalhe}
+  <div class="small muted" style="margin-top:10px">Uso do sistema (acessos, atividades, ações concluídas no período) vem do Monitoramento${desde?`, com registros desde ${new Date(desde).toLocaleDateString('pt-BR')}`:''}. Ações abertas, atrasadas, projetos e indicadores mostram a situação de hoje (indicadores: último mês fechado). Cada pessoa conta no departamento da sua área / setor atual. Visível somente para o perfil Administrador.</div>`;
+}
+const VIEWS={balanco:vBalanco,monitoramento:vMonitoramento,avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>
