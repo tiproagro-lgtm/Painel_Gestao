@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
+import { auditoriaSql } from './auditoria.js';
 import { avisosSql } from './avisos.js';
 import { pastaSql } from './pasta.js';
 
@@ -46,6 +47,8 @@ const schemaSql = `
   ${pastaSql}
   -- 1.20.0: quadro de avisos e confirmações de leitura.
   ${avisosSql}
+  -- 1.21.0: monitoramento (acessos e atividades), consultado só pelo Administrador.
+  ${auditoriaSql}
   -- 1.18.0: senha temporária pedida em "Esqueci minha senha". A senha atual continua valendo até esta ser usada.
   CREATE TABLE IF NOT EXISTS password_recovery (uid TEXT PRIMARY KEY, secret TEXT NOT NULL, expires BIGINT NOT NULL);
   CREATE OR REPLACE FUNCTION painel_avisar() RETURNS trigger LANGUAGE plpgsql AS $$
