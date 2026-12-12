@@ -40,11 +40,11 @@ function packed(content, type) {
   }
   return entry;
 }
-const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'responsivo.css', 'manifest.webmanifest',
+const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'xlsx.js', 'responsivo.css', 'manifest.webmanifest',
   'favicon.png', 'logo-branca.png', 'slogan.png', 'icone-180.png', 'icone-192.png', 'icone-512.png'].map((name) =>
   ['/' + name, packed(readFileSync(resolve(root, 'public', name)), assetTypes[name.slice(name.lastIndexOf('.'))])]));
 // Os arquivos estáticos recebem a versão no endereço para poderem ficar em cache no navegador.
-const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js'];
+const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js', '/xlsx.js'];
 const html = packed(Buffer.from(versioned.reduce((page, path) =>
   page.replaceAll(`"${path}"`, `"${path}?v=${assets.get(path).hash}"`),
 readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8'))), 'text/html; charset=utf-8');

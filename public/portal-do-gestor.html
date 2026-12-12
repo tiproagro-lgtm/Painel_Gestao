@@ -926,7 +926,7 @@ function vProjeto(){
     <h3 style="margin-top:14px">Próximo marco</h3>${(()=>{const m=p.marcos.filter(m=>m.status!=='Concluído').sort((a,b)=>a.data.localeCompare(b.data))[0];return m?`<div>${esc(m.nome)}<div class="small ${m.data<HOJE?'pill-late':'muted'}">${br(m.data)}</div></div>`:'<div class="muted">—</div>'})()}</div></div>`;
   if(state.tab==='marcos')body=`<div class="card">${[...p.marcos].sort((a,b)=>a.data.localeCompare(b.data)).map(m=>`<div class="list-item"><input type="checkbox" ${m.status==='Concluído'?'checked':''} ${isMgr()?'':'disabled'} onchange="toggleMarco('${p.id}','${m.id}')"><div class="grow"><b style="${m.status==='Concluído'?'text-decoration:line-through;color:var(--muted)':''}">${esc(m.nome)}</b></div><span class="${m.status!=='Concluído'&&m.data<HOJE?'pill-late':'muted'} small">${br(m.data)}</span>${badge(m.status==='Concluído'?'Concluído':m.data<HOJE?'Atrasada':'Pendente',m.status==='Concluído'?'green':m.data<HOJE?'red':'gray')}${isMgr()?`<button class="btn sm danger" onclick="delMarco('${p.id}','${m.id}')">✕</button>`:''}</div>`).join('')||'<div class="empty">Nenhum marco cadastrado.</div>'}
     ${isMgr()?`<div class="linha-controles" style="margin-top:12px"><input id="mNome" placeholder="Nome do marco"><input id="mData" type="date" aria-label="Data do marco"><button class="btn pri" onclick="addMarco('${p.id}')">Adicionar</button></div>`:''}</div>`;
-  if(state.tab==='acoes')body=`<div style="display:flex;justify-content:flex-end;margin-bottom:10px">${canEdit()?`<button class="btn pri" onclick="abrirAcao(null,{origem:'Projeto',projetoId:'${p.id}'})">+ Nova ação no projeto</button>`:''}</div>${tabelaAcoes(as)}`;
+  if(state.tab==='acoes')body=`<div class="linha-controles proj-acoes-barra" style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" onclick="exportarAcoesProjeto('${p.id}')" ${as.length?'':'disabled'} title="Baixar as ações deste projeto em planilha do Excel (.xlsx)">⬇️ Exportar Excel</button>${canEdit()?`<button class="btn pri" onclick="abrirAcao(null,{origem:'Projeto',projetoId:'${p.id}'})">+ Nova ação no projeto</button>`:''}</div>${tabelaAcoes(as)}`;
   if(state.tab==='reunioes')body=`<div style="display:flex;justify-content:flex-end;margin-bottom:10px">${canEdit()?`<button class="btn pri" onclick="formReuniao(null,'${p.id}')">+ Agendar reunião</button>`:''}</div>${tabelaReunioes(rs)}`;
   if(state.tab==='anexos')body=`<div class="card">${p.anexos.map((x,i)=>`<div class="list-item"><span>📎</span><div class="grow"><b>${fileName(x)}</b><div class="small muted">${esc(x.tam)} · ${esc(x.data)}</div></div>${isMgr()?`<button class="btn sm danger" onclick="delAnexo('${p.id}',${i})">✕</button>`:''}</div>`).join('')||'<div class="empty">Nenhum anexo.</div>'}
     ${canEdit()?`<label class="btn" style="margin-top:12px">📎 Anexar arquivo<input type="file" hidden onchange="addAnexo('${p.id}',this)"></label><div class="small muted" style="margin-top:6px">Até 5 MB por arquivo.</div>`:''}</div>`;
@@ -1142,6 +1142,22 @@ function exportarExcel(){const as=acoesFiltradas();const head=['O quê','Por qu�
   const rows=as.map(a=>[a.oque,a.porque,a.onde,br(a.quando),U(a.quem).nome,a.como,a.quanto,a.origem,PJ(a.projetoId)?.nome||'',RE(a.reuniaoId)?.titulo||'',RE(a.reuniaoId)?.tipo||'',stA(a),a.prioridade,a.pct,CK(a).length?`${ckFeitas(a)}/${CK(a).length}`:'']);
   const csv='﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n');
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`plano-de-acao-${HOJE}.csv`;l.click();toast('Planilha exportada (abre no Excel)')}
+// Exporta as ações de um projeto em planilha .xlsx de verdade (public/xlsx.js).
+function exportarAcoesProjeto(pid){const p=PJ(pid);if(!p)return;
+  const as=db.acoes.filter(a=>a.projetoId===p.id);if(!as.length)return toast('Este projeto ainda não tem ações');
+  if(!window.Xlsx)return toast('Não foi possível gerar a planilha. Recarregue a página e tente de novo.');
+  const colunas=[{nome:'O quê',largura:42},{nome:'Por quê',largura:32},{nome:'Onde',largura:18},{nome:'Como',largura:32},{nome:'Quem',largura:26},
+    {nome:'Quando (prazo)',largura:15,tipo:'data'},{nome:'Prazo original',largura:13,tipo:'data'},{nome:'Reprogramações',largura:15,tipo:'numero'},
+    {nome:'Status',largura:14,tipo:'status'},{nome:'Prioridade',largura:11,tipo:'centro'},{nome:'% conclusão',largura:12,tipo:'pct'},
+    {nome:'Quanto custa',largura:15},{nome:'Origem',largura:22},{nome:'Checklist',largura:11,tipo:'centro'},{nome:'Comentários',largura:13,tipo:'numero'},
+    {nome:'Criada em',largura:12,tipo:'data'},{nome:'Criada por',largura:24}];
+  const origem=a=>{const m=a.metaId&&db.metas?.find?.(x=>x.id===a.metaId);if(m)return 'Meta: '+m.nome;if(a.origem==='Reunião'&&a.reuniaoId)return 'Reunião: '+(RE(a.reuniaoId)?.titulo||'');return a.origem||''};
+  const linhas=as.map(a=>{const rp=a.reprogramacoes||[];return [a.oque,a.porque,a.onde,a.como,a.quem?U(a.quem).nome:'',a.quando,rp.length?rp[0].de:a.quando,rp.length,
+    stA(a),a.prioridade,a.pct,a.quanto,origem(a),CK(a).length?`${ckFeitas(a)}/${CK(a).length}`:'',(a.comentarios||[]).length,a.criadaEm||'',a.criadoPor?U(a.criadoPor).nome:'']});
+  const concl=as.filter(a=>a.status==='Concluída').length,atras=as.filter(a=>stA(a)==='Atrasada').length;
+  const blob=Xlsx.gerar({aba:'Ações',titulo:`Ações do projeto: ${p.nome}`,
+    subtitulo:`Emitido em ${agora()} por ${ME().nome} · ${as.length} ${as.length===1?'ação':'ações'} · ${concl} concluída(s) · ${atras} atrasada(s) · progresso ${progresso(p)}%`,colunas,linhas});
+  Xlsx.baixar(blob,`acoes-${Xlsx.nomeArquivo(p.nome)||'projeto'}-${hojeLocal()}.xlsx`);toast('Planilha do Excel baixada')}
 function imprimirAcoes(){const as=acoesFiltradas();document.getElementById('printArea').innerHTML=`<h1>Plano de Ação 5W2H</h1><p>Emitido em ${agora()} · ${as.length} ações</p><table style="border-collapse:collapse;width:100%"><tr><th>O quê</th><th>Por quê</th><th>Onde</th><th>Quando</th><th>Quem</th><th>Como</th><th>Quanto</th><th>Origem</th><th>Status</th><th>%</th></tr>${as.map(a=>`<tr><td>${esc(a.oque)}</td><td>${esc(a.porque)}</td><td>${esc(a.onde)}</td><td>${br(a.quando)}</td><td>${esc(U(a.quem).nome)}</td><td>${esc(a.como)}</td><td>${esc(a.quanto)}</td><td>${a.origem}</td><td>${stA(a)}</td><td>${a.pct}</td></tr>`).join('')}</table>`;
   document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),500)}
 
@@ -2509,6 +2525,7 @@ function vBalanco(){
 }
 const VIEWS={balanco:vBalanco,monitoramento:vMonitoramento,avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
+<script src="/xlsx.js"></script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>
 </body>
