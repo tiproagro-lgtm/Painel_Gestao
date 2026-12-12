@@ -9,6 +9,7 @@ import { databaseSchema, openDatabase } from './db.js';
 import { demoAvisos, demoDepartments, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { accessMail } from './access-mail.js';
+import { auditoria, contexto, diferencas, origem } from './auditoria.js';
 import { quadroDeAvisos } from './avisos.js';
 import { captcha } from './captcha.js';
 import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
@@ -84,6 +85,7 @@ const db = await openDatabase({ schema: databaseSchema(demo), max: process.argv.
 const transaction = (work) => db.transaction(work);
 const pasta = pastaSegura(db);
 const avisos = quadroDeAvisos(db);
+const audit = auditoria(db);
 const today = () => goalDate.format(new Date());
 
 function hashPassword(password, salt = randomBytes(18).toString('hex')) {
@@ -147,6 +149,7 @@ async function initialize() {
   await db.run('INSERT INTO workspace (id, mode, revision, data) VALUES (1, ?, 0, ?)', mode, JSON.stringify(initial));
   for (const user of initial.users) await setCredential(user.id, password, !demo);
   if (demo) await avisos.exemplo(demoAvisos(initial));
+  if (demo) await audit.exemplo(initial);
   return demo ? null : { email: admin.email, generatedPassword: process.env.ADMIN_PASSWORD ? null : password };
 }
 
@@ -162,6 +165,8 @@ if (process.argv.includes('--recover-admin')) {
     await setCredential(admin.id, temporary, true);
     await revoke(admin.id);
     await logAccess(admin, true, 'senha redefinida no servidor');
+    await audit.registrar(null, { categoria: 'usuarios', acao: 'Redefiniu a senha no servidor', alvo: admin.nome, alvoTipo: 'usuario',
+      alvoId: admin.id, detalhe: 'Comando --recover-admin' });
     return temporary;
   });
   await db.close();
@@ -290,6 +295,10 @@ async function login(req, body) {
         if (failed >= maxAttempts) await revoke(user.id);
       }
       await logAccess(user || { email }, false, 'tentativa de login recusada');
+      const motivo = !user ? 'e-mail não cadastrado' : !auth || !user.ativo ? 'usuário inativo'
+        : auth.blocked ? 'usuário bloqueado' : auth.failed + 1 >= maxAttempts ? 'senha incorreta: acesso bloqueado após 5 tentativas'
+          : `senha incorreta (${auth.failed + 1}ª tentativa)`;
+      await audit.registrar(user || { email }, { categoria: 'acesso', acao: 'Login recusado', ok: false, detalhe: `${email}: ${motivo}` });
       return null;
     }
     if (recovered) {
@@ -305,6 +314,8 @@ async function login(req, body) {
     await db.run('DELETE FROM sessions WHERE token = ?', sessionKey(req));
     const sessionCookie = await createSession(user, body.remember === true);
     await logAccess(user, true, auth.change_required ? 'primeiro acesso' : 'login');
+    await audit.registrar(user, { categoria: 'acesso', acao: recovered ? 'Entrou com senha de recuperação'
+      : auth.change_required ? 'Primeiro acesso' : 'Entrou no sistema', detalhe: body.remember === true ? 'Manter conectado por 30 dias' : '' });
     const payload = auth.change_required ? { pending: { id: user.id, nome: user.nome } }
       : await publicState({ user, state, revision: snapshot.revision });
     return { payload, sessionCookie };
@@ -346,6 +357,7 @@ async function forgotPassword(req, body) {
       ON CONFLICT(uid) DO UPDATE SET secret = excluded.secret, expires = excluded.expires`,
     user.id, hashPassword(password), Date.now() + recoveryWindow);
     await logAccess(user, true, 'recuperação de senha solicitada');
+    await audit.registrar(user, { categoria: 'acesso', acao: 'Pediu recuperação de senha', detalhe: 'Esqueci minha senha' });
     return { user, password };
   });
 }
@@ -363,6 +375,7 @@ function changePassword(req, body) {
     await setCredential(user.id, body.password, false);
     await revoke(user.id);
     await logAccess(user, true, 'senha alterada');
+    await audit.registrar(user, { categoria: 'acesso', acao: auth.change_required ? 'Criou a senha pessoal' : 'Alterou a própria senha' });
     return { payload: await publicState(current), sessionCookie: await createSession(user, current.remember) };
   });
 }
@@ -423,6 +436,13 @@ function saveState(req, body) {
     if (revision !== current.revision) throw new HttpError(409, 'Os dados mudaram em outra sessão. O painel foi atualizado. Repita a alteração.');
     authorizeState(current.state, data, current.user, goalDate.format(new Date()));
     await saveAttachments(current.state, data, body.upload);
+    // 1.21.0: um registro de monitoramento por item criado, alterado ou excluído nesta gravação.
+    const eventos = diferencas(current.state, data);
+    for (const evento of eventos.slice(0, 200)) await audit.registrar(current.user, evento);
+    if (eventos.length > 200) {
+      await audit.registrar(current.user, { categoria: eventos[200].categoria, acao: 'Alterou vários itens',
+        detalhe: `Mais ${eventos.length - 200} alteração(ões) na mesma gravação` });
+    }
     const previous = new Map(current.state.users.map((user) => [user.id, user]));
     const credentials = [];
     for (const user of data.users) {
@@ -477,12 +497,15 @@ function manageUser(req, body, operation) {
       await setCredential(user.id, password, true);
       await revoke(user.id);
       await logAccess(user, true, `senha redefinida por ${current.user.nome}`);
+      await audit.registrar(current.user, { categoria: 'usuarios', acao: 'Redefiniu a senha', alvo: user.nome, alvoTipo: 'usuario', alvoId: user.id });
       current.reset = user;
     } else {
       const blocked = !(await credential(user.id)).blocked;
       await db.run('UPDATE credentials SET blocked = ?, failed = 0 WHERE uid = ?', Number(blocked), user.id);
       if (blocked) await revoke(user.id);
       await logAccess(user, true, `${blocked ? 'bloqueado' : 'desbloqueado'} por ${current.user.nome}`);
+      await audit.registrar(current.user, { categoria: 'usuarios', acao: blocked ? 'Bloqueou usuário' : 'Desbloqueou usuário',
+        alvo: user.nome, alvoTipo: 'usuario', alvoId: user.id });
     }
     return { ...await publicState(current), password, reset: current.reset };
   });
@@ -522,6 +545,9 @@ async function mailCredentials(req, user, password, kind) {
       ? (status === 'enviado' ? 'senha de recuperação enviada por e-mail' : 'falha no envio da senha de recuperação por e-mail')
       : (status === 'enviado' ? 'credenciais enviadas por e-mail' : 'falha no envio das credenciais por e-mail');
     await logAccess(user, status === 'enviado', detail).catch(() => {});
+    await audit.registrar(null, { categoria: 'acesso', ok: status === 'enviado', alvo: user.nome, alvoTipo: 'usuario', alvoId: user.id,
+      acao: status === 'enviado' ? 'Enviou e-mail de acesso' : 'Falha no envio de e-mail de acesso',
+      detalhe: `${kind === 'recuperacao' ? 'Senha de recuperação' : kind === 'redefinida' ? 'Senha redefinida' : 'Credenciais de primeiro acesso'} para ${user.email}` }).catch(() => {});
   }
   return status;
 }
@@ -588,7 +614,30 @@ setInterval(() => {
     .finally(() => { ticking = false; });
 }, 500).unref();
 
-const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, async (req, res) => {
+// Quem está com o painel aberto agora: as sessões com a atualização ao vivo conectada.
+async function conectados() {
+  const tokens = [...new Set(streams.values())];
+  if (!tokens.length) return [];
+  const rows = await db.all('SELECT token, uid FROM sessions WHERE token = ANY(?) AND expires > ?', tokens, Date.now());
+  const abas = new Map();
+  for (const key of streams.values()) {
+    const uid = rows.find((row) => row.token === key)?.uid;
+    if (uid) abas.set(uid, (abas.get(uid) || 0) + 1);
+  }
+  return [...abas].map(([uid, total]) => ({ uid, abas: total }));
+}
+
+// Projeto ou ação a que pertence um anexo, para o registro de download.
+function dono(state, id) {
+  const projeto = state.projetos.find((row) => row.anexos.some((file) => file.arquivoId === id));
+  if (projeto) return { alvoTipo: 'projeto', alvoId: projeto.id, detalhe: `Anexo do projeto ${projeto.nome}` };
+  const acao = state.acoes.find((row) => row.evidencias.some((file) => file.arquivoId === id));
+  return acao ? { alvoTipo: 'acao', alvoId: acao.id, detalhe: `Evidência da ação ${acao.oque}` } : {};
+}
+
+const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (req, res) => contexto.run(origem(req), () => atender(req, res)));
+
+async function atender(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -627,7 +676,9 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
         const current = await session(req);
         const id = path.split('/').at(-1);
         if (!canReadAttachment(current.state, current.user, id)) return null;
-        return db.get('SELECT name, content FROM attachments WHERE id = ?', id);
+        const stored = await db.get('SELECT name, content FROM attachments WHERE id = ?', id);
+        if (stored) await audit.registrar(current.user, { categoria: 'arquivos', acao: 'Baixou arquivo', alvo: stored.name, ...dono(current.state, id) });
+        return stored;
       });
       if (!file) throw new HttpError(404, 'Arquivo não encontrado.');
       const encodedName = encodeURIComponent(file.name.toWellFormed()).replace(/['()*]/g, (char) => '%' + char.charCodeAt(0).toString(16));
@@ -649,6 +700,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
         try { current = await session(req, true); }
         catch (error) { if (error.status !== 401) throw error; }
         if (current) await logAccess(current.user, true, 'logout');
+        if (current) await audit.registrar(current.user, { categoria: 'acesso', acao: 'Saiu do sistema' });
         await db.run('DELETE FROM sessions WHERE token = ?', sessionKey(req));
       });
       return json(res, 200, {}, cookie('', 0));
@@ -675,6 +727,9 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       return json(res, 200, await transaction(async () => {
         const current = await session(req);
         await invitations.resend({ ...current, state: visibleState(current.state, current.user) }, body.id);
+        const reuniao = current.state.reunioes.find((item) => item.id === body.id);
+        await audit.registrar(current.user, { categoria: 'reunioes', acao: 'Reenviou convite da reunião', alvo: reuniao?.titulo,
+          alvoTipo: 'reuniao', alvoId: reuniao?.id });
         return publicState(current);
       }));
     }
@@ -689,10 +744,23 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
       return json(res, 200, await transaction(async () => {
         const current = await session(req);
         const operation = path.split('/').at(-1);
+        const antes = operation === 'excluir' && typeof body.id === 'string' && await db.get('SELECT dados FROM avisos WHERE id = ?', body.id);
         const id = operation === 'salvar' ? await avisos.salvar(current.state, current.user, body.aviso)
           : operation === 'excluir' ? await avisos.excluir(current.user, body.id)
             : await avisos.marcarLido(current.state, current.user, body.id, today());
+        if (operation !== 'lido') {
+          const titulo = operation === 'excluir' ? (antes ? JSON.parse(antes.dados).titulo : '') : body.aviso.titulo;
+          await audit.registrar(current.user, { categoria: 'avisos', alvo: titulo, alvoTipo: 'aviso', alvoId: operation === 'excluir' ? '' : id,
+            acao: operation === 'excluir' ? 'Excluiu aviso' : body.aviso.id === undefined ? 'Publicou aviso' : 'Editou aviso' });
+        }
         return { id, avisos: await avisos.listar(current.state, current.user, today()) };
+      }));
+    }
+    if (route === 'POST /api/auditoria') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        if (current.user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
+        return audit.consultar(current.state, body, await conectados());
       }));
     }
     if (route === 'POST /api/users/reset-password' || route === 'POST /api/users/toggle-block') {
@@ -703,7 +771,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {
         if ((await session(req)).user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
-        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM avisos_leitura; DELETE FROM avisos; DELETE FROM workspace');
+        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM avisos_leitura; DELETE FROM avisos; DELETE FROM auditoria; DELETE FROM workspace');
         await initialize();
       });
       return json(res, 200, { demoUsers }, cookie('', 0));
@@ -716,7 +784,7 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, 
         ...(error.captcha ? { captcha: true } : {}) });
     }
   }
-});
+}
 
 server.listen(port, host, () => {
   invitations.start();

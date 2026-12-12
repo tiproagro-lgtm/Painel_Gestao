@@ -448,6 +448,21 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
   .ps-notas{grid-template-columns:1fr}
 }
 .cnt-tab{display:inline-block;background:var(--red);color:var(--panel);border-radius:10px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;margin-left:2px}
+/* 1.21.0: Monitoramento */
+.mon-filtros input[type=search]{flex:1 1 220px}
+.mon-paineis .card{min-width:0}
+.mon-online{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-s);flex:none}
+.mon-dias{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:6px}
+.mon-dia{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.mon-dia>span{font-size:10px;color:var(--muted);white-space:nowrap}
+.mon-barra{width:100%;max-width:26px;background:color-mix(in srgb,var(--brand) 32%,transparent);border-radius:4px 4px 0 0;display:flex;align-items:flex-end;overflow:hidden}
+.mon-dia:hover .mon-barra{background:color-mix(in srgb,var(--brand) 48%,transparent)}
+.mon-barra-ac{display:block;width:100%;background:var(--brand)}
+.mon-legenda{display:flex;align-items:center;gap:6px;margin-top:8px}.mon-sw{display:inline-block;width:10px;height:10px;border-radius:2px;background:color-mix(in srgb,var(--brand) 32%,transparent)}.mon-sw.ac{background:var(--brand)}
+.mon-tit{display:flex;align-items:center;gap:8px;padding:14px 16px 6px}
+.tabela-monitoramento .mon-det{max-width:360px;overflow-wrap:anywhere}
+.tabela-monitoramento tr.mon-falha td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.mon-pag{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px}
 </style>
 <link rel="stylesheet" href="/responsivo.css">
 </head>
@@ -752,7 +767,7 @@ function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
-    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
+    [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários'],['monitoramento','🖥️','Monitoramento']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
     `<div class="foot">Dados salvos no servidor${demoUsers.length&&ME().perfil==='Administrador'?'<br><a onclick="resetar()">Restaurar dados de exemplo</a>':''}</div>`;
 }
 function renderWho(){
@@ -1916,7 +1931,7 @@ function vUsuarios(){
   <div class="grid g2" style="margin-top:16px">
    <div class="card"><h3>O que cada perfil pode fazer</h3><div class="tbl"><table class="small tabela-permissoes" data-cards><thead><tr><th>Permissão</th><th>Admin</th><th>Gestor</th><th>Membro</th><th>Leitor</th></tr></thead><tbody>
     ${[['Ver dashboard, projetos e reuniões','✔','✔','só com vínculo','✔'],['Criar e editar projetos e reuniões','✔','✔','—','—'],['Criar ações','✔','✔','✔','—'],['Editar qualquer ação','✔','✔','só as suas','—'],['Cadastrar equipe e gestores','✔','✔','—','—'],['Gerenciar usuários, senhas e bloqueios','✔','—','—','—']].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td style="text-align:center" class="${c==='✔'?'perm-sim':c==='—'?'perm-nao':'perm-parcial'}">${c==='—'?'<span aria-label="Não">—</span>':c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
-   <div class="card"><h3>Registro de acessos</h3>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
+   <div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">Registro de acessos</h3><a class="small" onclick="go('monitoramento')">ver monitoramento completo</a></div>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
 /* ===================== Modal e diversos ===================== */
 function abrirModal(t,b,f){document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
 function fecharModal(){document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
@@ -2234,7 +2249,88 @@ function avDashboard(){
   return `<div class="card av-dash"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">📢 Quadro de avisos${n?` <span class="cnt-tab">${n} novo${n>1?'s':''}</span>`:''}</h2><a class="small" onclick="go('avisos')">ver todos</a></div>
     ${l.map(a=>`<div class="list-item av-dash-it" style="cursor:pointer" onclick="irAviso('${a.id}')"><span class="av-dash-ic" aria-hidden="true">${a.fixado?'📌':IMPORT[a.importancia][2]}</span><div class="grow"><div class="trunc" style="font-weight:600">${esc(a.titulo)}</div><div class="small muted trunc">${esc(NC(a.autor))} · ${avData(a.criado)}</div></div>${a.importancia!=='normal'?badge(IMPORT[a.importancia][0],IMPORT[a.importancia][1]):''}${a.lido?'':badge('Novo','blue')}</div>`).join('')}</div>`;
 }
-const VIEWS={avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
+/* ===================== Monitoramento (1.21.0, só Administrador) ===================== */
+const MON_CAT={acesso:['🔑','Acessos','blue'],usuarios:['🔐','Usuários','purple'],projetos:['📁','Projetos','green'],reunioes:['🗓️','Reuniões','blue'],acoes:['✅','Planos de ação','green'],metas:['🎯','Metas','amber'],estrutura:['🗂️','Áreas e departamentos','gray'],avisos:['📢','Avisos','amber'],arquivos:['📎','Arquivos','gray']};
+const MON_PER=[['hoje','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['tudo','Todo o histórico'],['custom','Personalizado…']];
+const monFiltroPadrao=()=>({per:'7',de:'',ate:'',uid:'',categoria:'',resultado:'',q:'',pagina:0});
+let monDados=null,monChave='',monCarregando=false,monEm=0,monErro='';
+const monData=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+const monHora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+function monInicioDia(d){const x=new Date(d);x.setHours(0,0,0,0);return x.getTime()}
+function monPeriodo(f){
+  const hoje=monInicioDia(Date.now()),dia=86400000;
+  if(f.per==='tudo')return {};
+  if(f.per==='custom'){const r={};if(f.de)r.desde=monInicioDia(f.de+'T00:00');if(f.ate)r.ate=monInicioDia(f.ate+'T00:00')+dia;return r}
+  const n=f.per==='hoje'?1:Number(f.per);return {desde:hoje-(n-1)*dia};
+}
+function monConsulta(f,extra){return {...monPeriodo(f),...(f.uid?{uid:f.uid}:{}),...(f.categoria?{categoria:f.categoria}:{}),...(f.resultado?{resultado:f.resultado}:{}),...(f.q.trim()?{q:f.q.trim()}:{}),pagina:f.pagina,...extra}}
+async function monCarregar(silencioso){
+  const f=state.mon,chave=JSON.stringify(monConsulta(f));
+  monCarregando=true;monChave=chave;if(!silencioso)monErro='';
+  try{const r=await api('/api/auditoria',monConsulta(f));if(monChave===chave){monDados=r;monEm=Date.now();monErro=''}}
+  catch(e){if(e.status===401){usarSessao({});render();return}monErro=e.message}
+  finally{monCarregando=false}
+  if(state.view!=='monitoramento')return;
+  const el=document.activeElement;
+  if(el?.matches('#view .mon-filtros input[type=search]'))rerenderKeep(el);else if(!editando())render();
+}
+function monFiltrar(campo,valor){state.mon[campo]=valor;if(campo!=='pagina')state.mon.pagina=0;render()}
+function monPessoa(uid){state.mon.uid=uid;state.mon.pagina=0;render();window.scrollTo(0,document.getElementById('mon-registros')?.offsetTop-80||0)}
+function monNome(r){return r.uid&&db.users.some(u=>u.id===r.uid)?NC(r.uid):r.nome}
+function monAvatar(r){if(r.uid&&db.users.some(u=>u.id===r.uid))return av(r.uid);return `<span class="av" style="background:var(--visual-muted)" title="${esc(r.nome)}">${r.uid?esc(r.nome.slice(0,1)):'⚙'}</span>`}
+function monAlvo(r){
+  if(!r.alvo)return '';
+  const t=esc(r.alvo),id=r.alvoId;
+  const link=r.alvoTipo==='projeto'&&PJ(id)?`go('projeto','${id}')`:r.alvoTipo==='reuniao'&&RE(id)?`go('reuniao','${id}')`:r.alvoTipo==='acao'&&db.acoes.some(a=>a.id===id)?`abrirAcao('${id}')`:r.alvoTipo==='meta'&&MT(id)?`abrirIndicador('${id}')`:r.alvoTipo==='usuario'&&db.users.some(u=>u.id===id)?`monPessoa('${id}')`:r.alvoTipo==='aviso'&&AVI(id)?`irAviso('${id}')`:'';
+  return link?`<a onclick="${link}">${t}</a>`:`<span>${t}</span>`;
+}
+async function monExportar(){
+  await conta(async()=>{
+    const r=await api('/api/auditoria',monConsulta(state.mon,{exportar:true}));
+    const head=['Data e hora','Pessoa','E-mail / login','Tipo','O que fez','Item','Detalhes','Resultado','IP','Dispositivo'];
+    const rows=r.itens.map(x=>[monData(x.quando),x.uid&&U(x.uid).id?U(x.uid).nome:x.nome,x.uid&&U(x.uid).id?U(x.uid).email:'',MON_CAT[x.categoria]?.[1]||x.categoria,x.acao,x.alvo,x.detalhe,x.ok?'OK':'Falha',x.ip,x.dispositivo]);
+    const csv='﻿'+[head,...rows].map(l=>l.map(csvCell).join(';')).join('\r\n');
+    const b=new Blob([csv],{type:'text/csv;charset=utf-8'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`monitoramento-${hojeLocal()}.csv`;l.click();
+    toast(r.itens.length>=r.limite?`Planilha exportada com os ${r.limite} registros mais recentes. Use os filtros para o restante.`:`Planilha exportada com ${r.itens.length} registro(s).`);
+  });
+}
+function vMonitoramento(){
+  if(ME().perfil!=='Administrador')return `<div class="card empty">🔒 Acesso restrito ao perfil Administrador.</div>`;
+  const f=state.mon||(state.mon=monFiltroPadrao());
+  const chave=JSON.stringify(monConsulta(f));
+  if(!monCarregando&&(chave!==monChave||Date.now()-monEm>20000))setTimeout(()=>monCarregar(chave===monChave),0);
+  const d=chave===monChave?monDados:null,R=d?.resumo||{};
+  const kpi=(l,v,c,t)=>`<div class="card kpi ${c||''}"><div class="l">${l}</div><div class="v">${d?Number(v||0).toLocaleString('pt-BR'):'…'}</div>${t?`<div class="small muted">${t}</div>`:''}</div>`;
+  const pessoas=db.users.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const maxDia=Math.max(1,...(d?.dias||[]).map(x=>x.total));
+  const total=Number(R.total||0),pag=d?.pagina||0,pp=d?.porPagina||30;
+  return `<div class="head"><div class="grow"><div class="crumb">Administração</div><h1>🖥️ Monitoramento</h1><div class="muted">Acessos e atividades das pessoas no sistema</div></div>
+    <button class="btn" onclick="monCarregar()" ${monCarregando?'disabled':''}>↻ Atualizar</button><button class="btn" onclick="monExportar()">⬇ Exportar planilha</button></div>
+  <div class="filters mon-filtros">
+    <select aria-label="Período" onchange="monFiltrar('per',this.value)">${MON_PER.map(([k,t])=>`<option value="${k}" ${f.per===k?'selected':''}>${t}</option>`).join('')}</select>
+    ${f.per==='custom'?`<input type="date" aria-label="De" value="${f.de}" onchange="monFiltrar('de',this.value)"><input type="date" aria-label="Até" value="${f.ate}" onchange="monFiltrar('ate',this.value)">`:''}
+    <select aria-label="Pessoa" onchange="monFiltrar('uid',this.value)"><option value="">Todas as pessoas</option>${pessoas.map(u=>`<option value="${u.id}" ${f.uid===u.id?'selected':''}>${esc(u.nome)}${u.ativo===false?' (inativo)':''}</option>`).join('')}<option value="-" ${f.uid==='-'?'selected':''}>Sistema e e-mails não cadastrados</option></select>
+    <select aria-label="Tipo de registro" onchange="monFiltrar('categoria',this.value)"><option value="">Todos os tipos</option>${Object.entries(MON_CAT).map(([k,[i,t]])=>`<option value="${k}" ${f.categoria===k?'selected':''}>${i} ${t}</option>`).join('')}</select>
+    <select aria-label="Resultado" onchange="monFiltrar('resultado',this.value)"><option value="">Sucessos e falhas</option><option value="falhas" ${f.resultado==='falhas'?'selected':''}>Só falhas e recusas</option></select>
+    <input type="search" aria-label="Buscar nos registros" placeholder="Buscar pessoa, item, detalhe ou IP…" value="${esc(f.q)}" oninput="state.mon.q=this.value;state.mon.pagina=0;agendarFiltro(this)">
+    ${JSON.stringify(f)!==JSON.stringify(monFiltroPadrao())?`<button class="btn sm" onclick="state.mon=monFiltroPadrao();render()">Limpar filtros</button>`:''}
+  </div>
+  ${monErro?`<div class="card" style="border-left:4px solid var(--red);margin-bottom:12px">⚠️ ${esc(monErro)} <a onclick="monCarregar()">Tentar novamente</a></div>`:''}
+  <div class="grid g4" style="margin-bottom:16px">${kpi('Acessos',R.logins,'green',d?`${R.pessoas||0} pessoa(s) diferentes`:'')}${kpi('Itens criados',R.criados,'','projetos, ações, reuniões…')}${kpi('Edições',R.editados,'amber',`${R.excluidos||0} exclusão(ões)`)}${kpi('Falhas e recusas',R.falhas,'red','logins recusados, e-mails não enviados')}</div>
+  <div class="grid g3 mon-paineis" style="margin-bottom:16px">
+    <div class="card"><h3>🟢 Conectados agora</h3>${d?(d.conectados.length?d.conectados.map(c=>`<div class="list-item">${av(c.uid)}<div class="grow"><a style="font-weight:600;color:var(--ink)" onclick="monPessoa('${c.uid}')">${esc(NC(c.uid))}</a><div class="small muted">${esc(U(c.uid).perfil||'')}${c.abas>1?` · ${c.abas} abas abertas`:''}</div></div><span class="mon-online" aria-label="on-line"></span></div>`).join(''):'<div class="muted small">Ninguém com o painel aberto agora.</div>'):'<div class="muted small">Carregando…</div>'}<div class="small muted" style="margin-top:8px">Pessoas com o painel aberto no navegador neste momento.</div></div>
+    <div class="card"><h3>🏅 Mais ativos no período</h3>${d?(d.pessoas.length?d.pessoas.map(p=>`<div class="list-item">${monAvatar(p)}<div class="grow trunc"><a style="font-weight:600;color:var(--ink)" onclick="monPessoa('${p.uid}')">${esc(monNome(p))}</a><div class="small muted">${p.atividades} atividade(s) · último registro ${monData(p.ultimo)}</div></div><b>${p.total}</b></div>`).join(''):'<div class="muted small">Sem registros no período.</div>'):'<div class="muted small">Carregando…</div>'}</div>
+    <div class="card"><h3>📊 Registros por dia</h3>${d?(d.dias.length?`<div class="mon-dias">${d.dias.map(x=>`<div class="mon-dia" title="${x.dia.split('-').reverse().join('/')}: ${x.total} registro(s), ${x.acessos} de acesso"><div class="mon-barra" style="height:${Math.max(4,Math.round(x.total/maxDia*100))}%"><span class="mon-barra-ac" style="height:${Math.round(x.acessos/Math.max(1,x.total)*100)}%"></span></div><span>${x.dia.slice(8)}/${x.dia.slice(5,7)}</span></div>`).join('')}</div><div class="small muted mon-legenda"><span class="mon-sw ac"></span>acessos <span class="mon-sw"></span>atividades</div>`:'<div class="muted small">Sem registros no período.</div>'):'<div class="muted small">Carregando…</div>'}</div>
+  </div>
+  <div class="card tbl" id="mon-registros"><div class="mon-tit"><h3 style="margin:0;flex:1">Registros${d?` <span class="small muted" style="font-weight:400">(${total.toLocaleString('pt-BR')})</span>`:''}</h3>${monCarregando?'<span class="small muted">Atualizando…</span>':monEm?`<span class="small muted">Atualizado às ${monHora(monEm)}</span>`:''}</div>
+  <table class="tabela-monitoramento" data-cards><thead><tr><th>Data e hora</th><th>Pessoa</th><th>Tipo</th><th>O que fez</th><th>Detalhes</th><th>Origem</th></tr></thead><tbody>
+  ${d?(d.itens.map(r=>{const [i,t,c]=MON_CAT[r.categoria]||['•',r.categoria,'gray'];return `<tr class="${r.ok?'':'mon-falha'}"><td class="small" style="white-space:nowrap">${monData(r.quando)}</td><td><span class="who">${monAvatar(r)}<span>${r.uid?`<a style="font-weight:600;color:var(--ink)" onclick="monPessoa('${r.uid}')">${esc(monNome(r))}</a>`:`<b>${esc(r.nome)}</b>`}</span></span></td><td>${badge(i+' '+t,c)}</td><td>${r.ok?'':'⛔ '}<b>${esc(r.acao)}</b>${r.alvo?`<div class="small">${monAlvo(r)}</div>`:''}</td><td class="small mon-det">${esc(abreviarNomesTexto(r.detalhe))||'<span class="muted">—</span>'}</td><td class="small muted">${esc(r.ip||'—')}${r.dispositivo?`<div>${esc(r.dispositivo)}</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Nenhum registro com estes filtros.</td></tr>'):'<tr><td colspan="6" class="empty">Carregando registros…</td></tr>'}
+  </tbody></table>
+  ${total>pp?`<div class="mon-pag"><button class="btn sm" ${pag?'':'disabled'} onclick="monFiltrar('pagina',${pag-1})">← Mais recentes</button><span class="small muted">${(pag*pp+1).toLocaleString('pt-BR')}–${Math.min(total,(pag+1)*pp).toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}</span><button class="btn sm" ${(pag+1)*pp<total?'':'disabled'} onclick="monFiltrar('pagina',${pag+1})">Mais antigos →</button></div>`:''}
+  </div>
+  <div class="small muted" style="margin-top:10px">Os registros ficam guardados por 400 dias. Conteúdo da Pasta Segura não é registrado. Visível somente para o perfil Administrador.</div>`;
+}
+const VIEWS={monitoramento:vMonitoramento,avisos:vAvisos,pasta:vPasta,dashboard:vDashboard,projetos:vProjetos,projeto:vProjeto,reunioes:vReunioes,reuniao:vReuniao,acoes:vAcoes,minhas:vMinhas,equipe:vEquipe,departamentos:vDepartamentos,departamento:vDepartamento,estrutura:vEstrutura,usuarios:vUsuarios,calendario:vCalendario,busca:vBusca,metas:()=>vMetas()};
 </script>
 <script src="/responsivo.js"></script>
 <script type="module" src="/metas.js"></script>

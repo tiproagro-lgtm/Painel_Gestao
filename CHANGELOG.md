@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.21.0 · não publicada
+
+- Nova aba **🖥️ Monitoramento** no menu Administração, logo abaixo de Usuários. Ela aparece e funciona **só para o perfil Administrador**: os demais perfis não veem o item no menu e a API (`POST /api/auditoria`) responde "Acesso restrito à administração".
+- Registra os **acessos**: entrada no sistema, primeiro acesso, saída, login recusado (com o motivo: senha incorreta e qual tentativa, e-mail não cadastrado, usuário bloqueado ou inativo), troca de senha, pedido de recuperação e envio (ou falha) dos e-mails de acesso.
+- Registra as **atividades**: quem criou, editou ou excluiu projetos, reuniões, ações, indicadores, usuários, departamentos, áreas e avisos. O detalhe mostra o que mudou, por exemplo "Status: Em andamento → Concluída", "Prazo reprogramado de 10/12 para 20/12", "Equipe: + Ana R.", o texto do comentário ou o mês do resultado lançado. Também registra bloqueios e redefinições de senha feitos pelo administrador, reenvio de convite e download de anexos.
+- Cada registro guarda data e hora, pessoa, IP e dispositivo (computador ou celular, navegador e sistema). Atrás do proxy reverso o IP vem do cabeçalho `X-Real-IP` do traefik.
+- A tela mostra os totais do período (acessos e pessoas diferentes, itens criados, edições e exclusões, falhas e recusas), **quem está conectado agora**, as pessoas mais ativas e um gráfico de registros por dia.
+- Filtros por período (hoje, 7, 30 ou 90 dias, todo o histórico ou datas personalizadas), pessoa, tipo de registro, só falhas, e busca por pessoa, item, detalhe ou IP. Clicar numa pessoa filtra os registros dela; clicar no item abre o projeto, a reunião, a ação ou o indicador.
+- Botão **Exportar planilha** (CSV para o Excel, até 20 mil registros por vez). O cartão "Registro de acessos" da tela Usuários ganhou o atalho "ver monitoramento completo".
+- O conteúdo da Pasta Segura não é registrado. Os registros ficam guardados por 400 dias (limite de 300 mil linhas) e os mais antigos são apagados sozinhos.
+- Funciona no celular (registros em cartões) e nos temas claro e escuro. O modo demonstração vem com uma semana de registros de exemplo.
+- Banco de dados: tabela nova `auditoria` (criada sozinha na inicialização). Voltar para a 1.20.0 é seguro: a tabela é ignorada.
+
 ## 1.20.0 · não publicada
 
 - Novo **📢 Quadro de avisos** no menu, logo abaixo do Dashboard. Gestores e administradores publicam comunicados; as demais pessoas só leem.
