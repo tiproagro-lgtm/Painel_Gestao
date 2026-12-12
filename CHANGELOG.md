@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.0 · não publicada
+
+- Na tela de um projeto, a aba **Ações** ganhou o botão **⬇️ Exportar Excel**, ao lado de "+ Nova ação no projeto". Ele baixa as ações daquele projeto numa planilha **.xlsx** de verdade (não CSV), que abre direto no Excel, LibreOffice e Google Planilhas.
+- A planilha traz o nome do projeto, quem emitiu e quando, o total de ações, concluídas, atrasadas e o progresso. As colunas são O quê, Por quê, Onde, Como, Quem, Quando (prazo), Prazo original, Reprogramações, Status, Prioridade, % conclusão, Quanto custa, Origem, Checklist, Comentários, Criada em e Criada por.
+- Datas saem como datas do Excel (dd/mm/aaaa) e o % como porcentagem, então dá para ordenar e filtrar. O cabeçalho fica fixo, com filtro automático, e o status vem colorido (Atrasada, Em andamento, Concluída). Na impressão, a planilha cabe na largura de uma página em paisagem.
+- O botão aparece para todos que veem o projeto, inclusive quem só tem leitura. Fica desativado quando o projeto não tem ações.
+- A planilha é montada no navegador por um gerador próprio (`public/xlsx.js`), sem biblioteca nova e sem mudança no servidor ou no banco. Voltar para a versão anterior é seguro.
+
 ## 1.21.0 · não publicada
 
 - Nova aba **🖥️ Monitoramento** no menu Administração, logo abaixo de Usuários. Ela aparece e funciona **só para o perfil Administrador**: os demais perfis não veem o item no menu e a API (`POST /api/auditoria`) responde "Acesso restrito à administração".
