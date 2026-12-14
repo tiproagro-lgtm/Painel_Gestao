@@ -389,3 +389,11 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .proj-acoes-barra .proj-acoes-espaco { display: none; }
   .proj-acoes-barra .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* 1.25.0: responsável e prazo da subação no celular, lado a lado */
+@media (max-width: 767px) {
+  .sub-info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; padding-left: 0; }
+  .sub-info label { min-width: 0; }
+  .sub-info select, .sub-info input[type=date] { width: 100%; flex: 1; padding: 4px 6px; }
+  .sub-info > span { grid-column: 1 / -1; }
+}

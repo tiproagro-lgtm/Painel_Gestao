@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.0 · não publicada
+
+- Ao clicar em **↳ Tornar subação** num comentário, abre um pequeno formulário com **Responsável** (já vem com o responsável pela ação) e **Prazo para conclusão**. Os dois campos são opcionais; o formulário lembra o prazo da ação e avisa se o prazo da subação ficar depois dele.
+- No **Checklist**, cada subação mostra o responsável e o prazo. Quem edita a ação (responsável e gestores) pode trocar os dois ali mesmo; a mudança fica no Histórico. Subação vencida aparece em vermelho com os dias de atraso; perto do prazo, em amarelo.
+- O **responsável pela subação** passa a ver a ação (mesmo sendo Membro sem outro vínculo) e pode marcar como feita **só a sua subação**. O servidor recusa qualquer outra mudança dessa pessoa na ação.
+- **Minhas ações** ganhou o cartão **↳ Minhas subações**, com as subações em aberto da pessoa, ordenadas por prazo, e uma caixa para marcar como feita. O contador vermelho do menu soma as subações atrasadas.
+- **Notificações** novas: subação atribuída a você, prazo da subação chegando (3 dias) e subação atrasada.
+- A regra da 1.15.0 continua: a ação só conclui com todas as subações feitas. O prazo da subação não muda o status da ação.
+- Banco: dois campos opcionais (`resp`, `prazo`) nos itens do checklist, dentro do JSON da ação. Não há tabela nova. Voltar para a 1.24.0 funciona, mas a 1.24.0 recusa salvar uma ação que tenha subação com responsável ou prazo; por isso o deploy faz um `pg_dump` antes.
+
 ## 1.24.0 · não publicada
 
 - Na tela de um projeto, a aba **Ações** ganhou um filtro de **Status**. Ao abrir um projeto, a aba já mostra só as ações **Em andamento**. As opções são Em andamento, Não iniciada, Atrasada, Concluída, Cancelada, Em aberto (todas) e Todos os status, cada uma com a quantidade de ações entre parênteses. Ao lado aparece "X de Y ações".
