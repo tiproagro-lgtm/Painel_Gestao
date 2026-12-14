@@ -358,6 +358,16 @@ code{background:var(--gray-s);padding:1px 5px;border-radius:4px}
 .sub-tag{margin-top:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer}
 .sub-tag.feita{color:var(--green);border-color:var(--green)}
 .sub-criar{margin-top:6px}
+.sub-tag.atrasada{color:var(--red,#c53030);border-color:var(--red,#c53030)}
+.ck-item.ck-sub{flex-wrap:wrap}
+.sub-info{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 0 2px 26px;font-size:12px;color:var(--ink)}
+.sub-info label{display:flex;align-items:center;gap:4px;font-size:12px}
+.sub-info select,.sub-info input[type=date]{padding:3px 6px;font-size:12px;width:auto;min-width:0}
+.sub-info .sub-aviso{color:var(--amber,#b7791f)}
+.sub-form{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.sub-form-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sub-form-bts{display:flex;gap:8px;justify-content:flex-end}
+@media (max-width:480px){.sub-form-campos{grid-template-columns:1fr}}
 @media (max-width:767px){.ck-item{flex-wrap:wrap;column-gap:6px}.ck-item .ck-txt{flex:1 1 0}.ck-item input.ck-txt{padding:6px 4px}.ck-item .ck-por{order:5;flex-basis:100%;padding-left:26px;margin-top:-4px;white-space:normal}.ck-item .ck-bts button{min-width:32px;min-height:36px;padding:4px}}
 /* Quadro de avisos (1.20.0) */
 .av-lista{display:grid;gap:14px}
@@ -737,6 +747,14 @@ const CK=a=>a.checklist||[];const ckFeitas=a=>CK(a).filter(i=>i.feita).length;
 const ckPct=a=>CK(a).length?Math.round(ckFeitas(a)/CK(a).length*100):0;
 const SUB=a=>CK(a).filter(i=>Number.isInteger(i.comentario));const subAbertas=a=>SUB(a).filter(i=>!i.feita);
 const subDoComentario=(a,k)=>CK(a).find(i=>i.comentario===k);
+/* 1.25.0: responsável e prazo da subação */
+const subAtrasada=i=>!i.feita&&!!i.prazo&&i.prazo<HOJE;
+function subPrazoTxt(i){if(!i.prazo)return '';const d=daysTo(i.prazo),t=br(i.prazo);if(i.feita)return `até ${t}`;
+  if(d<0)return `<span class="pill-late">até ${t} · ${-d} dia(s) de atraso</span>`;if(d<=3)return `<span class="pill-soon">até ${t} · ${d===0?'vence hoje':'em '+d+' dia(s)'}</span>`;return `até ${t}`}
+const subResumo=i=>[i.resp?esc(NC(i.resp)):'',subPrazoTxt(i)].filter(Boolean).join(' · ');
+const optResp=sel=>'<option value="">Sem responsável</option>'+db.users.filter(u=>(u.ativo!==false&&u.perfil!=='Leitor')||u.id===sel).map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(nomeCurto(u))}</option>`).join('');
+const minhasSub=uid=>db.acoes.filter(aberta).flatMap(a=>SUB(a).filter(i=>i.resp===uid&&!i.feita).map(i=>({a,i})));
+const podeMarcarSub=(a,i)=>Number.isInteger(i.comentario)&&i.resp===ME().id&&canEdit()&&aberta(a);
 function bloqueioSub(a){const n=subAbertas(a).length;return n?`Conclua ${n===1?'a subação em aberto':'as '+n+' subações em aberto'} antes de concluir a ação.`:''}
 const ckTag=a=>CK(a).length?` <span class="small muted" title="Checklist: ${ckFeitas(a)} de ${CK(a).length} tarefas feitas">☑${ckFeitas(a)}/${CK(a).length}</span>`:'';
 function hist(o,t){(o.historico=o.historico||[]).unshift({data:agora(),user:ME().nome,texto:t})}
@@ -784,7 +802,7 @@ const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'car
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';if(v==='projeto')state.projAcoesSt=FILTRO_PADRAO_ACOES_PROJ;fecharModal();render();window.scrollTo(0,0)}
 const NAV=[['dashboard','📊','Dashboard'],['avisos','📢','Quadro de avisos'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
-  const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length;
+  const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length+minhasSub(ME().id).filter(x=>subAtrasada(x.i)).length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
   document.getElementById('side').innerHTML=`<div class="logo"><img src="/logo-branca.png" alt="Proagro" width="560" height="211"><span>${esc(APP_NOME)}</span></div><button class="btn mobile-only fechar-menu mobile-icon" type="button" onclick="alternarMenu(false)" aria-label="Fechar menu">×</button>`+
     [...NAV,...(ME().perfil==='Administrador'?[['usuarios','🔐','Usuários'],['monitoramento','🖥️','Monitoramento'],['balanco','📊','Balanço por depto.']]:[])].map(([k,i,t])=>(k==='minhas'?'<div class="sep">Pessoas</div>':k==='usuarios'?'<div class="sep">Administração</div>':'')+`<button type="button" class="nav ${cur===k?'on':''}" ${cur===k?'aria-current="page"':''} onclick="navegarMenu('${k}')"><span aria-hidden="true">${i}</span><span>${t}</span>${k==='minhas'&&minhasAtr?`<span class="cnt">${minhasAtr}</span>`:''}${k==='avisos'&&avNovos().length?`<span class="cnt" title="Avisos que você ainda não leu">${avNovos().length}</span>`:''}${k==='pasta'&&psPendencias()?`<span class="cnt" title="Lembretes vencidos e tarefas para hoje">${psPendencias()}</span>`:''}</button>`).join('')+
@@ -816,6 +834,11 @@ function notifs(){
     if(s==='Atrasada')out.push({k:'atr'+a.id,ic:'⛔',t:'Ação atrasada',d:a.oque,f:`abrirAcao('${a.id}')`});
     else if(aberta(a)&&daysTo(a.quando)<=3)out.push({k:'prz'+a.id+a.quando,ic:'⏰',t:`Prazo chegando (${br(a.quando)})`,d:a.oque,f:`abrirAcao('${a.id}')`});
     if(a.criadaEm&&daysTo(a.criadaEm)>=-3&&a.criadoPor!==me&&aberta(a))out.push({k:'nov'+a.id,ic:'🆕',t:'Nova ação atribuída a você',d:a.oque,f:`abrirAcao('${a.id}')`});
+  });
+  minhasSub(me).forEach(({a,i})=>{const f=`state.modalTab='ck';abrirAcao('${a.id}')`,d=`${i.texto} (ação: ${a.oque})`;
+    if(a.quem!==me)out.push({k:'sub'+i.id,ic:'↳',t:'Subação atribuída a você',d,f});
+    if(subAtrasada(i))out.push({k:'subatr'+i.id+i.prazo,ic:'⛔',t:'Subação atrasada',d,f});
+    else if(i.prazo&&daysTo(i.prazo)<=3)out.push({k:'subprz'+i.id+i.prazo,ic:'⏰',t:`Prazo da subação chegando (${br(i.prazo)})`,d,f});
   });
   db.reunioes.forEach(r=>{const p=r.participantes.find(x=>x.uid===me);if(!p)return;
     if(r.data>=HOJE&&daysTo(r.data)<=14)out.push({k:'conv'+r.id,ic:'📨',t:`Convite: ${br(r.data)} às ${r.hora}`,d:r.titulo,f:`go('reuniao','${r.id}')`});
@@ -1200,7 +1223,8 @@ function abrirAcao(id,preset){
     ${ed&&aberta(a)?`<div class="card" style="background:var(--soft)"><h3>Reprogramar prazo</h3><label class="f">Novo prazo<input type="date" id="rpD" value="${a.quando>HOJE?a.quando:D(7)}"></label><label class="f" style="margin-top:8px">Motivo (obrigatório)<textarea id="rpM" style="min-height:60px" placeholder="Por que o prazo precisa mudar?"></textarea></label><button class="btn pri" style="margin-top:10px" onclick="reprogramar('${a.id}')">Reprogramar</button></div>`:''}</div>
     <h3 style="margin-top:18px">Histórico de reprogramações</h3>${a.reprogramacoes.length?`<table data-cards><thead><tr><th>Em</th><th>De</th><th>Para</th><th>Motivo</th><th>Por</th></tr></thead><tbody>${a.reprogramacoes.map(r=>`<tr><td>${esc(r.data)}</td><td>${br(r.de)}</td><td><b>${br(r.para)}</b></td><td>${esc(r.motivo)}</td><td>${esc(abreviarNomesTexto(r.user))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted small">O prazo nunca foi reprogramado.</div>'}`;
   if(t==='com'&&!nova)body=`${a.comentarios.map((c,k)=>{const sb=subDoComentario(a,k);return `<div class="list-item com-item" style="align-items:flex-start">${av(c.user)}<div class="grow"><div><b>${esc(NC(c.user))}</b> <span class="small muted">${esc(c.data)}</span></div><div>${esc(c.texto)}</div>
-      ${sb?`<button type="button" class="sub-tag${sb.feita?' feita':''}" onclick="state.modalTab='ck';abrirAcao('${a.id}')" title="Ver no checklist">↳ Subação ${sb.feita?'concluída ✓':'em aberto'}</button>`:ed&&aberta(a)?`<button type="button" class="btn sm sub-criar" onclick="tornarSubacao('${a.id}',${k})">↳ Tornar subação</button>`:''}</div></div>`}).join('')||'<div class="muted small">Nenhum comentário.</div>'}
+      ${sb?`<button type="button" class="sub-tag${sb.feita?' feita':subAtrasada(sb)?' atrasada':''}" onclick="state.modalTab='ck';abrirAcao('${a.id}')" title="Ver no checklist">↳ Subação ${sb.feita?'concluída ✓':subAtrasada(sb)?'atrasada':'em aberto'}${!sb.feita&&subResumo(sb)?' · '+[sb.resp?esc(NC(sb.resp)):'',sb.prazo?'até '+br(sb.prazo):''].filter(Boolean).join(' · '):''}</button>`
+       :ed&&aberta(a)?(state.subForm?.id===a.id&&state.subForm.k===k?formSubacao(a,k):`<button type="button" class="btn sm sub-criar" onclick="abrirFormSub('${a.id}',${k})">↳ Tornar subação</button>`):''}</div></div>`}).join('')||'<div class="muted small">Nenhum comentário.</div>'}
     ${canEdit()?`<div style="display:flex;gap:8px;margin-top:12px"><input id="cTxt" placeholder="Escreva um comentário…" onkeydown="if(event.key==='Enter')comentar('${a.id}')"><button class="btn pri" onclick="comentar('${a.id}')">Enviar</button></div>`:''}`;
   if(t==='ev'&&!nova)body=`${a.evidencias.map(e=>`<div class="list-item"><span>📎</span><div class="grow"><b>${fileName(e)}</b><div class="small muted">${esc(e.tam)} · ${esc(e.data)} · ${esc(abreviarNomesTexto(e.user))}</div></div></div>`).join('')||'<div class="muted small">Nenhuma evidência anexada.</div>'}
     ${ed?`<label class="btn" style="margin-top:12px">📎 Anexar evidência<input type="file" hidden onchange="addEvid('${a.id}',this)"></label>`:''}`;
@@ -1242,16 +1266,17 @@ function checklistAcao(a,ed){const l=CK(a),n=l.length,f=ckFeitas(a),p=ckPct(a);
   const sug=ed&&n&&a.status!=='Cancelada'?(p===100&&a.status!=='Concluída'?`<div class="ck-sugestao">✅ <span class="grow">Todas as tarefas foram feitas.</span><button class="btn sm pri" onclick="ckConcluir('${a.id}')">Marcar a ação como concluída</button></div>`
     :p>a.pct&&p<100?`<div class="ck-sugestao">💡 <span class="grow">O checklist está em <b>${p}%</b> e a ação, em <b>${a.pct}%</b>.</span><button class="btn sm" onclick="ckUsarPct('${a.id}')">Usar ${p}% na conclusão</button></div>`:''):'';
   return `${n?`<div class="ck-resumo"><b>${f} de ${n}</b><span class="small muted">tarefas feitas</span>${bar(p,p===100?HEX.green:'')}<span class="small">${p}%</span></div>`:''}
-  ${l.map((i,k)=>`<div class="ck-item${i.feita?' feita':''}">
-    <input type="checkbox" aria-label="Feita: ${esc(i.texto)}" ${i.feita?'checked':''} ${ed?`onchange="ckMarcar('${a.id}','${i.id}',this.checked)"`:'disabled'}>
+  ${l.map((i,k)=>{const sub=Number.isInteger(i.comentario);return `<div class="ck-item${i.feita?' feita':''}${sub?' ck-sub':''}">
+    <input type="checkbox" aria-label="Feita: ${esc(i.texto)}" ${i.feita?'checked':''} ${ed||podeMarcarSub(a,i)?`onchange="ckMarcar('${a.id}','${i.id}',this.checked)"`:'disabled'}>
     ${ed?`<input class="ck-txt" value="${esc(i.texto)}" maxlength="300" aria-label="Tarefa ${k+1}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onchange="ckRenomear('${a.id}','${i.id}',this)">`:`<span class="ck-txt">${esc(i.texto)}</span>`}
     ${Number.isInteger(i.comentario)?`<span class="sub-badge" title="Criada a partir do comentário de ${esc(U(a.comentarios[i.comentario]?.user)?.nome||'')}. A ação só pode ser concluída quando esta subação estiver feita.">Subação</span>`:''}
     ${i.feita&&i.por?`<span class="ck-por">${esc(U(i.por).nome.split(' ')[0])} · ${br(i.data)}</span>`:''}
     ${ed?`<span class="ck-bts"><button type="button" title="Subir" aria-label="Subir tarefa" ${k?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',-1)">↑</button><button type="button" title="Descer" aria-label="Descer tarefa" ${k<n-1?'':'disabled'} onclick="ckMover('${a.id}','${i.id}',1)">↓</button><button type="button" title="Remover" aria-label="Remover tarefa" onclick="ckRemover('${a.id}','${i.id}')">✕</button></span>`:''}
-  </div>`).join('')||`<div class="muted small">${ed?'Nenhuma tarefa ainda. Quebre a ação em passos menores e marque cada um ao concluir.':'Nenhuma tarefa no checklist.'}</div>`}
+    ${sub?subInfo(a,i,ed):''}
+  </div>`}).join('')||`<div class="muted small">${ed?'Nenhuma tarefa ainda. Quebre a ação em passos menores e marque cada um ao concluir.':'Nenhuma tarefa no checklist.'}</div>`}
   ${ed&&n<100?`<div class="ck-novo"><input id="ckTxt" maxlength="300" placeholder="Nova tarefa… (Enter para adicionar)" onkeydown="if(event.key==='Enter'){event.preventDefault();ckAdicionar('${a.id}')}"><button class="btn pri" onclick="ckAdicionar('${a.id}')">Adicionar</button></div>`:''}
   ${SUB(a).length?`<div class="small muted" style="margin-top:10px">As tarefas marcadas como <span class="sub-badge">Subação</span> vieram dos comentários. A ação só pode ser concluída quando todas elas estiverem feitas${subAbertas(a).length?` (faltam <b>${subAbertas(a).length}</b>)`:''}.</div>`:''}
-  ${sug}${!ed&&n?'<div class="small muted" style="margin-top:10px">Somente o responsável pela ação e os gestores marcam as tarefas.</div>':''}`}
+  ${sug}${!ed&&n?`<div class="small muted" style="margin-top:10px">Somente o responsável pela ação e os gestores marcam as tarefas${SUB(a).some(i=>i.resp===ME().id)?'. Você pode marcar as subações sob sua responsabilidade':''}.</div>`:''}`}
 async function ckSalvar(id,foco){if(!await save())return;render();if(AC(id)){state.modalTab='ck';abrirAcao(id);if(foco)document.getElementById(foco)?.focus()}}
 function ckAdicionar(id){const e=document.getElementById('ckTxt'),v=e.value.trim().replace(/\s+/g,' ');if(!v)return;const a=AC(id);
   if(CK(a).length>=100)return toast('Use até 100 tarefas no checklist.');
@@ -1260,13 +1285,34 @@ function ckMarcar(id,k,v){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i)return;
   if(!v&&Number.isInteger(i.comentario)&&a.status==='Concluída'){a.status='Em andamento';a.pct=Math.min(ckPct(a),95);hist(a,`Status alterado de "Concluída" para "Em andamento" (subação "${i.texto}" reaberta)`);toast('A ação voltou para "Em andamento"')}
   ckSalvar(id)}
 /* Subações a partir de comentários (1.15.0) */
+function abrirFormSub(id,k){state.subForm={id,k};state.modalTab='com';abrirAcao(id);document.getElementById('sfResp')?.focus()}
+function fecharFormSub(id){state.subForm=null;state.modalTab='com';abrirAcao(id)}
+function formSubacao(a,k){return `<div class="sub-form" role="group" aria-label="Nova subação"><b class="small">↳ Nova subação</b>
+  <div class="sub-form-campos"><label class="f">Responsável<select id="sfResp">${optResp(a.quem)}</select></label>
+  <label class="f">Prazo para conclusão<input type="date" id="sfPrazo" min="${HOJE}"></label></div>
+  <div class="small muted">Prazo da ação: ${br(a.quando)}. Os dois campos são opcionais e podem ser alterados depois no Checklist.</div>
+  <div class="sub-form-bts"><button type="button" class="btn sm" onclick="fecharFormSub('${a.id}')">Cancelar</button><button type="button" class="btn sm pri" onclick="tornarSubacao('${a.id}',${k})">Criar subação</button></div></div>`}
 function tornarSubacao(id,k){const a=AC(id),c=a?.comentarios[k];if(!c||subDoComentario(a,k))return;
   if(!aberta(a))return toast('Reabra a ação para criar subações.');
   if(CK(a).length>=100)return toast('Use até 100 tarefas no checklist.');
+  const resp=document.getElementById('sfResp')?.value||'',prazo=document.getElementById('sfPrazo')?.value||'';
+  if(prazo&&prazo<HOJE)return toast('O prazo da subação não pode ser uma data passada.');
   const v=c.texto.trim().replace(/\s+/g,' ');const tx=v.length>300?v.slice(0,299)+'…':v;
-  (a.checklist=CK(a)).push({id:uid('k'),texto:tx,feita:false,comentario:k});
-  hist(a,`Subação "${tx}" criada a partir do comentário de ${U(c.user).nome}`);
-  save().then(ok=>{if(!ok)return;render();if(AC(id)){state.modalTab='com';abrirAcao(id)}toast('Subação criada. Ela aparece no Checklist.')})}
+  (a.checklist=CK(a)).push({id:uid('k'),texto:tx,feita:false,comentario:k,resp,prazo});
+  hist(a,`Subação "${tx}" criada a partir do comentário de ${U(c.user).nome}${resp?` · responsável: ${U(resp).nome}`:''}${prazo?` · prazo: ${br(prazo)}`:''}`);
+  state.subForm=null;
+  save().then(ok=>{if(!ok)return;render();if(AC(id)){state.modalTab='com';abrirAcao(id)}toast(prazo&&prazo>a.quando?'Subação criada. Atenção: o prazo dela é depois do prazo da ação.':'Subação criada. Ela aparece no Checklist.')})}
+function subInfo(a,i,ed){const atr=subAtrasada(i);
+  if(!ed)return `<div class="sub-info"><span>👤 ${i.resp?esc(NC(i.resp)):'<span class="muted">sem responsável</span>'}</span><span>📅 ${i.prazo?subPrazoTxt(i):'<span class="muted">sem prazo</span>'}</span></div>`;
+  return `<div class="sub-info"><label>👤<select aria-label="Responsável pela subação" onchange="subDefinir('${a.id}','${i.id}','resp',this.value)">${optResp(i.resp||'')}</select></label>
+    <label>📅<input type="date" aria-label="Prazo da subação" value="${i.prazo||''}" onchange="subDefinir('${a.id}','${i.id}','prazo',this.value)"></label>
+    ${!i.feita&&i.prazo?`<span class="small">${atr||daysTo(i.prazo)<=3?subPrazoTxt(i).replace(/até [0-9/]+ · /,''):''}</span>`:''}
+    ${!i.feita&&i.prazo&&i.prazo>a.quando?'<span class="small sub-aviso" title="O prazo da subação é depois do prazo da ação">⚠ depois do prazo da ação</span>':''}</div>`}
+function subDefinir(id,k,campo,v){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i||(i[campo]||'')===v)return;
+  hist(a,campo==='resp'?`Subação "${i.texto}": responsável ${v?'→ '+U(v).nome:'removido'}`:`Subação "${i.texto}": prazo ${v?'→ '+br(v):'removido'}`);
+  i[campo]=v;ckSalvar(id)}
+async function marcarMinhaSub(id,k){const a=AC(id),i=CK(a).find(x=>x.id===k);if(!i||i.feita)return;i.feita=true;
+  hist(a,`Checklist: "${i.texto}" feita (${ckFeitas(a)}/${CK(a).length})`);if(!await save())return;render();toast('Subação concluída ✓')}
 function ckRenomear(id,k,e){const a=AC(id),i=CK(a).find(x=>x.id===k),v=e.value.trim().replace(/\s+/g,' ');if(!i)return;
   if(!v){e.value=i.texto;return toast('A tarefa não pode ficar em branco. Use ✕ para remover.')}if(v===i.texto)return;
   hist(a,`Checklist: "${i.texto}" renomeada para "${v}"`);i.texto=v.slice(0,300);ckSalvar(id)}
@@ -1285,9 +1331,15 @@ function vMinhas(){const me=ME();const m=db.acoes.filter(a=>a.quem===me.id);
     ${aberta(a)&&canEditAcao(a)?`<input type="checkbox" title="Marcar como concluída" onchange="concluir('${a.id}')">`:'<span style="width:13px"></span>'}
     <div class="grow" style="cursor:pointer" onclick="abrirAcao('${a.id}')"><div style="font-weight:600" class="trunc minha-acao-titulo">${esc(a.oque)}${ckTag(a)}</div><div class="small trunc">${origemLink(a)}</div></div>
     <div class="minha-acao-meta"><div class="minha-acao-progresso" style="width:110px">${bar(a.pct,stA(a)==='Atrasada'?HEX.red:'')}<div class="small muted">${a.pct}%</div></div><div class="small minha-acao-prazo" style="width:120px;text-align:right">${prazoTxt(a)}</div>${badge(a.prioridade)}</div></div>`).join(''):'<div class="muted small">Nada aqui.</div>'}</div>`;
+  const subs=minhasSub(me.id).sort((x,y)=>(x.i.prazo||'9999').localeCompare(y.i.prazo||'9999')),subAtr=subs.filter(x=>subAtrasada(x.i)).length;
+  const cardSub=subs.length?`<div class="card" style="margin-bottom:16px;border-left:4px solid ${subAtr?HEX.red:'var(--line)'}"><h2>↳ Minhas subações <span class="muted small">(${subs.length}${subAtr?` · ${subAtr} atrasada${subAtr>1?'s':''}`:''})</span></h2>
+    ${subs.map(({a,i})=>`<div class="list-item minha-acao">
+    ${canEdit()?`<input type="checkbox" title="Marcar a subação como feita" aria-label="Feita: ${esc(i.texto)}" onchange="marcarMinhaSub('${a.id}','${i.id}')">`:'<span style="width:13px"></span>'}
+    <div class="grow" style="cursor:pointer" onclick="state.modalTab='ck';abrirAcao('${a.id}')"><div style="font-weight:600" class="trunc minha-acao-titulo">${esc(i.texto)}</div><div class="small trunc muted">Ação: ${esc(a.oque)} · resp. ${esc(NC(a.quem))}</div></div>
+    <div class="minha-acao-meta"><div class="small minha-acao-prazo" style="width:200px;text-align:right">${i.prazo?subPrazoTxt(i).replace('até ',''):'<span class="muted">sem prazo</span>'}</div></div></div>`).join('')}</div>`:'';
   return `<div class="head"><div class="grow"><h1>Minhas ações</h1><div class="muted">Tudo o que está sob a responsabilidade de ${esc(nomeCurto(me))}</div></div>${canEdit()?`<button class="btn pri" onclick="abrirAcao()">+ Nova ação</button>`:''}</div>
   <div class="grid g4" style="margin-bottom:16px"><div class="card kpi red"><div class="l">Atrasadas</div><div class="v">${atr.length}</div></div><div class="card kpi amber"><div class="l">Vencem em 7 dias</div><div class="v">${sem.length}</div></div><div class="card kpi"><div class="l">Demais em aberto</div><div class="v">${dem.length}</div></div><div class="card kpi green"><div class="l">Concluídas</div><div class="v">${ok.length}</div></div></div>
-  <div class="grid g3"><div class="span2">${grp('⛔ Atrasadas',atr,HEX.red)}${grp('⏰ Vencem nos próximos 7 dias',sem,HEX.amber)}${grp('📋 Demais em aberto',dem)}${grp('✅ Concluídas',ok)}</div>
+  <div class="grid g3"><div class="span2">${cardSub}${grp('⛔ Atrasadas',atr,HEX.red)}${grp('⏰ Vencem nos próximos 7 dias',sem,HEX.amber)}${grp('📋 Demais em aberto',dem)}${grp('✅ Concluídas',ok)}</div>
   <div><div class="card"><h2>Minhas próximas reuniões</h2>${minhasReu.map(r=>`<div class="list-item" style="cursor:pointer" onclick="go('reuniao','${r.id}')"><div class="grow"><b class="trunc" style="display:block">${esc(r.titulo)}</b><div class="small muted">${br(r.data)} · ${r.hora}</div></div>${r.organizador===me.id?badge('Organizador','gray'):badgeCalendario(respostaCalendario(r,me.id).status)}</div>`).join('')||'<div class="muted small">Sem reuniões.</div>'}</div></div></div>`}
 async function concluir(id){const a=AC(id);if(bloqueioSub(a)){render();return toast(bloqueioSub(a))}hist(a,`Status alterado de "${stA(a)}" para "Concluída"`);a.status='Concluída';a.pct=100;if(!await save())return;render();toast('Ação concluída 🎉')}
 
@@ -1981,7 +2033,7 @@ function vUsuarios(){
    <div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">Registro de acessos</h3><a class="small" onclick="go('monitoramento')">ver monitoramento completo</a></div>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
 /* ===================== Modal e diversos ===================== */
 function abrirModal(t,b,f){document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
-function fecharModal(){document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
+function fecharModal(){state.subForm=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal()});
 document.addEventListener('focusout',retomarSync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestSync(true)});

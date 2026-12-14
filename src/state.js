@@ -54,7 +54,9 @@ const checkItem = shape({
   id, texto: (value) => required(value) && value.length <= 300, feita: bool,
   data: optional(emptyOr(date)), por: optional(emptyOr(id)),
   // 1.15.0: subação criada a partir de um comentário (posição do comentário na ação).
-  comentario: optional((value) => Number.isInteger(value) && value >= 0)
+  comentario: optional((value) => Number.isInteger(value) && value >= 0),
+  // 1.25.0: responsável e prazo da subação (opcionais).
+  resp: optional(emptyOr(id)), prazo: optional(emptyOr(date))
 });
 
 const schemas = {
@@ -162,6 +164,7 @@ export function validateState(state) {
     const subacoes = checklist.filter((item) => item.comentario !== undefined);
     if (subacoes.some((item) => item.comentario >= action.comentarios.length) ||
         !unique(subacoes.map((item) => item.comentario))) reject('Subação ligada a um comentário inválido.');
+    if (checklist.some((item) => item.resp && !users.has(item.resp))) reject('Responsável da subação inválido.');
     if (action.status === 'Concluída' && subacoes.some((item) => !item.feita)) {
       reject('Conclua as subações antes de concluir a ação.');
     }
@@ -230,6 +233,7 @@ export function authorizeState(before, next, actor, today) {
         !appended(old.comentarios, action.comentarios) ||
         !action.comentarios.slice(old.comentarios.length).every((comment) => comment.user === actor.id)) deny();
     if (manager || (member && old.quem === actor.id)) continue;
+    if (member && onlyOwnSubactions(old, action, actor)) continue;
     if (!member || action.comentarios.length === old.comentarios.length ||
         !same({ ...old, comentarios: action.comentarios, historico: action.historico }, action) ||
         !prepended(old.historico, action.historico) ||
@@ -297,6 +301,27 @@ function stampChecklist(old, action, actor, today) {
   }
 }
 
+// 1.25.0: o responsável por uma subação (sem ser o responsável pela ação) só marca ou desmarca
+// as subações dele; pode comentar junto. Nada mais na ação muda.
+// `data` e `por` são carimbados pelo servidor (stampChecklist), então não entram na comparação.
+const bare = ({ data, por, ...item }) => item;
+function onlyOwnSubactions(old, action, actor) {
+  const before = old.checklist ?? [];
+  const after = action.checklist ?? [];
+  if (!same({ ...old, checklist: action.checklist, comentarios: action.comentarios, historico: action.historico }, action) ||
+      !prepended(old.historico, action.historico) || before.length !== after.length) return false;
+  let changed = false;
+  for (const [index, item] of after.entries()) {
+    const prior = before[index];
+    if (prior.id !== item.id) return false;
+    if (same(bare(prior), bare(item))) continue;
+    if (prior.resp !== actor.id || prior.comentario === undefined ||
+        !same({ ...bare(prior), feita: item.feita }, bare(item))) return false;
+    changed = true;
+  }
+  return changed;
+}
+
 function appended(old, current) {
   return same(old, current.slice(0, old.length));
 }
@@ -308,7 +333,7 @@ function prepended(old, current) {
 // 1.8.0: o perfil Membro só recebe os projetos, reuniões e ações com que tem vínculo.
 // Projeto: responsável, equipe ou responsável por alguma ação do projeto.
 // Reunião: organizador, participante ou responsável por alguma ação da reunião.
-// Ação: responsável, quem criou, ou ação de um projeto/reunião visível.
+// Ação: responsável, quem criou, responsável por uma subação (1.25.0), ou ação de um projeto/reunião visível.
 export const restricted = (user) => user.perfil === 'Membro';
 // 1.16.0: Gestão de Metas. Quem não é Administrador só recebe os indicadores com que tem vínculo
 // ou que são do seu departamento / setor (ver goalVisible).
@@ -356,6 +381,7 @@ export function visibleIds(state, user) {
     meeting.participantes.some((person) => person.uid === uid) ||
     own.some((action) => action.reuniaoId === meeting.id)).map((meeting) => meeting.id));
   const acoes = new Set(state.acoes.filter((action) => action.quem === uid || action.criadoPor === uid ||
+    (action.checklist ?? []).some((item) => item.resp === uid) ||
     projetos.has(action.projetoId) || reunioes.has(action.reuniaoId)).map((action) => action.id));
   const metas = new Set((state.metas ?? []).filter((goal) => goalVisible(state, user, goal)).map((goal) => goal.id));
   return { projetos, reunioes, acoes, metas };
