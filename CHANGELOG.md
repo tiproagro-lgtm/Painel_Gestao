@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.27.0 · não publicada
+
+- **Ambiente de testes**: a variável `AMBIENTE` (por exemplo `AMBIENTE=teste`) marca o painel com uma faixa laranja no topo de todas as telas, inclusive a de entrada, com o texto "TESTE · ambiente de testes, não é a produção" (no celular, só "TESTE"). O título da aba do navegador ganha `[TESTE]` na frente. Sem a variável, a produção fica exatamente como antes.
+- O README explica como montar a cópia de testes: outro banco (cópia da produção), outro endereço e SMTP vazio para nenhum e-mail sair do teste.
+- Sem mudança no banco.
+
 ## 1.26.0 · não publicada
 
 - Na tela de um projeto, a aba **Ações** ganhou **colunas personalizadas**. No fim do cabeçalho da tabela há um botão **+** (Adicionar coluna). A pessoa dá um nome e escolhe o tipo: **Texto**, **Número**, **Data**, **Lista de opções** (com as opções, uma por linha) ou **Sim / Não**.

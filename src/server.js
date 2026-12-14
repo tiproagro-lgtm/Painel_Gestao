@@ -45,9 +45,23 @@ const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'xlsx.js'
   ['/' + name, packed(readFileSync(resolve(root, 'public', name)), assetTypes[name.slice(name.lastIndexOf('.'))])]));
 // Os arquivos estáticos recebem a versão no endereço para poderem ficar em cache no navegador.
 const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js', '/xlsx.js'];
-const html = packed(Buffer.from(versioned.reduce((page, path) =>
+// AMBIENTE=teste (ou outro nome) marca a página com uma faixa, para não confundir com a produção.
+const ambiente = String(process.env.AMBIENTE || '').trim().slice(0, 40).replace(/[^\p{L}\p{N} ._-]/gu, '');
+const escapar = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
+function marcarAmbiente(page) {
+  if (!ambiente) return page;
+  const nome = escapar(ambiente.toUpperCase());
+  const faixa = `<div id="faixaAmbiente" role="status" style="position:fixed;left:50%;top:4px;transform:translateX(-50%);` +
+    `z-index:2147483000;pointer-events:none;background:#d97706;color:#fff;font:700 11px/1.2 system-ui,sans-serif;` +
+    `letter-spacing:.06em;padding:3px 12px;border-radius:0 0 8px 8px;opacity:.95;box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:nowrap">` +
+    `${nome}<span class="faixa-ambiente-longa"> · ambiente de testes, não é a produção</span></div>` +
+    `<style>@media (max-width:600px){.faixa-ambiente-longa{display:none}}</style>` +
+    `<div aria-hidden="true" style="position:fixed;inset:0 0 auto 0;height:4px;background:#d97706;z-index:2147483000;pointer-events:none"></div>`;
+  return page.replace('<title>', `<title>[${nome}] `).replace(/<body([^>]*)>/, (tag) => tag + faixa);
+}
+const html = packed(Buffer.from(marcarAmbiente(versioned.reduce((page, path) =>
   page.replaceAll(`"${path}"`, `"${path}?v=${assets.get(path).hash}"`),
-readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8'))), 'text/html; charset=utf-8');
+readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8')))), 'text/html; charset=utf-8');
 
 function sendStatic(req, res, entry, cacheControl) {
   const etag = `"${entry.hash}"`;
