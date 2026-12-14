@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.26.0 · não publicada
+
+- Na tela de um projeto, a aba **Ações** ganhou **colunas personalizadas**. No fim do cabeçalho da tabela há um botão **+** (Adicionar coluna). A pessoa dá um nome e escolhe o tipo: **Texto**, **Número**, **Data**, **Lista de opções** (com as opções, uma por linha) ou **Sim / Não**.
+- A coluna vale para o **projeto**: todos que veem o projeto enxergam a coluna e os valores. Até 20 colunas por projeto, com nomes distintos.
+- **Quem criou a coluna** (e os administradores) pode renomeá-la, mudar as opções da lista ou removê-la, clicando no nome da coluna no cabeçalho. Os demais veem só as informações (tipo e quem criou). O tipo não muda depois de criada.
+- Os valores são preenchidos **direto na tabela**: clique na célula, digite e tecle Enter (Esc cancela); lista abre a escolha; Sim / Não é uma caixa de marcar. Preenche quem edita a ação (responsável e gestores) e também quem criou a coluna, em qualquer ação do projeto. Cada mudança fica no Histórico da ação.
+- No formulário da ação (aba 5W2H) aparece a seção **Colunas do projeto** com os mesmos campos.
+- O **⬇️ Exportar Excel** inclui as colunas personalizadas no fim da planilha (datas e números como datas e números do Excel).
+- No celular a tabela vira cartões: os valores aparecem em cada cartão e o botão **▦ Colunas** da barra lista, cria e edita as colunas.
+- Remover uma coluna (ou tirar uma opção da lista) apaga os valores correspondentes; o painel avisa antes. O registro fica no Histórico do projeto e no Monitoramento.
+- Servidor: novo campo opcional `colunas` no projeto e `campos` na ação, dentro do JSON. O servidor registra quem criou cada coluna, só deixa o criador (ou administrador) alterar/remover, só deixa um Membro preencher valores de colunas que ele criou (ou de ações sob sua responsabilidade) e limpa valores de colunas removidas. A 1.25.0 recusa salvar projetos/ações com esses campos; por isso o deploy faz um `pg_dump` antes.
+
 ## 1.25.0 · não publicada
 
 - Ao clicar em **↳ Tornar subação** num comentário, abre um pequeno formulário com **Responsável** (já vem com o responsável pela ação) e **Prazo para conclusão**. Os dois campos são opcionais; o formulário lembra o prazo da ação e avisa se o prazo da subação ficar depois dele.
