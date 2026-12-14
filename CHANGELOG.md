@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.0 · não publicada
+
+- Na tela de um projeto, a aba **Ações** ganhou um filtro de **Status**. Ao abrir um projeto, a aba já mostra só as ações **Em andamento**. As opções são Em andamento, Não iniciada, Atrasada, Concluída, Cancelada, Em aberto (todas) e Todos os status, cada uma com a quantidade de ações entre parênteses. Ao lado aparece "X de Y ações".
+- O status segue a mesma regra de Planos de Ação: uma ação em aberto com prazo vencido conta como **Atrasada** (não como Em andamento).
+- Quando o filtro não tem nenhuma ação, a aba avisa e oferece o link "Ver todas as ações". O filtro volta para Em andamento sempre que se abre um projeto.
+- O botão **⬇️ Exportar Excel** passa a exportar **só as ações exibidas** pelo filtro. A planilha informa o filtro usado no subtítulo (por exemplo "Filtro de status: Em andamento · 3 de 10 ações do projeto") e o nome do arquivo leva o status. Para exportar tudo, escolha "Todos os status".
+- Só muda o navegador (`public/portal-do-gestor.html`). Sem mudança no servidor ou no banco. Voltar para a versão anterior é seguro.
+
 ## 1.23.0 · não publicada
 
 - Na tela de um projeto, a aba **Ações** ganhou o botão **⬇️ Exportar Excel**, ao lado de "+ Nova ação no projeto". Ele baixa as ações daquele projeto numa planilha **.xlsx** de verdade (não CSV), que abre direto no Excel, LibreOffice e Google Planilhas.
