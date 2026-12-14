@@ -397,3 +397,19 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .sub-info select, .sub-info input[type=date] { width: 100%; flex: 1; padding: 4px 6px; }
   .sub-info > span { grid-column: 1 / -1; }
 }
+
+/* 1.26.0: colunas personalizadas. No celular a tabela vira cartões; o botão "Colunas" da barra substitui o "+" do cabeçalho */
+@media (max-width: 767px) {
+  .proj-acoes-barra .proj-col-mob { display: inline-flex; }
+  .tabela-em-cards td.col-add-cel { display: none !important; }
+  .tabela-em-cards td.campo-cel { max-width: none; }
+  .tabela-em-cards td.campo-cel.editavel:hover { box-shadow: none; }
+}
+/* No tablet/desktop, com as colunas extras a tabela rola na horizontal em vez de espremer o "O quê" */
+@media (min-width: 768px) {
+  .tabela-acoes-proj th { white-space: nowrap; }
+  .tabela-adaptada .tabela-acoes-proj tbody td { white-space: nowrap !important; }
+  .tabela-adaptada .tabela-acoes-proj tbody tr > td:first-child { white-space: normal !important; min-width: 260px; max-width: 380px; }
+  .tabela-adaptada .tabela-acoes-proj tbody tr > td:nth-child(2) { white-space: normal !important; min-width: 170px; max-width: 220px; }
+  .tabela-adaptada .tabela-acoes-proj tbody td.campo-cel { min-width: 130px; }
+}

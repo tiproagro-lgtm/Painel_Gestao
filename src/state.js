@@ -59,6 +59,20 @@ const checkItem = shape({
   resp: optional(emptyOr(id)), prazo: optional(emptyOr(date))
 });
 
+// 1.26.0: colunas personalizadas da aba Ações do projeto. A definição fica no projeto (`colunas`);
+// o valor de cada ação fica em `acao.campos`, pela id da coluna.
+export const columnLimit = 20;
+export const columnTypes = ['texto', 'numero', 'data', 'lista', 'check'];
+const columnName = (value) => required(value) && value.length <= 60;
+const column = shape({
+  id, nome: columnName, tipo: oneOf(...columnTypes),
+  opcoes: optional((value) => list(columnName)(value) && value.length <= 30),
+  criadoPor: optional(id)
+});
+const fieldValue = (value) => (typeof value === 'string' && value.length <= 2000) || bool(value) ||
+  (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e15);
+const fields = (value) => entries(id, fieldValue)(value) && Object.keys(value).length <= 100;
+
 const schemas = {
   departamentos: shape({ id, nome: required }),
   areas: shape({ id, nome: required, departamento: emptyOr(id) }),
@@ -75,7 +89,8 @@ const schemas = {
     inicio: date, fimPrevisto: date, fimReal: emptyOr(date), orcamento: emptyOr(nonnegative), prioridade: priority,
     status: oneOf('Planejamento', 'Em andamento', 'Pausado', 'Concluído', 'Cancelado'),
     marcos: list(shape({ id, nome: required, data: date, status: oneOf('Concluído', 'Pendente') })),
-    anexos: list(shape(fileFields)), historico: history
+    anexos: list(shape(fileFields)), historico: history,
+    colunas: optional(list(column))
   }),
   reunioes: shape({
     id, titulo: required, tipo: oneOf('Kick-off', 'Acompanhamento', 'Comitê', 'Diária', 'Outra'),
@@ -91,7 +106,8 @@ const schemas = {
     comentarios: list(shape({ user: id, data: text, texto: required })), evidencias: list(shape({ ...fileFields, user: text })),
     reprogramacoes: list(shape({ de: date, para: date, motivo: required, data: text, user: text })),
     historico: history, criadaEm: date, criadoPor: id, metaId: optional(id), metaMes: optional(month),
-    checklist: optional(list(checkItem))
+    checklist: optional(list(checkItem)),
+    campos: optional(fields)
   }),
   metas: shape({
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),
@@ -145,6 +161,12 @@ export function validateState(state) {
     if (!users.has(project.responsavel) || !project.equipe.every(userRef)) reject('Equipe ou responsável do projeto inválido.');
     if (project.fimPrevisto < project.inicio) reject('Término previsto antes do início.');
     if (!unique(project.marcos.map((milestone) => milestone.id))) reject('Marcos duplicados.');
+    const cols = project.colunas ?? [];
+    if (cols.length > columnLimit) reject(`Use até ${columnLimit} colunas personalizadas por projeto.`);
+    if (!unique(cols.map((col) => col.id)) || !unique(cols.map((col) => nameKey(col.nome)))) reject('Já existe uma coluna com este nome.');
+    if (cols.some((col) => col.tipo === 'lista' && (!col.opcoes?.length || !unique(col.opcoes.map(nameKey))))) {
+      reject('Uma coluna de lista precisa de opções com nomes distintos.');
+    }
   }
   for (const meeting of state.reunioes) {
     if (!users.has(meeting.organizador) || !meeting.participantes.every((person) => users.has(person.uid)) ||
@@ -202,10 +224,12 @@ export function authorizeState(before, next, actor, today) {
   }
 
   for (const [old, project] of changes(before.projetos, next.projetos)) {
+    const columnsChanged = Boolean(project) && checkColumns(old, project, actor, admin);
     if (manager) continue;
-    if (!member || !old || !project || !same({ ...old, anexos: project.anexos, historico: project.historico }, project) ||
+    if (!member || !old || !project ||
+        !same({ ...old, anexos: project.anexos, historico: project.historico, colunas: project.colunas }, project) ||
         !appended(old.anexos, project.anexos) || !prepended(old.historico, project.historico) ||
-        project.anexos.length - old.anexos.length !== project.historico.length - old.historico.length) deny();
+        project.anexos.length - old.anexos.length + (columnsChanged ? 1 : 0) !== project.historico.length - old.historico.length) deny();
   }
 
   for (const [old, meeting] of changes(before.reunioes, next.reunioes)) {
@@ -234,6 +258,7 @@ export function authorizeState(before, next, actor, today) {
         !action.comentarios.slice(old.comentarios.length).every((comment) => comment.user === actor.id)) deny();
     if (manager || (member && old.quem === actor.id)) continue;
     if (member && onlyOwnSubactions(old, action, actor)) continue;
+    if (member && onlyOwnColumnValues(old, action, actor, next)) continue;
     if (!member || action.comentarios.length === old.comentarios.length ||
         !same({ ...old, comentarios: action.comentarios, historico: action.historico }, action) ||
         !prepended(old.historico, action.historico) ||
@@ -320,6 +345,70 @@ function onlyOwnSubactions(old, action, actor) {
     changed = true;
   }
   return changed;
+}
+
+// 1.26.0: qualquer pessoa que edita o painel (menos Leitor) cria colunas; o servidor registra quem criou.
+// Só quem criou a coluna (ou um administrador) renomeia, muda as opções ou remove. Devolve se as colunas mudaram.
+function checkColumns(old, project, actor, admin) {
+  const before = new Map((old?.colunas ?? []).map((col) => [col.id, col]));
+  const after = project.colunas ?? [];
+  if (same(old?.colunas ?? [], after)) return false;
+  if (actor.perfil === 'Leitor') deny();
+  const owns = (col) => admin || col.criadoPor === actor.id;
+  for (const col of after) {
+    const prior = before.get(col.id);
+    before.delete(col.id);
+    if (!prior) {
+      col.criadoPor = actor.id;
+      continue;
+    }
+    if (col.criadoPor !== prior.criadoPor || col.tipo !== prior.tipo) deny();
+    if (!same(prior, col) && !owns(prior)) deny();
+  }
+  for (const prior of before.values()) if (!owns(prior)) deny();
+  return true;
+}
+
+// 1.26.0: quem criou uma coluna preenche os valores dela em qualquer ação do projeto, mesmo sem ser
+// o responsável pela ação. Nada mais na ação muda, além de uma linha no histórico.
+function onlyOwnColumnValues(old, action, actor, next) {
+  const cols = new Map((next.projetos.find((project) => project.id === action.projetoId)?.colunas ?? []).map((col) => [col.id, col]));
+  const before = old.campos ?? {};
+  const after = action.campos ?? {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !same(before[key], after[key]));
+  return keys.length > 0 && old.projetoId === action.projetoId &&
+    keys.every((key) => cols.get(key)?.criadoPor === actor.id) &&
+    same({ ...old, campos: action.campos, historico: action.historico }, action) &&
+    prepended(old.historico, action.historico) && action.historico.length - old.historico.length === 1;
+}
+
+// Valor de uma coluna personalizada conforme o tipo; undefined quando não serve (fica vazio).
+export function columnValue(col, value) {
+  if (value === '' || value === undefined || value === null) return undefined;
+  if (col.tipo === 'check') return value === true ? true : undefined;
+  if (col.tipo === 'numero') return typeof value === 'number' ? value : undefined;
+  if (col.tipo === 'data') return date(value) ? value : undefined;
+  if (col.tipo === 'lista') return (col.opcoes ?? []).includes(value) ? value : undefined;
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+// Depois de autorizar: tira das ações os valores de colunas removidas, de opções que saíram da lista
+// ou de ações que mudaram de projeto.
+export function pruneCustomFields(state) {
+  const projects = new Map(state.projetos.map((project) => [project.id, project]));
+  for (const action of state.acoes) {
+    if (!action.campos) continue;
+    const cols = new Map((projects.get(action.projetoId)?.colunas ?? []).map((col) => [col.id, col]));
+    const kept = {};
+    for (const [key, value] of Object.entries(action.campos)) {
+      const col = cols.get(key);
+      const clean = col ? columnValue(col, value) : undefined;
+      if (clean !== undefined) kept[key] = clean;
+    }
+    if (Object.keys(kept).length) action.campos = kept;
+    else delete action.campos;
+  }
+  return state;
 }
 
 function appended(old, current) {

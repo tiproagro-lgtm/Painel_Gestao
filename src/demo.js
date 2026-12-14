@@ -91,6 +91,14 @@ export function demoState(){
   acoes[2].checklist=[{id:'k'+(++n)+'s1',texto:'Levantar com Processos quais telas do financeiro entram no material.',feita:false,data:'',por:'',comentario:1,resp:'u2',prazo:D(-1)},
     {id:'k'+(++n)+'s2',texto:'Confirmar com a consultoria a data das turmas.',feita:false,data:'',por:'',comentario:2,resp:'u1',prazo:D(3)}];
   acoes[12].checklist=ck([['Reunir documentos do imóvel',true,'u1',-20],['Laudo do Corpo de Bombeiros',true,'u1',-12],['Protocolar o pedido na prefeitura',true,'u1',-11],['Acompanhar a vistoria',false]]);
+  // 1.26.0: colunas personalizadas na aba Ações do projeto do ERP.
+  projetos[0].colunas=[{id:'c1',nome:'Fornecedor',tipo:'texto',criadoPor:'u3'},{id:'c2',nome:'Aprovação',tipo:'lista',opcoes:['Aguardando','Aprovado','Recusado'],criadoPor:'u3'},
+    {id:'c3',nome:'Custo real (R$)',tipo:'numero',criadoPor:'u7'},{id:'c4',nome:'Validado pelo usuário',tipo:'check',criadoPor:'u7'}];
+  acoes[0].campos={c1:'Consultoria Alfa',c2:'Aguardando'};
+  acoes[1].campos={c1:'Consultoria Alfa',c2:'Aprovado',c3:6200};
+  acoes[2].campos={c1:'Treina+ Educação',c2:'Aguardando'};
+  acoes[3].campos={c1:'Banco do Brasil / Itaú / Sicredi',c2:'Aprovado',c3:1800,c4:true};
+  acoes[4].campos={c2:'Recusado'};
   for (const user of users) Object.assign(user, management[user.id]);
   return { users, projetos, reunioes, acoes };
 }

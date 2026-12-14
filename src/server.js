@@ -14,7 +14,7 @@ import { quadroDeAvisos } from './avisos.js';
 import { captcha } from './captcha.js';
 import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
 import { pastaSegura } from './pasta.js';
-import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, record, seedStructure, validateState,
+import { authorizeState, canReadAttachment, emailPattern, HttpError, mergeHidden, pruneCustomFields, record, seedStructure, validateState,
   visibleState } from './state.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -435,6 +435,7 @@ function saveState(req, body) {
     validateState(data);
     if (revision !== current.revision) throw new HttpError(409, 'Os dados mudaram em outra sessão. O painel foi atualizado. Repita a alteração.');
     authorizeState(current.state, data, current.user, goalDate.format(new Date()));
+    pruneCustomFields(data);
     await saveAttachments(current.state, data, body.upload);
     // 1.21.0: um registro de monitoramento por item criado, alterado ou excluído nesta gravação.
     const eventos = diferencas(current.state, data);

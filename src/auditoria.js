@@ -51,7 +51,7 @@ const colecoes = {
   projetos: { categoria: 'projetos', tipo: 'projeto', nome: (row) => row.nome, campos: {
     nome: 'Nome', descricao: 'Descrição', objetivo: 'Objetivo', responsavel: 'Responsável', equipe: 'Equipe', inicio: 'Início',
     fimPrevisto: 'Término previsto', fimReal: 'Término real', orcamento: 'Orçamento', prioridade: 'Prioridade', status: 'Status',
-    marcos: 'Marcos', anexos: 'Anexos' } },
+    marcos: 'Marcos', anexos: 'Anexos', colunas: 'Colunas personalizadas' } },
   reunioes: { categoria: 'reunioes', tipo: 'reuniao', nome: (row) => row.titulo, campos: {
     titulo: 'Título', tipo: 'Tipo', data: 'Data', hora: 'Hora', duracao: 'Duração', local: 'Local', organizador: 'Organizador',
     projetoId: 'Projeto', participantes: 'Participantes', pauta: 'Pauta', ata: 'Ata', decisoes: 'Decisões',
@@ -60,7 +60,7 @@ const colecoes = {
     oque: 'O quê', porque: 'Por quê', onde: 'Onde', quando: 'Prazo', quem: 'Responsável', como: 'Como', quanto: 'Quanto',
     origem: 'Origem', projetoId: 'Projeto', reuniaoId: 'Reunião', status: 'Status', prioridade: 'Prioridade', pct: 'Progresso',
     comentarios: 'Comentários', evidencias: 'Evidências', reprogramacoes: 'Reprogramações', metaId: 'Indicador',
-    metaMes: 'Mês do indicador', checklist: 'Checklist' } },
+    metaMes: 'Mês do indicador', checklist: 'Checklist', campos: 'Colunas personalizadas' } },
   metas: { categoria: 'metas', tipo: 'meta', nome: (row) => row.nome, campos: {
     nome: 'Nome', descricao: 'Descrição', unidade: 'Unidade', polaridade: 'Polaridade', metaPadrao: 'Meta padrão',
     tolerancia: 'Tolerância', area: 'Área', responsavel: 'Responsável', projetoId: 'Projeto', ativo: 'Situação',
@@ -109,6 +109,12 @@ function mudancas(antes, depois, colecao, nomes) {
         const add = (b ?? []).filter((id) => !(a ?? []).includes(id)).map((id) => nomes.get(id) || id);
         const rem = (a ?? []).filter((id) => !(b ?? []).includes(id)).map((id) => nomes.get(id) || id);
         partes.push(`${rotulo}: ${[add.length ? '+ ' + add.join(', ') : '', rem.length ? '− ' + rem.join(', ') : ''].filter(Boolean).join(' ')}`);
+      } else if (campo === 'colunas') {
+        const nomesA = (a ?? []).map((col) => col.nome);
+        const nomesB = (b ?? []).map((col) => col.nome);
+        const add = nomesB.filter((n) => !nomesA.includes(n));
+        const rem = nomesA.filter((n) => !nomesB.includes(n));
+        partes.push(`${rotulo}: ${[add.length ? '+ ' + add.join(', ') : '', rem.length ? '− ' + rem.join(', ') : ''].filter(Boolean).join(' ') || 'editadas'}`);
       } else partes.push(rotulo);
     } else if (campo === 'valores') {
       const meses = Object.keys({ ...a, ...b }).filter((mes) => !same(a?.[mes], b?.[mes])).sort()
