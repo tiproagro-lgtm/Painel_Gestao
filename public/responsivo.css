@@ -380,3 +380,12 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .minha-acao-meta .minha-acao-progresso .bar{flex:1}
   .minha-acao-meta .minha-acao-prazo{width:auto!important;flex:0 0 auto}
 }
+
+/* 1.24.0 · filtro de status na aba Ações do projeto: no celular, filtro ocupa a linha e os botões dividem a seguinte */
+@media (max-width: 767px) {
+  .proj-acoes-barra .proj-acoes-filtro { flex: 1 1 100%; }
+  .proj-acoes-barra .proj-acoes-filtro select { flex: 1; width: 100% !important; }
+  .proj-acoes-barra .proj-acoes-qtd { flex: 1 1 100%; }
+  .proj-acoes-barra .proj-acoes-espaco { display: none; }
+  .proj-acoes-barra .btn { flex: 1 1 auto; justify-content: center; }
+}
