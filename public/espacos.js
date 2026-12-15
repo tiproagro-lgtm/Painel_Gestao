@@ -11,7 +11,10 @@ const esEspacos=()=>ESI().filter(x=>x.tipo==='espaco').sort((a,b)=>a.nome.locale
 const esPodeCriarEspaco=()=>isMgr();
 const esLetra=nome=>(nome.trim().match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase();
 const esAvatar=(e,cls='')=>`<span class="es-av ${cls}" style="background:${esc(e.cor||ES_CORES[0])}" aria-hidden="true">${esc(esLetra(e.nome))}</span>`;
-const esIcone=x=>x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?'<span class="es-ic" aria-hidden="true">📁</span>':x.tipo==='lista'?'<span class="es-ic es-ponto" aria-hidden="true"></span>':'<span class="es-ic" aria-hidden="true">📄</span>';
+// 1.32.0: pasta com cor (ícone de pasta pintado) ou o 📁 de sempre.
+const esPastaIc=(x,cls='es-ic')=>x?.cor?`<span class="${cls} es-pasta-cor" style="--c:${esc(x.cor)}" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.6 0 1.2.24 1.6.66L12.2 6.2h6.3A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span>`:`<span class="${cls}" aria-hidden="true">📁</span>`;
+const esCadeado=x=>x.privado?`<span class="es-cad" title="${x.tipo==='espaco'?'Espaço':x.tipo==='pasta'?'Pasta':'Lista'} privad${x.tipo==='espaco'?'o':'a'}" aria-label="privado">🔒</span>`:'';
+const esIcone=x=>x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?esPastaIc(x):x.tipo==='lista'?'<span class="es-ic es-ponto" aria-hidden="true"></span>':'<span class="es-ic" aria-hidden="true">📄</span>';
 // Caminho do item até o espaço (para a trilha de navegação).
 function esCaminho(x){const out=[];let cur=x;while(cur){out.unshift(cur);cur=cur.tipo==='espaco'?null:ES(cur.pai)}return out}
 const esNomeLista=id=>{const l=ES(id);if(!l)return '';const c=esCaminho(l);return c.map(x=>x.nome).join(' › ')};
@@ -92,6 +95,8 @@ function esNovo(tipo,pai){
   esForm({tipo,nome:'',descricao:'',espacoId:p.espacoId,pai:p.id});
 }
 function esEditar(id){esFecharPop();const x=ES(id);if(x)esForm(x)}
+// Menu + > Modelos: abre o Criar pasta já com a lista de modelos aberta.
+function esNovoComModelo(pai){esNovo('pasta',pai);setTimeout(()=>document.querySelector('.es-usar-modelos')?.click(),60)}
 function esToggle(nome,on,texto,sub,dis,onchange){
   return `<label class="es-toggle-linha"><span><b>${texto}</b><small>${sub}</small></span><input type="checkbox" name="${nome}" class="es-toggle" role="switch" ${on?'checked':''} ${dis} ${onchange?`onchange="${onchange}"`:''}></label>`;
 }
@@ -112,16 +117,27 @@ function esForm(x){
     ${esToggle('privado',x.privado,'Tornar privado','Somente você, as pessoas convidadas e os administradores têm acesso',dis,'esPrivado()')}
     <div class="f full es-membros" ${x.privado?'':'hidden'} onchange="esAtualizarAvs()"><div class="es-compart"><span class="es-rot">Compartilhar apenas com:</span><span class="es-avs" id="esAvs">${esAvs(x.autor||ME().id,x.membros||[])}</span></div>${listaPessoas('membros',db.users.filter(u=>u.ativo!==false||(x.membros||[]).includes(u.id)),x.membros||[],'Pessoas do espaço')}</div>`;
   }else{
-    campos+=`<label class="f full"><span class="es-rot">Nome${x.tipo==='lista'?' <b class="es-obr">*</b>':''}</span><input name="nome" maxlength="120" required value="${esc(x.nome)}" ${dis} placeholder="${ph}"></label>`;
-    if(x.tipo!=='doc')campos+=`<label class="f full"><span class="es-rot">Descrição</span><input name="descricao" maxlength="1000" value="${esc(x.descricao||'')}" ${dis} placeholder="${x.tipo==='pasta'?'Conte um pouco sobre sua pasta (opcional)':'Para que serve esta lista (opcional)'}"></label>`;
+    const pasta=x.tipo==='pasta';
+    campos+=`<label class="f full"><span class="es-rot">Nome${x.tipo==='lista'?' <b class="es-obr">*</b>':''}</span>${pasta?`<span class="es-nome-cor"><input name="nome" maxlength="120" required value="${esc(x.nome)}" ${dis} placeholder="${ph}"><button type="button" class="es-nome-cor-bt" id="esPrevia" onclick="esPaleta()" ${dis} title="Cor da pasta" aria-label="Escolher a cor da pasta">${x.cor?esPastaIc(x,''):'<span aria-hidden="true">💧</span>'}</button></span>`:`<input name="nome" maxlength="120" required value="${esc(x.nome)}" ${dis} placeholder="${ph}">`}</label>`;
+    if(pasta)campos+=`<div class="es-cores full" id="esCores" hidden role="radiogroup" aria-label="Cor da pasta"><label class="es-cor sem"><input type="radio" name="cor" value="" ${!x.cor?'checked':''} ${dis} onchange="esPreviaCorPasta()"><span aria-label="Sem cor">📁</span></label>${ES_CORES.map(c=>`<label class="es-cor" style="--c:${c}"><input type="radio" name="cor" value="${c}" ${x.cor===c?'checked':''} ${dis} onchange="esPreviaCorPasta()"><span aria-label="${c}"></span></label>`).join('')}</div>`;
+    if(x.tipo!=='doc')campos+=`<label class="f full"><span class="es-rot">Descrição</span><input name="descricao" maxlength="1000" value="${esc(x.descricao||'')}" ${dis} placeholder="${pasta?'Conte um pouco sobre sua pasta (opcional)':'Para que serve esta lista (opcional)'}"></label>`;
     const locais=esLocais(x.tipo,x.espacoId,x.id,novo);
-    campos+=`<label class="f full"><span class="es-rot">${x.tipo==='pasta'?'Selecione uma localização':x.tipo==='lista'?'Espaço (localização)':'Localização'}</span><select name="pai" ${dis}>${locais.map(([v,t,o,n])=>`<option value="${v}" ${v===x.pai?'selected':''}>${'   '.repeat(n)}${ES_ICONE_LOCAL[o.tipo]} ${esc(t)}</option>`).join('')}</select></label>`;
+    campos+=`<label class="f full"><span class="es-rot">${pasta?'Selecione uma localização':x.tipo==='lista'?'Espaço (localização)':'Localização'}</span><select name="pai" ${dis} onchange="esRotuloStForm()">${locais.map(([v,t,o,n])=>`<option value="${v}" ${v===x.pai?'selected':''}>${'   '.repeat(n)}${ES_ICONE_LOCAL[o.tipo]} ${esc(t)}</option>`).join('')}</select></label>`;
+    if(x.tipo!=='doc'){
+      // Configurações > Status, como no ClickUp. Ao criar, escolhe herdar ou um modelo; ao editar, abre o Editar status.
+      campos+=`<div class="f full"><span class="es-rot">Configurações</span><input type="hidden" name="stModelo" value="">
+        <button type="button" class="es-cfg-linha" ${novo?`onclick="esEscolherStForm(event)" aria-haspopup="menu"`:`onclick="fecharModal();esEditarStatus('${x.id}')"`} ${novo||x.gerir?'':'disabled'}><span class="es-cfg-ic" aria-hidden="true">◎</span><span class="grow"><b>Status</b><small id="esStRot">${novo?esTextoHerdaSt(ES(x.pai)):(x.status?`Personalizados: ${esc(x.status.ativos.concat(x.status.feitos||[],x.status.fechados).map(s=>s.nome).join(', ')).slice(0,90)}`:esTextoHerdaSt(ES(x.pai)))}</small></span><span class="es-info" title="Os status das ações desta ${pasta?'pasta':'lista'}. Sem personalizar, valem os status de onde ela está.">?</span><span aria-hidden="true">›</span></button></div>`;
+      const esp=ES(x.espacoId),candidatos=db.users.filter(u=>(u.ativo!==false||(x.membros||[]).includes(u.id))&&(!esp?.privado||u.perfil==='Administrador'||u.id===esp.autor||(esp.membros||[]).includes(u.id)));
+      campos+=esToggle('privado',x.privado,'Tornar privado','Somente você, os membros convidados, o dono do espaço e os administradores têm acesso',dis,'esPrivado()');
+      campos+=`<div class="f full es-membros" ${x.privado?'':'hidden'} onchange="esAtualizarAvs()"><div class="es-compart"><span class="es-rot">Compartilhar apenas com</span><span class="es-avs" id="esAvs">${esAvs(x.autor||ME().id,x.membros||[])}</span></div>${listaPessoas('membros',candidatos,x.membros||[],'Pessoas com acesso')}</div>`;
+      if(pasta&&novo)campos+=`<input type="hidden" name="modeloPasta" value=""><div class="full small muted" id="esModeloPastaInfo" hidden></div>`;
+    }
   }
   if(x.tipo==='espaco'&&!novo&&x.gerir)campos+=`<button type="button" class="es-fx-linha full" onclick="esFluxoEditar('${x.id}')"><span class="es-fx-ic" aria-hidden="true">⊞</span><span class="grow"><b>Fluxo de trabalho</b><small>Visualizações, status das ações e recursos do espaço</small></span><span aria-hidden="true">›</span></button>`;
   const info=novo?'':`<div class="small muted full">Criado por ${esc(NC(x.autor))} em ${esData(x.criado)}${x.atualizado>x.criado+60000?` · alterado em ${esData(x.atualizado)}`:''}${ed?'':' · Você não tem permissão para alterar este item.'}</div>`;
   const tit=novo?{espaco:'Criar espaço',pasta:'Criar pasta',lista:'Criar lista',doc:'Criar documento'}[x.tipo]:`${ed?'Editar':'Detalhes d'+(x.tipo==='pasta'||x.tipo==='lista'?'a':'o')} ${ES_TIPO[x.tipo][1]}`;
   abrirModal(tit,`<p class="es-sub">${sub}</p><form id="fes" class="grid es-form" onsubmit="event.preventDefault();esGravar()"><input type="hidden" name="id" value="${x.id||''}"><input type="hidden" name="tipo" value="${x.tipo}">${campos}${info}</form>`,
-    `${!novo&&x.gerir?`<button class="btn danger" style="margin-right:auto" onclick="esExcluir('${x.id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">${ed?'Cancelar':'Fechar'}</button>${ed?`<button class="btn es-escuro" onclick="esGravar()">${novo?(x.tipo==='espaco'?'Continuar':'Criar'):'Salvar'}</button>`:''}`);
+    `${!novo&&x.gerir?`<button class="btn danger" style="margin-right:auto" onclick="esExcluir('${x.id}')">Excluir</button>`:''}${novo&&x.tipo==='pasta'?`<button type="button" class="btn es-usar-modelos" style="margin-right:auto" onclick="esMenuModelosPasta(event)" aria-haspopup="menu">Usar modelos</button>`:''}<button class="btn" onclick="fecharModal()">${ed?'Cancelar':'Fechar'}</button>${ed?`<button class="btn es-escuro" onclick="esGravar()">${novo?(x.tipo==='espaco'?'Continuar':'Criar'):'Salvar'}</button>`:''}`);
   document.getElementById('modal').classList.add('es-modal');
   if(novo)document.querySelector('#fes [name=nome]')?.focus();
 }
@@ -134,16 +150,71 @@ function esAvs(dono,membros){const ids=[dono,...membros.filter(u=>u!==dono)],mai
   return ids.slice(0,6).map(u=>`<span class="es-av-p" title="${esc(U(u).nome)}${u===dono?' (dono)':''}">${av(u)}</span>`).join('')+(mais>0?`<span class="es-av-mais">+${mais}</span>`:'')}
 function esAtualizarAvs(){const f=document.getElementById('fes'),el=document.getElementById('esAvs');if(!f||!el)return;const id=f.id.value;el.innerHTML=esAvs(id?ES(id)?.autor:ME().id,new FormData(f).getAll('membros'))}
 function esPrivado(){const f=document.getElementById('fes');f.querySelector('.es-membros').hidden=!f.privado.checked}
+function esPreviaCorPasta(){const f=document.getElementById('fes'),c=new FormData(f).get('cor');document.getElementById('esPrevia').innerHTML=c?esPastaIc({cor:c},''):'<span aria-hidden="true">💧</span>'}
+// "Usar status de Espaço" / "da Pasta" / "do painel", conforme de onde viriam os status.
+function esTextoHerdaSt(pai){const fonte=esFonteSt(pai);return fonte?`Usar status ${fonte.tipo==='espaco'?'do espaço':fonte.tipo==='pasta'?'da pasta':'da lista'} (${esc(fonte.nome)})`:'Usar status do painel'}
+function esRotuloStForm(){const f=document.getElementById('fes');if(!f||f.id.value||!f.stModelo)return;const k=f.stModelo.value,el=document.getElementById('esStRot');
+  if(el)el.innerHTML=k?`Modelo: ${esc(esModelosMeus()[k]?.nome||ES_MODELOS_ST[k]?.[0]||k)}`:esTextoHerdaSt(ES(f.pai.value))}
+function esEscolherStForm(ev){
+  ev.stopPropagation();const f=document.getElementById('fes'),bt=ev.currentTarget,atual=f.stModelo.value;
+  const aberto=document.getElementById('esPop');esFecharPop();if(aberto?.dataset.de==='stform')return;
+  const item=(k,t,cad)=>`<button type="button" role="menuitemradio" aria-checked="${atual===k}" onclick="esDefinirStForm('${k}')"><span class="es-pop-ic" aria-hidden="true">${atual===k?'✓':''}</span><span><b>${esc(t)}</b>${cad?`<small>${cad}</small>`:''}</span></button>`;
+  const meus=Object.entries(esModelosMeus());
+  esPopEm(bt,'stform',`<div class="es-pop-tit">Status d${f.tipo.value==='pasta'?'a pasta':'a lista'}</div>${item('',esTextoHerdaSt(ES(f.pai.value)).replace(/<[^>]+>/g,''),'Herda e acompanha as mudanças de lá')}<hr><div class="es-pop-grupo">Usar um modelo</div>${Object.entries(ES_MODELOS_ST).map(([k,[t,c]])=>item(k,t,esc(c.ativos.concat(c.feitos||[],c.fechados).map(s=>Array.isArray(s)?s[0]:s.nome).join(' › ')))).join('')}${meus.length?`<div class="es-pop-grupo">Meus modelos</div>${meus.map(([k,m])=>item(k,m.nome,'')).join('')}`:''}<div class="small muted" style="padding:6px 10px 4px">Depois de criar, ◎ Status ajusta nomes e cores.</div>`,'es-pop-largo');
+}
+function esDefinirStForm(k){const f=document.getElementById('fes');esFecharPop();if(!f)return;f.stModelo.value=k;esRotuloStForm()}
+// Modelos de pasta ("Usar modelos" no Criar pasta): já criam listas, documentos e os status.
+const ES_MODELOS_PASTA={
+  projeto:{nome:'Projeto',ic:'🚀',desc:'Planejamento, execução e encerramento, com os status de Projetos',st:'projetos',listas:['Planejamento','Execução','Encerramento'],docs:['Termo de abertura']},
+  cliente:{nome:'Cliente',ic:'🤝',desc:'Propostas, entregas e pós-venda de um cliente',st:'aprovacao',listas:['Propostas','Entregas','Pós-venda'],docs:['Ficha do cliente']},
+  equipe:{nome:'Equipe',ic:'👥',desc:'Rotinas e demandas da equipe, com combinados',st:'simples',listas:['Rotinas','Demandas'],docs:['Combinados da equipe']},
+  sprints:{nome:'Sprints',ic:'🏃',desc:'Backlog e sprint atual, com os status de Scrum',st:'scrum',listas:['Backlog','Sprint 1'],docs:['Retrospectiva']},
+  atendimento:{nome:'Atendimento',ic:'🎧',desc:'Chamados e melhorias, com os status de Chamados',st:'chamados',listas:['Chamados','Melhorias']}
+};
+function esMenuModelosPasta(ev){
+  ev.stopPropagation();const bt=ev.currentTarget,f=document.getElementById('fes'),atual=f?.modeloPasta?.value||'';
+  const aberto=document.getElementById('esPop');esFecharPop();if(aberto?.dataset.de==='mpasta')return;
+  esPopEm(bt,'mpasta',`<div class="es-pop-tit">Modelos de pasta</div>${Object.entries(ES_MODELOS_PASTA).map(([k,m])=>`<button type="button" role="menuitemradio" aria-checked="${atual===k}" onclick="esUsarModeloPasta('${k}')"><span class="es-pop-ic" aria-hidden="true">${m.ic}</span><span><b>${esc(m.nome)}${atual===k?' ✓':''}</b><small>${esc(m.desc)}. Cria: ${m.listas.map(l=>'☰ '+esc(l)).join(', ')}${(m.docs||[]).map(d=>', 📄 '+esc(d)).join('')}</small></span></button>`).join('')}${atual?`<hr><button type="button" role="menuitem" onclick="esUsarModeloPasta('')"><span class="es-pop-ic" aria-hidden="true">✕</span><span><b>Sem modelo</b></span></button>`:''}`,'es-pop-largo',true);
+}
+function esUsarModeloPasta(k){
+  const f=document.getElementById('fes');esFecharPop();if(!f)return;const m=ES_MODELOS_PASTA[k];
+  f.modeloPasta.value=k;if(m&&!f.nome.value.trim())f.nome.value=m.nome;
+  f.stModelo.value=m?m.st:'';esRotuloStForm();
+  const info=document.getElementById('esModeloPastaInfo');info.hidden=!m;
+  if(m)info.innerHTML=`Modelo <b>${esc(m.nome)}</b>: a pasta já vem com ${m.listas.map(l=>'☰ '+esc(l)).join(', ')}${(m.docs||[]).map(d=>', 📄 '+esc(d)).join('')}.`;
+  const b=document.querySelector('.es-usar-modelos');if(b)b.textContent=m?`Modelo: ${m.nome}`:'Usar modelos';
+}
+// Abre um menu suspenso (#esPop) junto do botão. acima=true abre para cima (botões no rodapé).
+function esPopEm(bt,de,html,cls='',acima=false){
+  const pop=document.createElement('div');pop.id='esPop';pop.className='es-pop '+cls;pop.dataset.de=de;pop.setAttribute('role','menu');pop.innerHTML=html;
+  document.body.appendChild(pop);
+  const r=bt.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+  let left=Math.min(r.left,innerWidth-w-8),top=acima?r.top-h-6:r.bottom+6;
+  if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);if(top<8)top=8;
+  pop.style.left=Math.max(8,left)+'px';pop.style.top=top+'px';
+  pop.querySelector('button')?.focus();
+  setTimeout(()=>document.addEventListener('click',function fora(e){if(!pop.contains(e.target)){esFecharPop();document.removeEventListener('click',fora)}}));
+}
 async function esGravar(){
   const f=document.getElementById('fes');if(!f.reportValidity())return;
   const fd=new FormData(f),tipo=fd.get('tipo'),id=fd.get('id');
   const item={...(id?{id}:{}),tipo,nome:fd.get('nome').trim(),descricao:fd.get('descricao')||''};
   if(tipo==='espaco'){item.cor=fd.get('cor')||ES_CORES[0];item.privado=f.privado.checked;item.membros=item.privado?fd.getAll('membros'):[];item.permissao=fd.get('permissao')||'editar'}
-  else{const pai=ES(fd.get('pai'));if(!pai)return toast('Escolha a localização');item.pai=pai.id;item.espacoId=pai.espacoId}
+  else{const pai=ES(fd.get('pai'));if(!pai)return toast('Escolha a localização');item.pai=pai.id;item.espacoId=pai.espacoId;
+    if(tipo!=='doc'){item.privado=!!f.privado?.checked;item.membros=item.privado?fd.getAll('membros'):[]}
+    if(tipo==='pasta')item.cor=fd.get('cor')||'';
+    if(!id&&fd.get('stModelo')){const st=esModeloSt(fd.get('stModelo'));if(st)item.status=st}}
   if(tipo==='espaco'&&!id)return esFluxoNovo(item);
+  const modelo=!id&&tipo==='pasta'?ES_MODELOS_PASTA[fd.get('modeloPasta')]:null;
   const r=await esEnviar('salvar',{item});
   if(!r)return;
   fecharModal();
+  if(modelo){
+    // Modelo de pasta: cria as listas e os documentos que vêm com ele, dentro da pasta nova.
+    for(const nome of modelo.listas)await esEnviar('salvar',{item:{tipo:'lista',nome,descricao:'',pai:r.id,espacoId:item.espacoId}});
+    for(const nome of modelo.docs||[])await esEnviar('salvar',{item:{tipo:'doc',nome,pai:r.id,espacoId:item.espacoId}});
+    esAbertos().add(r.id);
+  }
   if(!id){toast(`${ES_TIPO[tipo][0]} criad${tipo==='pasta'||tipo==='lista'?'a':'o'}.`);esAbrir(r.id)}
   else toast('Alterações salvas.');
 }
@@ -171,7 +242,8 @@ function esMenuCriar(id,ev){
   esFecharPop();if(aberto&&aberto.dataset.de===id)return;
   const op=(t,i,d)=>`<button type="button" role="menuitem" onclick="esNovo('${t}','${x.id}')"><span class="es-pop-ic" aria-hidden="true">${i}</span><span><b>${ES_TIPO[t][0]}</b>${d?`<small>${d}</small>`:''}</span></button>`;
   const pop=document.createElement('div');pop.id='esPop';pop.className='es-pop';pop.dataset.de=id;pop.setAttribute('role','menu');
-  pop.innerHTML=`<div class="es-pop-tit">Criar em ${esc(x.nome)}</div>${x.tipo!=='lista'?op('lista','☰','Acompanhe ações, responsáveis e prazos'):''}${x.tipo==='espaco'?op('pasta','📁','Agrupe listas e documentos'):''}${x.tipo!=='lista'?'<hr>':''}${op('doc','📄','')}`;
+  pop.classList.add('es-pop-criar');
+  pop.innerHTML=`<div class="es-pop-tit">Criar em ${esc(x.nome)}</div>${x.tipo!=='lista'?op('lista','☰','Acompanhe ações, projetos, pessoas e muito mais'):''}${x.tipo==='espaco'?op('pasta','📁','Agrupe listas, documentos e muito mais'):''}${x.tipo!=='lista'?'<hr>':''}${op('doc','📄','Procedimentos, atas, guias e combinados')}${x.tipo==='espaco'?`<hr><button type="button" role="menuitem" onclick="esNovoComModelo('${x.id}')"><span class="es-pop-ic" aria-hidden="true">✨</span><span><b>Modelos</b><small>Pasta pronta, com listas, documentos e status</small></span></button>`:''}`;
   document.body.appendChild(pop);
   const r=bt?bt.getBoundingClientRect():{right:innerWidth/2,bottom:innerHeight/3,top:innerHeight/3};
   const w=pop.offsetWidth,h=pop.offsetHeight;
@@ -193,7 +265,7 @@ function esNo(x,nivel){
   const criar=esEscreveEm(x)&&x.tipo!=='doc'&&x.tipo!=='lista';
   return `<div class="es-no${sel?' sel':''} t-${x.tipo}" style="--n:${nivel}">
     ${temFilhos?`<button type="button" class="es-seta${aberto?' aberta':''}" aria-label="${aberto?'Recolher':'Expandir'} ${esc(x.nome)}" aria-expanded="${aberto}" onclick="esAlternar('${x.id}',event)">▸</button>`:'<span class="es-seta vazia"></span>'}
-    <button type="button" class="es-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="true"':''} title="${esc(x.nome)}">${x.tipo==='lista'?`<span class="es-ic es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:esIcone(x)}<span class="es-txt">${esc(x.nome)}</span>${x.tipo==='espaco'&&x.privado?'<span class="es-cad" title="Espaço privado" aria-label="privado">🔒</span>':''}${cnt?`<span class="es-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
+    <button type="button" class="es-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="true"':''} title="${esc(x.nome)}">${x.tipo==='lista'?`<span class="es-ic es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:esIcone(x)}<span class="es-txt">${esc(x.nome)}</span>${esCadeado(x)}${cnt?`<span class="es-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
     <span class="es-bts">${x.gerir||x.tipo!=='espaco'?`<button type="button" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes de'} ${esc(x.nome)}" onclick="esEditar('${x.id}')">⋯</button>`:''}${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
   </div>${temFilhos&&aberto?filhos.map(f=>esNo(f,nivel+1)).join(''):''}`;
 }
@@ -214,10 +286,10 @@ function esNoLateral(x){
   const aberto=esAbertos().has(x.id),sel=state.view==='espacos'&&state.esSel===x.id;
   const cnt=x.tipo==='lista'?esAcoesLista(x.id).filter(aberta).length:0;
   const criar=esEscreveEm(x)&&(x.tipo==='espaco'||x.tipo==='pasta');
-  const ic=x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?`<span class="es-lat-ic" aria-hidden="true">${aberto&&filhos.length?'📂':'📁'}</span>`:x.tipo==='lista'?`<span class="es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:'<span class="es-lat-ic" aria-hidden="true">📄</span>';
+  const ic=x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?(x.cor?esPastaIc(x,'es-lat-ic'):`<span class="es-lat-ic" aria-hidden="true">${aberto&&filhos.length?'📂':'📁'}</span>`):x.tipo==='lista'?`<span class="es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:'<span class="es-lat-ic" aria-hidden="true">📄</span>';
   return `<div class="es-lat-no t-${x.tipo}${sel?' on':''}">
     ${filhos.length?`<button type="button" class="es-lat-seta${aberto?' aberta':''}" aria-label="${aberto?'Recolher':'Expandir'} ${esc(x.nome)}" aria-expanded="${aberto}" onclick="esAlternar('${x.id}',event)">▸</button>`:'<span class="es-lat-seta vazia"></span>'}
-    <button type="button" class="es-lat-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="page"':''} title="${esc(x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span>${x.tipo==='espaco'&&x.privado?'<span class="es-cad" aria-label="privado">🔒</span>':''}${cnt?`<span class="es-lat-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
+    <button type="button" class="es-lat-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="page"':''} title="${esc(x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span>${esCadeado(x)}${cnt?`<span class="es-lat-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
     <span class="es-lat-bts">${x.gerir||x.tipo!=='espaco'?`<button type="button" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes de'} ${esc(x.nome)}" onclick="event.stopPropagation();esEditar('${x.id}')">⋯</button>`:''}${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
   </div>${filhos.length&&aberto?`<div class="es-lat-filhos">${filhos.map(esNoLateral).join('')}</div>`:''}`;
 }
@@ -262,7 +334,7 @@ function esCabecalho(x,abas,botoes){
   const e=ES(x.espacoId);
   const criar=esEscreveEm(x)&&x.tipo!=='doc';
   return `<div class="es-topo">${esTrilha(x)}
-    <div class="es-titulo-linha"><h1>${x.tipo==='espaco'?esAvatar(x,'medio'):x.tipo==='pasta'?'<span aria-hidden="true">📁</span>':x.tipo==='lista'?`<span class="es-ic es-ponto grande" style="--c:${esc(e?.cor||'')}" aria-hidden="true"></span>`:'<span aria-hidden="true">📄</span>'} ${esc(x.nome)}${x.tipo==='espaco'&&x.privado?' <span class="badge b-gray">🔒 Privado</span>':''}</h1>
+    <div class="es-titulo-linha"><h1>${x.tipo==='espaco'?esAvatar(x,'medio'):x.tipo==='pasta'?esPastaIc(x,'es-ic grande'):x.tipo==='lista'?`<span class="es-ic es-ponto grande" style="--c:${esc(e?.cor||'')}" aria-hidden="true"></span>`:'<span aria-hidden="true">📄</span>'} ${esc(x.nome)}${x.privado?' <span class="badge b-gray">🔒 Privado</span>':''}</h1>
       <div class="es-titulo-bts">${botoes||''}${x.tipo==='espaco'||x.tipo==='pasta'?`<button class="btn" onclick="esEditarStatus('${x.id}')" title="Status das ações ${x.tipo==='pasta'?'desta pasta':'deste espaço'}">◎ Status</button>`:''}${criar?`<button class="btn es-escuro" onclick="esMenuCriar('${x.id}',event)">+ Criar</button>`:''}<button class="btn" onclick="esEditar('${x.id}')" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes'}">${x.gerir?'⚙️':'ℹ️'}</button></div></div>
     ${x.descricao?`<div class="muted es-desc">${esc(x.descricao)}</div>`:''}
     ${abas?`<div class="es-abas" role="tablist">${abas}</div>`:''}

@@ -60,6 +60,10 @@ const permissao = (espaco) => (permissoes.includes(espaco.permissao) ? espaco.pe
 const escreve = (user) => user.perfil !== 'Leitor';
 // Cria itens e edita o texto dos documentos dentro do espaço.
 const escreveEm = (user, espaco) => escreve(user) && (geriEspaco(user, espaco) || permissao(espaco) !== 'ver');
+// 1.32.0: pasta ou lista privada (como o "Tornar privado" do ClickUp): só quem criou, as pessoas escolhidas,
+// o dono do espaço e os administradores veem o item e o que há dentro dele.
+const vePrivado = (user, espaco, item) => !item.privado || admin(user) || espaco.autor === user.id ||
+  item.autor === user.id || (item.membros || []).includes(user.id);
 const geriItem = (user, espaco, item) => geriEspaco(user, espaco) ||
   (escreveEm(user, espaco) && (permissao(espaco) === 'total' || item.autor === user.id));
 
@@ -151,14 +155,32 @@ export function espacos(db) {
     return row ? linha(row) : naoExiste();
   }
 
+  // Confere se a pessoa vê o item: espaço visível e nenhuma pasta ou lista privada no caminho que ela não vê.
+  async function conferirAcesso(user, espaco, atual) {
+    if (!veEspaco(user, espaco)) naoExiste();
+    for (let x = atual, passos = 0; x && x.tipo !== 'espaco' && passos < 10; passos++) {
+      if (!vePrivado(user, espaco, x)) naoExiste();
+      x = x.pai && x.pai !== espaco.id ? await item(x.pai).catch(() => null) : null;
+    }
+  }
+
   // Só os espaços que a pessoa vê, com tudo o que há dentro (sem o conteúdo dos documentos).
   async function listar(state, user) {
     const pessoas = new Set(state.users.map((row) => row.id));
     const itens = await todos();
     const visiveis = new Map(itens.filter((row) => row.tipo === 'espaco' && veEspaco(user, row)).map((row) => [row.id, row]));
-    return itens.filter((row) => visiveis.has(row.espacoId)).map((row) => {
+    const porId = new Map(itens.map((row) => [row.id, row]));
+    // Some o item que está numa pasta ou lista privada (ou é uma) que a pessoa não vê.
+    const liberado = (row) => {
       const espaco = visiveis.get(row.espacoId);
-      const extra = row.tipo === 'espaco' ? { membros: row.membros.filter((key) => pessoas.has(key)) } : {};
+      for (let atual = row, passos = 0; atual && atual.tipo !== 'espaco' && passos < 10; atual = porId.get(atual.pai), passos++) {
+        if (!vePrivado(user, espaco, atual)) return false;
+      }
+      return true;
+    };
+    return itens.filter((row) => visiveis.has(row.espacoId) && liberado(row)).map((row) => {
+      const espaco = visiveis.get(row.espacoId);
+      const extra = row.tipo === 'espaco' || row.privado ? { membros: (row.membros || []).filter((key) => pessoas.has(key)) } : {};
       return { ...row, ...extra, gerir: row.tipo === 'espaco' ? geriEspaco(user, row) : geriItem(user, espaco, row),
         criar: escreveEm(user, espaco) };
     });
@@ -180,13 +202,27 @@ export function espacos(db) {
         permissao: permissoes.includes(entrada.permissao) ? entrada.permissao : 'editar' };
     }
     if (tipo === 'doc') return { nome };
-    return { nome, descricao: texto(entrada.descricao, 1000, 'Descrição') };
+    const dados = { nome, descricao: texto(entrada.descricao, 1000, 'Descrição') };
+    if (tipo === 'pasta' && coresEspaco.includes(entrada.cor)) dados.cor = entrada.cor;
+    if (entrada.privado === true) {
+      const pessoas = new Set(state.users.map((row) => row.id));
+      const membros = entrada.membros === undefined ? [] : entrada.membros;
+      if (!Array.isArray(membros) || membros.length > limiteMembros || !membros.every((key) => typeof key === 'string')) {
+        reject('Pessoas escolhidas inválidas.');
+      }
+      const unicos = [...new Set(membros)];
+      if (!unicos.every((key) => pessoas.has(key))) reject('Uma das pessoas escolhidas não existe mais. Atualize a página.');
+      dados.privado = true;
+      dados.membros = unicos;
+    }
+    return dados;
   }
 
   // Confere se o "pai" escolhido existe, é do mesmo espaço e aceita este tipo de item.
-  async function conferirPai(tipo, espacoId, paiId) {
+  async function conferirPai(tipo, espacoId, paiId, user, espaco) {
     if (paiId === espacoId) return;
     const pai = await item(paiId).catch(() => reject('A pasta ou lista escolhida não existe mais. Atualize a página.'));
+    if (pai.espacoId === espacoId && user) await conferirAcesso(user, espaco, pai);
     if (pai.espacoId !== espacoId || !pais[tipo].includes(pai.tipo)) reject(`Não é possível colocar ${rotuloTipo[tipo] === 'pasta' ? 'uma pasta' : 'este item'} aí.`);
   }
 
@@ -223,7 +259,7 @@ export function espacos(db) {
         if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
         espacoId = espaco.id;
         pai = typeof entrada.pai === 'string' && entrada.pai ? entrada.pai : espaco.id;
-        await conferirPai(tipo, espacoId, pai);
+        await conferirPai(tipo, espacoId, pai, user, espaco);
       }
       await db.run(`INSERT INTO espacos (id, tipo, espaco, pai, dados, conteudo, autor, editado_por, criado, atualizado)
         VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?)`, id, tipo, espacoId, pai, JSON.stringify(tipo === 'doc' ? { ...dados, resumo: '' } : dados),
@@ -232,16 +268,21 @@ export function espacos(db) {
     }
     const atual = await item(entrada.id);
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    if (!veEspaco(user, espaco)) naoExiste();
+    await conferirAcesso(user, espaco, atual);
     if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) {
       deny(atual.tipo === 'espaco' ? 'Só quem criou o espaço (ou um administrador) altera o espaço.'
         : `Só quem criou ${rotuloTipo[atual.tipo] === 'pasta' ? 'a pasta' : rotuloTipo[atual.tipo] === 'lista' ? 'a lista' : 'o documento'}, o dono do espaço ou um administrador altera este item.`);
     }
     const dados = limpar(atual.tipo, entrada, state);
+    // 1.32.0: sem as chaves, a pasta ou lista mantém a privacidade e a cor que tinha.
+    if (atual.tipo === 'pasta' || atual.tipo === 'lista') {
+      if (entrada.privado === undefined && atual.privado) { dados.privado = true; dados.membros = atual.membros || []; }
+      if (atual.tipo === 'pasta' && entrada.cor === undefined && atual.cor) dados.cor = atual.cor;
+    }
     let pai = atual.pai;
     if (atual.tipo !== 'espaco' && typeof entrada.pai === 'string' && entrada.pai && entrada.pai !== atual.pai) {
       if (entrada.pai === atual.id) reject('Escolha outro lugar para o item.');
-      await conferirPai(atual.tipo, atual.espacoId, entrada.pai);
+      await conferirPai(atual.tipo, atual.espacoId, entrada.pai, user, espaco);
       pai = entrada.pai;
     }
     if (atual.tipo === 'doc') dados.resumo = atual.resumo || '';
@@ -264,7 +305,7 @@ export function espacos(db) {
   async function excluir(user, id) {
     const atual = await item(id);
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    if (!veEspaco(user, espaco)) naoExiste();
+    await conferirAcesso(user, espaco, atual);
     if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) deny();
     const itens = (await db.all('SELECT id, tipo, pai FROM espacos WHERE espaco = ?', atual.espacoId));
     const remover = new Set([atual.id]);
@@ -283,7 +324,7 @@ export function espacos(db) {
     const atual = await item(id);
     if (atual.tipo !== 'espaco' && atual.tipo !== 'pasta') naoExiste();
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    if (!veEspaco(user, espaco)) naoExiste();
+    await conferirAcesso(user, espaco, atual);
     if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
     const { id: _i, tipo: _t, espacoId: _e, pai: _p, autor: _a, editadoPor: _ed, criado: _c, atualizado: _u, ...dados } = atual;
     const lista = limparFavoritos(favoritos) || [];
@@ -296,7 +337,7 @@ export function espacos(db) {
     const atual = await item(id);
     if (atual.tipo !== 'doc') naoExiste();
     const espaco = await item(atual.espacoId);
-    if (!veEspaco(user, espaco)) naoExiste();
+    await conferirAcesso(user, espaco, atual);
     const { conteudo } = await db.get('SELECT conteudo FROM espacos WHERE id = ?', id);
     return { id, conteudo, atualizado: atual.atualizado, editadoPor: atual.editadoPor };
   }
@@ -306,7 +347,7 @@ export function espacos(db) {
     const atual = await item(id);
     if (atual.tipo !== 'doc') naoExiste();
     const espaco = await item(atual.espacoId);
-    if (!veEspaco(user, espaco)) naoExiste();
+    await conferirAcesso(user, espaco, atual);
     if (!escreveEm(user, espaco)) deny(escreve(user) ? 'Neste espaço você tem permissão só para ver.' : 'O perfil Leitor só lê os documentos.');
     if (typeof conteudo !== 'string' || conteudo.length > limiteDocumento) {
       reject(`O documento passou do limite de ${Math.round(limiteDocumento / 1000)} mil caracteres.`);
@@ -324,7 +365,7 @@ export function espacos(db) {
 
   // Pessoa excluída do cadastro sai da lista de pessoas dos espaços privados.
   async function removerUsuario(uid) {
-    for (const row of await db.all("SELECT id, dados FROM espacos WHERE tipo = 'espaco'")) {
+    for (const row of await db.all("SELECT id, dados FROM espacos")) {
       const dados = JSON.parse(row.dados);
       if (!dados.membros?.includes(uid)) continue;
       dados.membros = dados.membros.filter((key) => key !== uid);

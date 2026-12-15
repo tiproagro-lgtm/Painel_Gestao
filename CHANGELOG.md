@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.32.0 · não publicada
+
+Janela **Criar pasta** e menu **+** do espaço no modelo do ClickUp.
+
+- **Criar pasta**: nome com o botão de **cor da pasta** (💧, a pasta aparece pintada no menu e no título), descrição, localização, **Configurações › Status** (usar os status do espaço/pasta ou já escolher um modelo, como Kanban, Scrum ou Projetos), **Tornar privado** e **Compartilhar apenas com**.
+- **Usar modelos** no rodapé: pastas prontas (Projeto, Cliente, Equipe, Sprints e Atendimento) que já criam as listas, os documentos e os status.
+- **Criar lista** ganha o mesmo **Configurações › Status** e o **Tornar privado**.
+- **Pastas e listas privadas**: só quem criou, as pessoas escolhidas, o dono do espaço e os administradores veem o item e tudo o que há dentro (o servidor também recusa abrir, editar ou criar dentro para quem não tem acesso). O 🔒 aparece no menu lateral e no título. As ações de uma lista privada continuam em Planos de Ação pelas regras de sempre, como já acontece com o espaço privado.
+- **Menu +** do espaço: Lista, Pasta e Documento com descrições, e **Modelos** (abre o Criar pasta já com os modelos).
+- Banco: sem tabela nova. Pastas e listas ganham as chaves opcionais `privado`, `membros` e `cor` (pasta) no JSON da tabela `espacos`. A 1.31.0 ignora essas chaves (mostraria as pastas privadas para todos), então voltar de versão pede restaurar o `pg_dump`.
+
 ## 1.31.0 · não publicada
 
 Mais recursos dos Espaços no modelo do ClickUp, com base nos novos prints de referência.

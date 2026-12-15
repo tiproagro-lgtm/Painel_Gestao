@@ -627,3 +627,26 @@ button.es-st-ic:hover{box-shadow:0 0 0 4px var(--soft)}
 .es-grupos table[data-livre] thead th:last-child{padding-right:40px}
 .es-lista-corpo.com-campos .es-grupos table[data-livre]{min-width:900px}
 .es-eq-lista .small{white-space:nowrap}
+
+/* ===== 1.32.0: Criar pasta no modelo do ClickUp (cor, Configurações › Status, privado, modelos) ===== */
+.es-nome-cor{position:relative;display:block;margin-top:6px;font-size:inherit!important}
+.es-nome-cor input{width:100%;padding-right:42px}
+.es-nome-cor-bt{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0!important;display:grid;place-items:center;border:0;border-radius:8px;background:none;cursor:pointer;font-size:15px;color:var(--muted)}
+.es-nome-cor-bt:hover{background:var(--soft)}
+.es-cor.sem span{background:var(--soft);display:grid;place-items:center;font-size:15px}
+.es-pasta-cor{display:inline-grid;place-items:center;color:var(--c);vertical-align:middle;line-height:0}
+.es-pasta-cor.grande svg{width:24px;height:24px}
+.es-cfg-linha{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:6px;cursor:pointer;font:inherit}
+.es-cfg-linha:hover:not(:disabled){background:var(--soft)}
+.es-cfg-linha:disabled{cursor:default;opacity:.7}
+.es-cfg-linha b{display:block;font-weight:500;font-size:14px}
+.es-cfg-linha small{display:block;color:var(--muted);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.es-cfg-linha .grow{min-width:0}
+.es-cfg-ic{width:40px;height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;font-size:18px;color:var(--muted);background:var(--bg,var(--soft))}
+.es-cfg-linha .es-info{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--soft);font-size:11px}
+.es-pop.es-pop-largo{width:340px;max-height:min(460px,calc(100vh - 16px));overflow:auto}
+.es-pop-largo small{line-height:1.35}
+.es-pop.es-pop-criar{width:300px}
+#esModeloPastaInfo{background:var(--soft);border-radius:10px;padding:10px 12px}
+@media (max-width:480px){.es-pop.es-pop-largo{width:calc(100vw - 16px)}}
+.es-cfg-linha .grow{flex:1}
