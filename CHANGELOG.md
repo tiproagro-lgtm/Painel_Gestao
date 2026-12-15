@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.33.0 · não publicada
+
+Organização e segurança dos Espaços, com base na documentação de Espaços do ClickUp.
+
+- **Lixeira**: excluir um espaço, pasta, lista ou documento agora manda para a **Lixeira** (no fim da seção Espaços do menu e na página Todos os espaços), com tudo o que há dentro. Dá para **Restaurar** por 30 dias; depois disso, ou ao clicar em **Excluir para sempre**, sai de vez. Restauram: quem excluiu, quem criou o item, o dono do espaço e os administradores. As ações das listas nunca vão para a lixeira (continuam em Planos de Ação e voltam a aparecer na lista ao restaurar).
+- **Arquivar / Desarquivar**: o item some do menu e das visões gerais sem apagar nada. Uma faixa avisa quando você abre algo arquivado. **Mostrar arquivados** fica no ⋯ ao lado de "Espaços" e na página Todos os espaços.
+- **Duplicar** espaço, pasta ou lista com tudo o que há dentro (status, visualizações, privacidade e documentos), com a opção de **copiar as ações** (responsável, prazo, status, etiquetas e subações; sem comentários, anexos e histórico) e de copiar ou não o texto dos documentos.
+- **Menu ⋯** em cada item (menu lateral, cartões e título): favoritar, renomear e configurações, compartilhar, ocultar do menu, duplicar, arquivar e mover para a lixeira.
+- **Favoritos** na barra lateral (☆ no título de qualquer espaço, pasta, lista ou documento), **reordenar os espaços arrastando** e **ocultar espaços** do menu. Isso vale só para você, neste navegador, como no ClickUp.
+- **Todos os espaços**: busca, ordenar (sua ordem, alfabética, criação, atualização), Ocultar/Mostrar em cada cartão, seção "Ocultos do menu" e acesso à Lixeira.
+- **Lista, Quadro (e as demais visualizações do espaço) com todas as ações** do espaço ou da pasta, ao lado da Visão geral, com a coluna **Lista** e a opção de agrupar por lista. Arrastar no quadro muda o status (quando as listas têm status diferentes, vai para o equivalente de cada lista).
+- Banco: sem tabela nova. Os itens ganham as chaves opcionais `arquivado` e `excluido` no JSON da tabela `espacos`. A 1.32.0 ignora essas chaves (mostraria o que está na lixeira e o arquivado como itens normais), então voltar de versão pede restaurar o `pg_dump`.
+
 ## 1.32.0 · não publicada
 
 Janela **Criar pasta** e menu **+** do espaço no modelo do ClickUp.

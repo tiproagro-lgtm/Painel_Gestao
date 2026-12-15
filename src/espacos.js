@@ -156,16 +156,24 @@ export function espacos(db) {
   }
 
   // Confere se a pessoa vê o item: espaço visível e nenhuma pasta ou lista privada no caminho que ela não vê.
+  // 1.33.0: devolve o item da lixeira no caminho (o próprio, uma pasta acima ou o espaço), ou null.
   async function conferirAcesso(user, espaco, atual) {
     if (!veEspaco(user, espaco)) naoExiste();
+    let lixeira = espaco.excluido ? espaco : null;
     for (let x = atual, passos = 0; x && x.tipo !== 'espaco' && passos < 10; passos++) {
       if (!vePrivado(user, espaco, x)) naoExiste();
+      if (x.excluido && !lixeira) lixeira = x;
       x = x.pai && x.pai !== espaco.id ? await item(x.pai).catch(() => null) : null;
     }
+    return lixeira;
   }
+  const naLixeira = () => reject('Este item está na lixeira. Restaure antes de alterar.');
+  // Para alterar: com acesso e fora da lixeira.
+  async function conferirAtivo(user, espaco, atual) { if (await conferirAcesso(user, espaco, atual)) naLixeira(); }
 
   // Só os espaços que a pessoa vê, com tudo o que há dentro (sem o conteúdo dos documentos).
   async function listar(state, user) {
+    await limparLixeira().catch(() => 0);
     const pessoas = new Set(state.users.map((row) => row.id));
     const itens = await todos();
     const visiveis = new Map(itens.filter((row) => row.tipo === 'espaco' && veEspaco(user, row)).map((row) => [row.id, row]));
@@ -181,8 +189,9 @@ export function espacos(db) {
     return itens.filter((row) => visiveis.has(row.espacoId) && liberado(row)).map((row) => {
       const espaco = visiveis.get(row.espacoId);
       const extra = row.tipo === 'espaco' || row.privado ? { membros: (row.membros || []).filter((key) => pessoas.has(key)) } : {};
-      return { ...row, ...extra, gerir: row.tipo === 'espaco' ? geriEspaco(user, row) : geriItem(user, espaco, row),
-        criar: escreveEm(user, espaco) };
+      const gerir = row.tipo === 'espaco' ? geriEspaco(user, row) : geriItem(user, espaco, row);
+      return { ...row, ...extra, gerir, criar: escreveEm(user, espaco),
+        ...(row.excluido ? { restaurar: gerir || row.excluido.por === user.id } : {}) };
     });
   }
 
@@ -222,7 +231,7 @@ export function espacos(db) {
   async function conferirPai(tipo, espacoId, paiId, user, espaco) {
     if (paiId === espacoId) return;
     const pai = await item(paiId).catch(() => reject('A pasta ou lista escolhida não existe mais. Atualize a página.'));
-    if (pai.espacoId === espacoId && user) await conferirAcesso(user, espaco, pai);
+    if (pai.espacoId === espacoId && user) await conferirAtivo(user, espaco, pai);
     if (pai.espacoId !== espacoId || !pais[tipo].includes(pai.tipo)) reject(`Não é possível colocar ${rotuloTipo[tipo] === 'pasta' ? 'uma pasta' : 'este item'} aí.`);
   }
 
@@ -256,6 +265,7 @@ export function espacos(db) {
       } else {
         const espaco = await item(entrada.espacoId);
         if (espaco.tipo !== 'espaco' || !veEspaco(user, espaco)) naoExiste();
+        if (espaco.excluido) naLixeira();
         if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
         espacoId = espaco.id;
         pai = typeof entrada.pai === 'string' && entrada.pai ? entrada.pai : espaco.id;
@@ -268,7 +278,7 @@ export function espacos(db) {
     }
     const atual = await item(entrada.id);
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    await conferirAcesso(user, espaco, atual);
+    await conferirAtivo(user, espaco, atual);
     if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) {
       deny(atual.tipo === 'espaco' ? 'Só quem criou o espaço (ou um administrador) altera o espaço.'
         : `Só quem criou ${rotuloTipo[atual.tipo] === 'pasta' ? 'a pasta' : rotuloTipo[atual.tipo] === 'lista' ? 'a lista' : 'o documento'}, o dono do espaço ou um administrador altera este item.`);
@@ -279,6 +289,7 @@ export function espacos(db) {
       if (entrada.privado === undefined && atual.privado) { dados.privado = true; dados.membros = atual.membros || []; }
       if (atual.tipo === 'pasta' && entrada.cor === undefined && atual.cor) dados.cor = atual.cor;
     }
+    if (atual.arquivado) dados.arquivado = atual.arquivado;
     let pai = atual.pai;
     if (atual.tipo !== 'espaco' && typeof entrada.pai === 'string' && entrada.pai && entrada.pai !== atual.pai) {
       if (entrada.pai === atual.id) reject('Escolha outro lugar para o item.');
@@ -301,22 +312,132 @@ export function espacos(db) {
     return { id: atual.id, tipo: atual.tipo, nome: dados.nome, novo: false, antes: atual };
   }
 
-  // Exclui o item e tudo o que estiver dentro dele. As ações das listas excluídas continuam em Planos de Ação.
+  const podeGerir = (user, espaco, atual) => (atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual));
+  const semMeta = ({ id: _i, tipo: _t, espacoId: _e, pai: _p, autor: _a, editadoPor: _ed, criado: _c, atualizado: _u, ...dados }) => dados;
+  async function gravarDados(row, dados) { await db.run('UPDATE espacos SET dados = ? WHERE id = ?', JSON.stringify(dados), row.id); }
+
+  // 1.33.0: excluir manda para a lixeira (como no ClickUp). Tudo o que está dentro vai junto e volta junto.
+  // Fica 30 dias na lixeira; depois disso, ou ao "Excluir para sempre", sai do banco.
   async function excluir(user, id) {
     const atual = await item(id);
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    await conferirAcesso(user, espaco, atual);
-    if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) deny();
-    const itens = (await db.all('SELECT id, tipo, pai FROM espacos WHERE espaco = ?', atual.espacoId));
-    const remover = new Set([atual.id]);
+    await conferirAtivo(user, espaco, atual);
+    if (!podeGerir(user, espaco, atual)) deny();
+    const dados = semMeta(atual);
+    dados.excluido = { em: Date.now(), por: user.id };
+    await gravarDados(atual, dados);
+    const itens = await db.all('SELECT id, pai FROM espacos WHERE espaco = ?', atual.espacoId);
+    return { item: atual, total: descendentes(itens, atual.id).size };
+  }
+  function descendentes(itens, raiz) {
+    const out = new Set([raiz]);
     for (let mudou = true; mudou;) {
       mudou = false;
-      for (const row of itens) if (!remover.has(row.id) && remover.has(row.pai)) { remover.add(row.id); mudou = true; }
+      for (const row of itens) if (!out.has(row.id) && out.has(row.pai)) { out.add(row.id); mudou = true; }
     }
+    return out;
+  }
+  // Restaura da lixeira: quem pode gerenciar o item ou quem o excluiu.
+  async function restaurar(user, id) {
+    const atual = await item(id);
+    if (!atual.excluido) reject('Este item não está na lixeira.');
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    const lixeira = await conferirAcesso(user, espaco, atual);
+    if (lixeira && lixeira.id !== atual.id) reject(`Restaure antes "${lixeira.nome}", que está na lixeira.`);
+    if (!podeGerir(user, espaco, atual) && atual.excluido.por !== user.id) deny('Só quem excluiu, o dono do espaço ou um administrador restaura.');
+    const dados = semMeta(atual);
+    delete dados.excluido;
+    await gravarDados(atual, dados);
+    return { item: atual };
+  }
+  async function apagar(atual) {
+    const itens = await db.all('SELECT id, tipo, pai FROM espacos WHERE espaco = ?', atual.espacoId);
+    const remover = descendentes(itens, atual.id);
     if (atual.tipo === 'espaco') await db.run('DELETE FROM espacos WHERE espaco = ?', atual.id);
     else for (const key of remover) await db.run('DELETE FROM espacos WHERE id = ?', key);
-    const listas = itens.filter((row) => row.tipo === 'lista' && remover.has(row.id)).map((row) => row.id);
-    return { item: atual, listas, total: remover.size };
+    return { listas: itens.filter((row) => row.tipo === 'lista' && remover.has(row.id)).map((row) => row.id), total: remover.size };
+  }
+  // Excluir para sempre: só o que já está na lixeira, por quem gerencia o item.
+  async function excluirDefinitivo(user, id) {
+    const atual = await item(id);
+    if (!atual.excluido) reject('Mande o item para a lixeira antes de excluir para sempre.');
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    await conferirAcesso(user, espaco, atual);
+    if (!podeGerir(user, espaco, atual)) deny('Só o dono do espaço, quem criou o item ou um administrador exclui para sempre.');
+    return { item: atual, ...(await apagar(atual)) };
+  }
+  const prazoLixeira = 30 * 86_400_000;
+  let ultimaLimpeza = 0;
+  // Tira do banco o que passou de 30 dias na lixeira (no máximo uma vez por hora).
+  async function limparLixeira(agora = Date.now()) {
+    if (agora - ultimaLimpeza < 3_600_000) return 0;
+    ultimaLimpeza = agora;
+    let n = 0;
+    for (const row of await todos()) {
+      if (row.excluido && agora - row.excluido.em > prazoLixeira && await item(row.id).catch(() => null)) { await apagar(row); n++; }
+    }
+    return n;
+  }
+
+  // 1.33.0: arquivar some com o item do menu e das visões gerais, sem apagar nada. Desarquivar traz de volta.
+  async function arquivar(user, id, valor) {
+    const atual = await item(id);
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    await conferirAtivo(user, espaco, atual);
+    if (!podeGerir(user, espaco, atual)) deny();
+    const dados = semMeta(atual);
+    if (valor) dados.arquivado = { em: Date.now(), por: user.id }; else delete dados.arquivado;
+    await gravarDados(atual, dados);
+    return { item: atual, arquivado: Boolean(valor) };
+  }
+
+  // 1.33.0: duplicar espaço, pasta ou lista com tudo o que há dentro (o que a pessoa vê e não está na lixeira).
+  // `docs`: copia também o texto dos documentos. Devolve o mapa id antigo → id novo para a cópia das ações.
+  async function duplicar(state, user, id, opcoes = {}) {
+    if (!record(opcoes)) reject('Opções inválidas.');
+    const atual = await item(id);
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    await conferirAtivo(user, espaco, atual);
+    if (atual.tipo === 'espaco') {
+      if (!podeCriarEspaco(user)) deny('Só gestores e administradores criam espaços.');
+      const n = Number((await db.get("SELECT count(*) AS n FROM espacos WHERE tipo = 'espaco'"))?.n || 0);
+      if (n >= limiteEspacos) reject(`Use até ${limiteEspacos} espaços.`);
+    } else if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
+    const nome = texto(opcoes.nome, 120, 'Nome', true);
+    const linhas = await db.all('SELECT id, tipo, espaco, pai, dados, conteudo, autor, editado_por, criado, atualizado FROM espacos WHERE espaco = ?', atual.espacoId);
+    const porId = new Map(linhas.map((row) => [row.id, { ...linha(row), conteudo: row.conteudo }]));
+    const dentro = descendentes(linhas, atual.id);
+    // Fica de fora o que está na lixeira ou é privado para a pessoa (com tudo o que há dentro).
+    const fora = new Set();
+    for (const key of dentro) {
+      const x = porId.get(key);
+      if (key !== atual.id && (x.excluido || !vePrivado(user, espaco, x))) for (const y of descendentes(linhas, key)) fora.add(y);
+    }
+    const copiar = [...dentro].filter((key) => !fora.has(key));
+    const total = Number((await db.get('SELECT count(*) AS n FROM espacos'))?.n || 0);
+    if (total + copiar.length > limiteItens) reject(`O painel chegou ao limite de ${limiteItens} itens nos espaços.`);
+    const mapa = Object.fromEntries(copiar.map((key) => [key, 'es' + randomBytes(10).toString('hex')]));
+    const agora = Date.now();
+    const novoEspaco = atual.tipo === 'espaco' ? mapa[atual.id] : atual.espacoId;
+    // Pais antes dos filhos, para a ordem de criação ficar natural.
+    const nivel = (key) => { let n = 0; for (let x = porId.get(key); x && x.id !== atual.id; x = porId.get(x.pai)) n++; return n; };
+    copiar.sort((a, b) => nivel(a) - nivel(b) || porId.get(a).criado - porId.get(b).criado);
+    for (const [index, key] of copiar.entries()) {
+      const x = porId.get(key);
+      const dados = semMeta(x);
+      delete dados.conteudo; delete dados.gerir; delete dados.criar; delete dados.arquivado; delete dados.excluido;
+      if (key === atual.id) {
+        dados.nome = nome;
+      }
+      const doc = x.tipo === 'doc';
+      const conteudo = doc && opcoes.docs !== false ? x.conteudo : '';
+      if (doc) dados.resumo = conteudo ? x.resumo || '' : '';
+      const pai = key === atual.id ? (atual.tipo === 'espaco' ? '' : atual.pai) : mapa[x.pai];
+      await db.run(`INSERT INTO espacos (id, tipo, espaco, pai, dados, conteudo, autor, editado_por, criado, atualizado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, mapa[key], x.tipo, novoEspaco, pai, JSON.stringify(dados), conteudo, user.id, user.id,
+      agora + index, agora + index);
+    }
+    return { id: mapa[atual.id], tipo: atual.tipo, nome, mapa, total: copiar.length, origem: atual };
   }
 
   // Favoritos do espaço ou da pasta: quem pode criar itens no espaço edita.
@@ -324,7 +445,7 @@ export function espacos(db) {
     const atual = await item(id);
     if (atual.tipo !== 'espaco' && atual.tipo !== 'pasta') naoExiste();
     const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
-    await conferirAcesso(user, espaco, atual);
+    await conferirAtivo(user, espaco, atual);
     if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
     const { id: _i, tipo: _t, espacoId: _e, pai: _p, autor: _a, editadoPor: _ed, criado: _c, atualizado: _u, ...dados } = atual;
     const lista = limparFavoritos(favoritos) || [];
@@ -347,7 +468,7 @@ export function espacos(db) {
     const atual = await item(id);
     if (atual.tipo !== 'doc') naoExiste();
     const espaco = await item(atual.espacoId);
-    await conferirAcesso(user, espaco, atual);
+    await conferirAtivo(user, espaco, atual);
     if (!escreveEm(user, espaco)) deny(escreve(user) ? 'Neste espaço você tem permissão só para ver.' : 'O perfil Leitor só lê os documentos.');
     if (typeof conteudo !== 'string' || conteudo.length > limiteDocumento) {
       reject(`O documento passou do limite de ${Math.round(limiteDocumento / 1000)} mil caracteres.`);
@@ -391,5 +512,5 @@ export function espacos(db) {
     return ids;
   }
 
-  return { listar, salvar, excluir, salvarFavoritos, lerDocumento, salvarDocumento, removerUsuario, exemplo };
+  return { listar, salvar, excluir, restaurar, excluirDefinitivo, limparLixeira, arquivar, duplicar, salvarFavoritos, lerDocumento, salvarDocumento, removerUsuario, exemplo };
 }

@@ -788,9 +788,36 @@ async function atender(req, res) {
           return { id: r.id, espacos: await espacos.listar(current.state, current.user) };
         }
         const r = await espacos.excluir(current.user, body.id);
-        await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco',
-          acao: `Excluiu ${rotuloEspaco[r.item.tipo]}`, detalhe: r.total > 1 ? `Junto com ${r.total - 1} item(ns) que estavam dentro` : '' });
-        return { listas: r.listas, espacos: await espacos.listar(current.state, current.user) };
+        await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco', alvoId: r.item.id,
+          acao: `Mandou para a lixeira ${rotuloEspaco[r.item.tipo]}`, detalhe: r.total > 1 ? `Junto com ${r.total - 1} item(ns) que estavam dentro` : '' });
+        return { espacos: await espacos.listar(current.state, current.user) };
+      }));
+    }
+    // 1.33.0: lixeira (restaurar, excluir para sempre), arquivar/desarquivar e duplicar.
+    if (['POST /api/espacos/restaurar', 'POST /api/espacos/excluir-definitivo', 'POST /api/espacos/arquivar', 'POST /api/espacos/duplicar'].includes(route)) {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        const op = route.split('/').at(-1);
+        let extra = {};
+        if (op === 'restaurar') {
+          const r = await espacos.restaurar(current.user, body.id);
+          await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco', alvoId: r.item.id, acao: `Restaurou ${rotuloEspaco[r.item.tipo]} da lixeira` });
+        } else if (op === 'excluir-definitivo') {
+          const r = await espacos.excluirDefinitivo(current.user, body.id);
+          await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco',
+            acao: `Excluiu para sempre ${rotuloEspaco[r.item.tipo]}`, detalhe: r.total > 1 ? `Junto com ${r.total - 1} item(ns) que estavam dentro` : '' });
+          extra = { listas: r.listas };
+        } else if (op === 'arquivar') {
+          const r = await espacos.arquivar(current.user, body.id, body.arquivar === true);
+          await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco', alvoId: r.item.id,
+            acao: `${r.arquivado ? 'Arquivou' : 'Desarquivou'} ${rotuloEspaco[r.item.tipo]}` });
+        } else {
+          const r = await espacos.duplicar(current.state, current.user, body.id, body.opcoes);
+          await audit.registrar(current.user, { categoria: 'espacos', alvo: r.nome, alvoTipo: 'espaco', alvoId: r.id,
+            acao: `Duplicou ${rotuloEspaco[r.tipo]}`, detalhe: `Cópia de ${r.origem.nome} (${r.total} item(ns))` });
+          extra = { id: r.id, mapa: r.mapa };
+        }
+        return { ...extra, espacos: await espacos.listar(current.state, current.user) };
       }));
     }
     if (route === 'POST /api/espacos/favoritos') {

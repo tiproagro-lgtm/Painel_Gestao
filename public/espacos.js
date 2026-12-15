@@ -4,10 +4,33 @@
    documentos, que vem de /api/espacos/documento ao abrir. As ações de uma lista são ações do painel com `listaId`. */
 const ES_CORES=['#00703c','#2f9e44','#0ca678','#1971c2','#4263eb','#7048e8','#ae3ec9','#d6336c','#e03131','#f76707','#f59f00','#8d6e63','#495057'];
 const ES_TIPO={espaco:['Espaço','espaço'],pasta:['Pasta','pasta'],lista:['Lista','lista'],doc:['Documento','documento']};
-const ESI=()=>db.espacos||[];
+// 1.33.0: o servidor manda também o que está na lixeira (marcado com `excluido`). ESI() deixa de fora a lixeira e
+// tudo o que está dentro de um item da lixeira; ESI_TUDO() traz tudo (para a tela Lixeira).
+const ESI_TUDO=()=>db.espacos||[];
+let esCacheAtivos={de:null,lista:[]};
+function ESI(){
+  const tudo=ESI_TUDO();if(esCacheAtivos.de===tudo)return esCacheAtivos.lista;
+  const porId=new Map(tudo.map(x=>[x.id,x])),fora=new Map();
+  const naLixeira=x=>{if(fora.has(x.id))return fora.get(x.id);let r=false;for(let c=x,n=0;c&&n<12;c=c.tipo==='espaco'?null:porId.get(c.pai)||porId.get(c.espacoId),n++)if(c.excluido){r=true;break}fora.set(x.id,r);return r};
+  esCacheAtivos={de:tudo,lista:tudo.filter(x=>!naLixeira(x))};return esCacheAtivos.lista;
+}
 const ES=id=>id?ESI().find(x=>x.id===id):undefined;
-const esFilhos=(pai,tipo)=>ESI().filter(x=>x.pai===pai&&x.tipo!=='espaco'&&(!tipo||x.tipo===tipo));
-const esEspacos=()=>ESI().filter(x=>x.tipo==='espaco').sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+// Arquivado: o próprio item ou algo acima dele. Some do menu e das visões gerais, a menos que "Mostrar arquivados".
+const esArquivado=x=>{for(let c=x,n=0;c&&n<12;c=c.tipo==='espaco'?null:ES(c.pai),n++)if(c.arquivado)return c;return null};
+const esMostraArq=()=>Boolean(state.esMostrarArq);
+const esFilhos=(pai,tipo)=>ESI().filter(x=>x.pai===pai&&x.tipo!=='espaco'&&(!tipo||x.tipo===tipo)&&(!x.arquivado||esMostraArq()));
+/* Preferências de cada pessoa neste navegador (como no ClickUp, só você vê): ordem e espaços ocultos no menu,
+   e os Favoritos da barra lateral. */
+const esPref=(k,padrao)=>{try{const v=JSON.parse(localStorage.getItem(`es${k}:${ME()?.id||''}`)||'null');return v??padrao}catch{return padrao}};
+const esGuardarPref=(k,v)=>{try{localStorage.setItem(`es${k}:${ME()?.id||''}`,JSON.stringify(v))}catch{}};
+const esOcultos=()=>new Set(esPref('Ocultos',[]));
+const esFavs=()=>esPref('Favs',[]).filter(id=>ES(id));
+function esOrdemEspacos(lista){
+  const ordem=esPref('OrdemEsp',[]);const pos=id=>{const i=ordem.indexOf(id);return i<0?1e6:i};
+  return lista.sort((a,b)=>pos(a.id)-pos(b.id)||a.nome.localeCompare(b.nome,'pt-BR'));
+}
+// Espaços visíveis no menu: sem os arquivados (a menos que mostre) e sem os ocultos (a menos que "todos").
+const esEspacos=(todos)=>esOrdemEspacos(ESI().filter(x=>x.tipo==='espaco'&&(!x.arquivado||esMostraArq())&&(todos||state.esMostrarOcultos||!esOcultos().has(x.id))));
 const esPodeCriarEspaco=()=>isMgr();
 const esLetra=nome=>(nome.trim().match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase();
 const esAvatar=(e,cls='')=>`<span class="es-av ${cls}" style="background:${esc(e.cor||ES_CORES[0])}" aria-hidden="true">${esc(esLetra(e.nome))}</span>`;
@@ -44,6 +67,7 @@ function esAbrir(id){
   if(!esPodeSair())return;
   const x=ES(id);
   state.esSel=x?x.id:null;state.esFiltro='abertas';state.esBusca='';state.esQa=null;
+  if(x&&(x.tipo==='espaco'||x.tipo==='pasta'))state.esModo='geral';
   if(x){const s=esAbertos();esCaminho(x).slice(0,-1).forEach(p=>s.add(p.id));if(x.tipo!=='doc'&&x.tipo!=='lista')s.add(x.id);esGuardarAbertos()}
   if(state.view!=='espacos'){go('espacos');}else{alternarMenu(false,false);render();window.scrollTo(0,0)}
   if(x?.tipo==='doc')esCarregarDoc(x.id);
@@ -74,7 +98,7 @@ const esEscreveEm=x=>Boolean(x&&(x.tipo==='espaco'?x:ES(x.espacoId))?.criar);
 // Onde o item pode ficar. Pasta: em um espaço. Lista: espaço ou pasta. Documento: espaço, pasta ou lista.
 // Ao criar, mostra todos os espaços em que a pessoa pode criar; ao editar, só o espaço do item.
 function esLocais(tipo,espacoId,excluir,todos){
-  const espacos=todos?esEspacos().filter(e=>e.criar):[ES(espacoId)].filter(Boolean);
+  const espacos=todos?esEspacos(true).filter(e=>e.criar):[ES(espacoId)].filter(Boolean);
   const out=[];
   for(const e of espacos){
     out.push([e.id,e.nome,e,0]);
@@ -137,7 +161,7 @@ function esForm(x){
   const info=novo?'':`<div class="small muted full">Criado por ${esc(NC(x.autor))} em ${esData(x.criado)}${x.atualizado>x.criado+60000?` · alterado em ${esData(x.atualizado)}`:''}${ed?'':' · Você não tem permissão para alterar este item.'}</div>`;
   const tit=novo?{espaco:'Criar espaço',pasta:'Criar pasta',lista:'Criar lista',doc:'Criar documento'}[x.tipo]:`${ed?'Editar':'Detalhes d'+(x.tipo==='pasta'||x.tipo==='lista'?'a':'o')} ${ES_TIPO[x.tipo][1]}`;
   abrirModal(tit,`<p class="es-sub">${sub}</p><form id="fes" class="grid es-form" onsubmit="event.preventDefault();esGravar()"><input type="hidden" name="id" value="${x.id||''}"><input type="hidden" name="tipo" value="${x.tipo}">${campos}${info}</form>`,
-    `${!novo&&x.gerir?`<button class="btn danger" style="margin-right:auto" onclick="esExcluir('${x.id}')">Excluir</button>`:''}${novo&&x.tipo==='pasta'?`<button type="button" class="btn es-usar-modelos" style="margin-right:auto" onclick="esMenuModelosPasta(event)" aria-haspopup="menu">Usar modelos</button>`:''}<button class="btn" onclick="fecharModal()">${ed?'Cancelar':'Fechar'}</button>${ed?`<button class="btn es-escuro" onclick="esGravar()">${novo?(x.tipo==='espaco'?'Continuar':'Criar'):'Salvar'}</button>`:''}`);
+    `${!novo&&x.gerir?`<button class="btn danger" style="margin-right:auto" onclick="esExcluir('${x.id}')">🗑 Lixeira</button>`:''}${novo&&x.tipo==='pasta'?`<button type="button" class="btn es-usar-modelos" style="margin-right:auto" onclick="esMenuModelosPasta(event)" aria-haspopup="menu">Usar modelos</button>`:''}<button class="btn" onclick="fecharModal()">${ed?'Cancelar':'Fechar'}</button>${ed?`<button class="btn es-escuro" onclick="esGravar()">${novo?(x.tipo==='espaco'?'Continuar':'Criar'):'Salvar'}</button>`:''}`);
   document.getElementById('modal').classList.add('es-modal');
   if(novo)document.querySelector('#fes [name=nome]')?.focus();
 }
@@ -221,11 +245,8 @@ async function esGravar(){
 async function esExcluir(id){
   const x=ES(id);if(!x)return;
   const dentro=x.tipo==='doc'?0:ESI().filter(y=>y.id!==x.id&&esCaminho(y).some(c=>c.id===x.id)).length;
-  const acs=esListasDe(x).reduce((n,l)=>n+esAcoesLista(l.id).length,0);
-  const msg=`Excluir ${x.tipo==='pasta'||x.tipo==='lista'?'a':'o'} ${ES_TIPO[x.tipo][1]} "${x.nome}"?`+
-    (dentro?`\n\nTudo o que está dentro também será excluído (${dentro} item(ns): pastas, listas e documentos).`:'')+
-    (acs?`\n\nAs ${acs} ação(ões) das listas continuam em Planos de Ação, só deixam de aparecer no espaço.`:'')+
-    (x.tipo==='doc'?'\n\nO texto do documento será apagado.':'');
+  const msg=`Mover ${x.tipo==='pasta'||x.tipo==='lista'?'a':'o'} ${ES_TIPO[x.tipo][1]} "${x.nome}" para a lixeira?`+
+    (dentro?`\n\nO que está dentro vai junto (${dentro} item(ns)).`:'')+'\n\nDá para restaurar em até 30 dias, pela Lixeira no fim do menu de Espaços.';
   if(!confirm(msg))return;
   const sel=ES(state.esSel),caiu=sel&&esCaminho(sel).some(c=>c.id===x.id);
   const pai=x.tipo==='espaco'?null:x.pai;
@@ -233,7 +254,7 @@ async function esExcluir(id){
   if(!r)return;
   fecharModal();
   if(caiu){state.esDoc=null;state.esSel=pai&&ES(pai)?pai:null;render()}
-  toast(`${ES_TIPO[x.tipo][0]} excluíd${x.tipo==='pasta'||x.tipo==='lista'?'a':'o'}.`);
+  toast(`${ES_TIPO[x.tipo][0]} movid${x.tipo==='pasta'||x.tipo==='lista'?'a':'o'} para a lixeira.`);
 }
 // "+" de um espaço, pasta ou lista: menu suspenso "Criar", como no ClickUp.
 function esMenuCriar(id,ev){
@@ -266,7 +287,7 @@ function esNo(x,nivel){
   return `<div class="es-no${sel?' sel':''} t-${x.tipo}" style="--n:${nivel}">
     ${temFilhos?`<button type="button" class="es-seta${aberto?' aberta':''}" aria-label="${aberto?'Recolher':'Expandir'} ${esc(x.nome)}" aria-expanded="${aberto}" onclick="esAlternar('${x.id}',event)">▸</button>`:'<span class="es-seta vazia"></span>'}
     <button type="button" class="es-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="true"':''} title="${esc(x.nome)}">${x.tipo==='lista'?`<span class="es-ic es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:esIcone(x)}<span class="es-txt">${esc(x.nome)}</span>${esCadeado(x)}${cnt?`<span class="es-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
-    <span class="es-bts">${x.gerir||x.tipo!=='espaco'?`<button type="button" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes de'} ${esc(x.nome)}" onclick="esEditar('${x.id}')">⋯</button>`:''}${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
+    <span class="es-bts"><button type="button" title="Mais opções" aria-label="Mais opções de ${esc(x.nome)}" onclick="esMenuItem('${x.id}',event)">⋯</button>${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
   </div>${temFilhos&&aberto?filhos.map(f=>esNo(f,nivel+1)).join(''):''}`;
 }
 const ES_ORDEM={pasta:0,lista:1,doc:2};
@@ -287,18 +308,131 @@ function esNoLateral(x){
   const cnt=x.tipo==='lista'?esAcoesLista(x.id).filter(aberta).length:0;
   const criar=esEscreveEm(x)&&(x.tipo==='espaco'||x.tipo==='pasta');
   const ic=x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?(x.cor?esPastaIc(x,'es-lat-ic'):`<span class="es-lat-ic" aria-hidden="true">${aberto&&filhos.length?'📂':'📁'}</span>`):x.tipo==='lista'?`<span class="es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:'<span class="es-lat-ic" aria-hidden="true">📄</span>';
-  return `<div class="es-lat-no t-${x.tipo}${sel?' on':''}">
+  return `<div class="es-lat-no t-${x.tipo}${sel?' on':''}${x.arquivado?' arq':''}"${x.tipo==='espaco'?` draggable="true" data-esp="${x.id}"`:''}>
     ${filhos.length?`<button type="button" class="es-lat-seta${aberto?' aberta':''}" aria-label="${aberto?'Recolher':'Expandir'} ${esc(x.nome)}" aria-expanded="${aberto}" onclick="esAlternar('${x.id}',event)">▸</button>`:'<span class="es-lat-seta vazia"></span>'}
-    <button type="button" class="es-lat-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="page"':''} title="${esc(x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span>${esCadeado(x)}${cnt?`<span class="es-lat-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
-    <span class="es-lat-bts">${x.gerir||x.tipo!=='espaco'?`<button type="button" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes de'} ${esc(x.nome)}" onclick="event.stopPropagation();esEditar('${x.id}')">⋯</button>`:''}${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
+    <button type="button" class="es-lat-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="page"':''} title="${esc(x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span>${esCadeado(x)}${x.arquivado?'<span class="es-cad" title="Arquivado" aria-label="arquivado">📦</span>':''}${cnt?`<span class="es-lat-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
+    <span class="es-lat-bts"><button type="button" title="Mais opções" aria-label="Mais opções de ${esc(x.nome)}" onclick="event.stopPropagation();esMenuItem('${x.id}',event)">⋯</button>${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
   </div>${filhos.length&&aberto?`<div class="es-lat-filhos">${filhos.map(esNoLateral).join('')}</div>`:''}`;
 }
+function esFavLateral(id){
+  const x=ES(id),sel=state.view==='espacos'&&state.esSel===id;
+  const ic=x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?esPastaIc(x,'es-lat-ic'):x.tipo==='lista'?`<span class="es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:'<span class="es-lat-ic" aria-hidden="true">📄</span>';
+  return `<div class="es-lat-no t-fav${sel?' on':''}"><span class="es-lat-seta vazia"></span><button type="button" class="es-lat-nome" onclick="esAbrir('${id}')" title="${esc(esNomeLista(id)||x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span></button><span class="es-lat-bts"><button type="button" title="Tirar dos favoritos" aria-label="Tirar ${esc(x.nome)} dos favoritos" onclick="event.stopPropagation();esFavoritar('${id}',false)">★</button></span></div>`;
+}
 function esMenuLateral(){
-  const lista=esEspacos(),todos=state.view==='espacos'&&!state.esSel;
-  return `<div class="sep es-lat-sep"><button type="button" class="es-lat-titulo${todos?' on':''}" onclick="esAbrir(null)" title="Ver todos os espaços" ${todos?'aria-current="page"':''}>Espaços</button>${esPodeCriarEspaco()?`<button type="button" class="es-lat-mais" title="Novo espaço" aria-label="Novo espaço" onclick="esNovo('espaco')">+</button>`:''}</div>
+  const lista=esEspacos(),todos=state.view==='espacos'&&!state.esSel,favs=esFavs();
+  const ocultos=ESI().filter(x=>x.tipo==='espaco'&&esOcultos().has(x.id)).length;
+  return `${favs.length?`<div class="sep es-lat-sep"><span class="es-lat-titulo">Favoritos</span></div><div class="es-lat" role="group" aria-label="Favoritos">${favs.map(esFavLateral).join('')}</div>`:''}
+    <div class="sep es-lat-sep"><button type="button" class="es-lat-titulo${todos?' on':''}" onclick="esAbrir(null)" title="Ver todos os espaços" ${todos?'aria-current="page"':''}>Espaços</button><span class="es-lat-sep-bts"><button type="button" class="es-lat-mais" title="Opções dos espaços" aria-label="Opções dos espaços" onclick="esMenuSecao(event)">⋯</button>${esPodeCriarEspaco()?`<button type="button" class="es-lat-mais" title="Novo espaço" aria-label="Novo espaço" onclick="esNovo('espaco')">+</button>`:''}</span></div>
     <div class="es-lat" role="group" aria-label="Espaços"><div class="es-lat-no t-todos${todos?' on':''}"><span class="es-lat-seta vazia"></span><button type="button" class="es-lat-nome" onclick="esAbrir(null)" ${todos?'aria-current="page"':''}><span class="es-av todos-lat" aria-hidden="true">✱</span><span class="es-txt">Todos os espaços</span></button></div>
     ${lista.map(esNoLateral).join('')}
-    ${esPodeCriarEspaco()?`<button type="button" class="es-lat-novo" onclick="esNovo('espaco')"><span aria-hidden="true">+</span> Novo espaço</button>`:''}</div>`;
+    ${esPodeCriarEspaco()?`<button type="button" class="es-lat-novo" onclick="esNovo('espaco')"><span aria-hidden="true">+</span> Novo espaço</button>`:''}
+    ${ocultos&&!state.esMostrarOcultos?`<button type="button" class="es-lat-novo" onclick="state.esMostrarOcultos=true;render()"><span aria-hidden="true">👁</span> ${ocultos} espaço(s) oculto(s)</button>`:''}
+    <button type="button" class="es-lat-novo${state.view==='espacos'&&state.esSel==='lixeira'?' on':''}" onclick="esAbrirLixeira()"><span aria-hidden="true">🗑</span> Lixeira${esNaLixeira().length?` <span class="es-lat-cnt">${esNaLixeira().length}</span>`:''}</button></div>`;
+}
+// Arrastar os espaços no menu muda a ordem (só para você, neste navegador).
+function esLigarLateral(){
+  let de=null;
+  document.querySelectorAll('.es-lat-no[data-esp]').forEach(el=>{
+    el.addEventListener('dragstart',e=>{de=el.dataset.esp;el.classList.add('arrastando');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',de)}catch{}});
+    el.addEventListener('dragend',()=>{el.classList.remove('arrastando');document.querySelectorAll('.es-lat-no.alvo').forEach(x=>x.classList.remove('alvo'))});
+    el.addEventListener('dragover',e=>{if(!de||de===el.dataset.esp)return;e.preventDefault();el.classList.add('alvo')});
+    el.addEventListener('dragleave',()=>el.classList.remove('alvo'));
+    el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('alvo');const para=el.dataset.esp;if(!de||de===para)return;
+      const ordem=esOrdemEspacos(ESI().filter(x=>x.tipo==='espaco')).map(x=>x.id);ordem.splice(ordem.indexOf(de),1);ordem.splice(ordem.indexOf(para),0,de);
+      esGuardarPref('OrdemEsp',ordem);de=null;render();toast('Ordem dos espaços salva (só para você).')});
+  });
+}
+function esMenuSecao(ev){
+  ev.stopPropagation();
+  esPop('secao',ev.currentTarget,`<div class="es-pop-tit">Espaços</div>${esPodeCriarEspaco()?esOpPop("esFecharPop();esNovo('espaco')",'+','Criar espaço'):''}${esOpPop("esFecharPop();esAbrir(null)",'▦','Gerenciar espaços','Busca, ordem, ocultar e mostrar')}<hr>
+    ${esOpPop("esFecharPop();state.esMostrarOcultos=!state.esMostrarOcultos;render()",'👁',state.esMostrarOcultos?'Esconder os ocultos':'Mostrar todos os espaços','Inclui os que você ocultou do menu',state.esMostrarOcultos)}
+    ${esOpPop("esFecharPop();state.esMostrarArq=!state.esMostrarArq;render()",'📦',state.esMostrarArq?'Esconder arquivados':'Mostrar arquivados','Espaços, pastas, listas e documentos arquivados',state.esMostrarArq)}
+    ${esOpPop("esFecharPop();esGuardarPref('OrdemEsp',[]);render()",'↺','Ordem alfabética','Desfaz a ordem que você arrastou')}<hr>
+    ${esOpPop("esFecharPop();esAbrirLixeira()",'🗑','Lixeira','Recupere o que foi excluído há até 30 dias')}`,270);
+}
+
+/* ----- Menu ⋯ de um espaço, pasta, lista ou documento (como no ClickUp) ----- */
+function esMenuItem(id,ev){
+  ev?.stopPropagation();const x=ES(id);if(!x)return;
+  const fav=esFavs().includes(id),oculto=esOcultos().has(id),arq=Boolean(x.arquivado);
+  const dup=x.tipo!=='doc'&&(x.tipo==='espaco'?esPodeCriarEspaco():esEscreveEm(x));
+  esPop('item'+id,ev?.currentTarget,`<div class="es-pop-tit">${esc(x.nome)}</div>
+    ${esOpPop(`esFecharPop();esFavoritar('${id}',${!fav})`,fav?'★':'☆',fav?'Tirar dos favoritos':'Adicionar aos favoritos')}
+    ${esOpPop(`esFecharPop();esEditar('${id}')`,x.gerir?'✎':'ℹ',x.gerir?'Renomear e configurações':'Detalhes')}
+    ${x.tipo==='lista'?esOpPop(`esFecharPop();esCompartilhar('${id}')`,'↗','Compartilhar','Copiar o link'):''}
+    ${x.tipo==='espaco'?esOpPop(`esFecharPop();esOcultar('${id}',${!oculto})`,oculto?'👁':'🙈',oculto?'Mostrar no menu':'Ocultar do menu','Só para você'):''}
+    ${dup?esOpPop(`esFecharPop();esDuplicar('${id}')`,'⧉','Duplicar',x.tipo==='lista'?'Com ou sem as ações':'Com tudo o que há dentro'):''}
+    ${x.gerir?`<hr>${esOpPop(`esFecharPop();esArquivar('${id}',${!arq})`,'📦',arq?'Desarquivar':'Arquivar',arq?'Volta para o menu':'Some do menu, sem apagar nada')}${esOpPop(`esFecharPop();esExcluir('${id}')`,'🗑','Mover para a lixeira','Dá para restaurar em até 30 dias')}`:''}`,260);
+}
+function esFavoritar(id,on){const l=esPref('Favs',[]).filter(f=>f!==id);if(on)l.unshift(id);esGuardarPref('Favs',l.slice(0,30));render();toast(on?'Adicionado aos favoritos.':'Removido dos favoritos.')}
+function esOcultar(id,on){const s=esOcultos();on?s.add(id):s.delete(id);esGuardarPref('Ocultos',[...s]);render();toast(on?'Espaço oculto do menu (só para você). Para ver de novo: ⋯ ao lado de Espaços › Mostrar todos.':'O espaço voltou para o menu.')}
+async function esArquivar(id,on){
+  const x=ES(id);if(!x)return;
+  if(on&&!confirm(`Arquivar ${x.tipo==='pasta'||x.tipo==='lista'?'a':'o'} ${ES_TIPO[x.tipo][1]} "${x.nome}"?\n\nSome do menu e das visões gerais, mas nada é apagado. As ações continuam em Planos de Ação. Para ver: ⋯ ao lado de Espaços › Mostrar arquivados.`))return;
+  const r=await esEnviar('arquivar',{id,arquivar:on});if(!r)return;
+  if(on&&state.esSel&&!esMostraArq()){const sel=ES(state.esSel);if(sel&&esArquivado(sel)){state.esSel=x.tipo==='espaco'?null:x.pai;state.esDoc=null}}
+  render();toast(on?'Arquivado. Mostrar arquivados: ⋯ ao lado de Espaços.':'Desarquivado.');
+}
+
+/* ----- Duplicar ----- */
+function esDuplicar(id){
+  const x=ES(id);if(!x)return;
+  const listas=esListasDe(x),acoes=listas.reduce((n,l)=>n+esAcoesLista(l.id).length,0),docs=x.tipo==='doc'?0:ESI().filter(y=>y.tipo==='doc'&&esCaminho(y).some(c=>c.id===x.id)).length;
+  const podeAcoes=isMgr()&&acoes>0;
+  abrirModal(`Duplicar ${ES_TIPO[x.tipo][1]}`,`<form id="fdup" class="grid es-form" onsubmit="event.preventDefault();esConfirmarDuplicar('${id}')">
+    <label class="f full"><span class="es-rot">Nome da cópia</span><input name="nome" maxlength="120" required value="${esc(('Cópia de '+x.nome).slice(0,120))}"></label>
+    <div class="full small muted">Vai junto: ${x.tipo==='lista'?'a lista':`${esFilhosTudo(x,'pasta')} pasta(s), ${listas.length} lista(s)`}${docs?`, ${docs} documento(s)`:''}, os status, as visualizações e a privacidade. A cópia fica no mesmo lugar.</div>
+    ${podeAcoes?esToggle('acoes',true,`Copiar as ações (${acoes})`,'Com responsável, prazo, status, etiquetas e subações. Comentários, anexos e histórico não vão.',''):''}
+    ${docs?esToggle('docs',true,'Copiar o texto dos documentos','Desligado, os documentos vão vazios, só com o nome.',''):''}
+  </form>`,`<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn es-escuro" onclick="esConfirmarDuplicar('${id}')">Duplicar</button>`);
+  document.getElementById('modal').classList.add('es-modal');
+  const n=document.querySelector('#fdup [name=nome]');n?.focus();n?.select();
+}
+const esFilhosTudo=(x,tipo)=>ESI().filter(y=>y.tipo===tipo&&y.id!==x.id&&esCaminho(y).some(c=>c.id===x.id)).length;
+async function esConfirmarDuplicar(id){
+  const f=document.getElementById('fdup');if(!f.reportValidity())return;
+  const x=ES(id),copiarAcoes=Boolean(f.acoes?.checked);
+  const r=await esEnviar('duplicar',{id,opcoes:{nome:f.nome.value.trim(),docs:f.docs?f.docs.checked:true}});
+  if(!r)return;
+  fecharModal();
+  let n=0;
+  if(copiarAcoes&&r.mapa){
+    // Copia as ações das listas para as listas novas (sem comentários, anexos e histórico).
+    const novas=db.acoes.filter(a=>r.mapa[a.listaId]).map(a=>{n++;
+      const c=novaAcao({oque:a.oque,porque:a.porque,onde:a.onde,quando:a.quando,quem:a.quem,como:a.como,quanto:a.quanto,prioridade:a.prioridade,
+        status:a.status,pct:a.pct,origem:'Avulsa',listaId:r.mapa[a.listaId]});
+      if(a.etapa)c.etapa=a.etapa;if(a.etiquetas?.length)c.etiquetas=[...a.etiquetas];
+      if(CK(a).length)c.checklist=CK(a).map(i=>({...i,id:uid('ck')}));
+      hist(c,`Copiada de "${a.oque}" ao duplicar ${ES_TIPO[x.tipo][1]}`);return c});
+    db.acoes.push(...novas);
+    if(novas.length&&!await save()){toast('A estrutura foi duplicada, mas as ações não foram copiadas.');}
+  }
+  esAbrir(r.id);toast(`${ES_TIPO[x.tipo][0]} duplicad${x.tipo==='espaco'?'o':'a'}${n?` com ${n} ação(ões)`:''}.`);
+}
+
+/* ----- Lixeira (30 dias) ----- */
+const ES_PRAZO_LIXEIRA=30*86400000;
+const esNaLixeira=()=>ESI_TUDO().filter(x=>x.excluido&&!(x.tipo!=='espaco'&&ESI_TUDO().some(y=>y.excluido&&y.id!==x.id&&esCaminhoTudo(x).some(c=>c.id===y.id)))).sort((a,b)=>b.excluido.em-a.excluido.em);
+function esCaminhoTudo(x){const out=[];let cur=x,n=0;while(cur&&n<12){out.unshift(cur);cur=cur.tipo==='espaco'?null:ESI_TUDO().find(y=>y.id===cur.pai)||ESI_TUDO().find(y=>y.id===cur.espacoId);n++}return out}
+function esAbrirLixeira(){if(!esPodeSair())return;state.esSel='lixeira';state.esDoc=null;if(state.view!=='espacos')go('espacos');else{alternarMenu(false,false);render();window.scrollTo(0,0)}}
+function esLixeira(){
+  const itens=esNaLixeira(),agora=Date.now();
+  const linha=x=>{const c=esCaminhoTudo(x).slice(0,-1),dias=Math.max(0,Math.ceil((x.excluido.em+ES_PRAZO_LIXEIRA-agora)/86400000));
+    const dentro=x.tipo==='doc'?0:ESI_TUDO().filter(y=>y.id!==x.id&&esCaminhoTudo(y).some(z=>z.id===x.id)).length;
+    return `<tr><td><span aria-hidden="true">${x.tipo==='espaco'?esAvatar(x):ES_ICONE_LOCAL[x.tipo]}</span> <b>${esc(x.nome)}</b>${dentro?` <span class="small muted">+ ${dentro} item(ns) dentro</span>`:''}</td>
+      <td class="small">${c.length?esc(c.map(y=>y.nome).join(' › ')):'—'}</td><td class="small">${esc(NC(x.excluido.por))}<div class="muted">${esData(x.excluido.em)}</div></td>
+      <td class="small ${dias<=3?'pill-late':'muted'}">${dias} dia(s)</td>
+      <td style="white-space:nowrap;text-align:right">${x.restaurar?`<button class="btn sm" onclick="esRestaurar('${x.id}')">↺ Restaurar</button>`:''} ${x.gerir?`<button class="btn sm danger" onclick="esExcluirSempre('${x.id}')">Excluir para sempre</button>`:''}</td></tr>`};
+  return `<div class="head"><div class="grow"><h1>🗑 Lixeira</h1><div class="muted">Espaços, pastas, listas e documentos excluídos. Ficam aqui por 30 dias e depois saem de vez.</div></div><button class="btn" onclick="esAbrir(null)">← Todos os espaços</button></div>
+    ${itens.length?`<div class="card tbl"><table data-cards><thead><tr><th>Item</th><th>Onde estava</th><th>Excluído por</th><th>Sai em</th><th></th></tr></thead><tbody>${itens.map(linha).join('')}</tbody></table></div>`:'<div class="card empty">A lixeira está vazia.</div>'}
+    <div class="small muted" style="margin-top:10px">Restaurar traz o item de volta com tudo o que havia dentro. As ações das listas nunca vão para a lixeira: continuam em Planos de Ação e voltam a aparecer na lista ao restaurar. Restauram: quem excluiu, quem criou o item, o dono do espaço e os administradores.</div>`;
+}
+async function esRestaurar(id){const r=await esEnviar('restaurar',{id});if(!r)return;render();toast('Restaurado.')}
+async function esExcluirSempre(id){
+  const x=ESI_TUDO().find(y=>y.id===id);if(!x)return;
+  if(!confirm(`Excluir para sempre "${x.nome}"?\n\nNão dá para desfazer.${x.tipo==='doc'?' O texto do documento será apagado.':' Tudo o que está dentro também sai. As ações das listas continuam em Planos de Ação.'}`))return;
+  const r=await esEnviar('excluir-definitivo',{id});if(!r)return;render();toast('Excluído para sempre.');
 }
 
 /* ----- Conteúdo (1.30.0: visão geral e lista agrupada por status, no estilo do ClickUp) ----- */
@@ -314,20 +448,34 @@ function esTrilha(x){
 }
 function esCartaoEspaco(e){
   const ls=esListasDe(e),r=esResumoAcoes(ls),pastas=esFilhos(e.id,'pasta').length,docs=ESI().filter(y=>y.espacoId===e.id&&y.tipo==='doc').length;
-  return `<button type="button" class="card es-cartao" onclick="esAbrir('${e.id}')">
-    <div class="es-cartao-topo">${esAvatar(e,'medio')}<div class="grow"><b>${esc(e.nome)}</b>${e.privado?' <span class="small muted">🔒 Privado</span>':''}<div class="small muted">${pastas} pasta(s) · ${ls.length} lista(s) · ${docs} documento(s)</div></div></div>
+  const oculto=esOcultos().has(e.id),fav=esFavs().includes(e.id);
+  return `<div class="card es-cartao${oculto?' oculto':''}${e.arquivado?' arq':''}" role="link" tabindex="0" onclick="esAbrir('${e.id}')" onkeydown="if(event.key==='Enter')esAbrir('${e.id}')">
+    <div class="es-cartao-topo">${esAvatar(e,'medio')}<div class="grow"><b>${esc(e.nome)}</b>${e.privado?' <span class="small muted">🔒 Privado</span>':''}${e.arquivado?' <span class="small muted">📦 Arquivado</span>':''}<div class="small muted">${pastas} pasta(s) · ${ls.length} lista(s) · ${docs} documento(s)</div></div>
+      <span class="es-cartao-bts"><button type="button" class="${fav?'on':''}" onclick="event.stopPropagation();esFavoritar('${e.id}',${!fav})" title="${fav?'Tirar dos favoritos':'Adicionar aos favoritos'}" aria-label="${fav?'Tirar dos favoritos':'Adicionar aos favoritos'}">${fav?'★':'☆'}</button><button type="button" onclick="event.stopPropagation();esOcultar('${e.id}',${!oculto})" title="${oculto?'Mostrar no menu':'Ocultar do menu (só para você)'}">${oculto?'Mostrar':'Ocultar'}</button><button type="button" onclick="event.stopPropagation();esMenuItem('${e.id}',event)" title="Mais opções" aria-label="Mais opções">⋯</button></span></div>
     ${e.descricao?`<div class="small es-desc">${esc(e.descricao)}</div>`:''}
     <div class="es-cartao-pe">${r.total?`<div class="es-prog">${bar(r.pct)}<span class="small">${r.total-r.abertas}/${r.total}</span></div><span class="small muted">${r.abertas} em aberto${r.atrasadas?` · <span class="pill-late">${r.atrasadas} atrasada(s)</span>`:''}</span>`:'<span class="small muted">Nenhuma ação nas listas</span>'}</div>
-  </button>`;
+  </div>`;
 }
 const esResumo=d=>{const r=(d.resumo||'').trim();return r.toLowerCase().startsWith(d.nome.toLowerCase())?r.slice(d.nome.length).trim():r};
 function esBotao(tipo,pai,texto,cls='btn sm'){return esEscreveEm(ES(pai))?`<button class="${cls}" onclick="esNovo('${tipo}','${pai}')">${texto}</button>`:''}
 
+// Página "Todos os espaços" (como a página inicial de Espaços do ClickUp): busca, ordem, ocultar e mostrar.
 function esInicio(){
-  const lista=esEspacos();
-  return `<div class="head"><div class="grow"><h1>🧩 Espaços</h1><div class="muted">Organize o trabalho de cada área em pastas, listas de ações e documentos</div></div>${esPodeCriarEspaco()?`<button class="btn es-escuro" onclick="esNovo('espaco')">+ Novo espaço</button>`:''}</div>
-    ${lista.length?`<div class="es-grade">${lista.map(esCartaoEspaco).join('')}</div>`:`<div class="card empty">${esPodeCriarEspaco()?'Nenhum espaço criado ainda.<br><button class="btn pri" style="margin-top:12px" onclick="esNovo(\'espaco\')">+ Criar o primeiro espaço</button>':'Nenhum espaço disponível para você. Os espaços são criados por gestores e administradores.'}</div>`}
-    <div class="small muted" style="margin-top:14px">Como funciona: <b>Espaço</b> (uma área ou equipe) › <b>Pasta</b> (agrupa) › <b>Lista</b> (ações com responsável, prazo e status) e <b>Documentos</b> em qualquer nível. As ações das listas também aparecem em Planos de Ação e Minhas ações.</div>`;
+  const q=(state.esBuscaEsp||'').trim().toLowerCase(),ord=state.esOrdEsp||'sua';
+  let lista=esEspacos(true).filter(e=>!q||e.nome.toLowerCase().includes(q)||(e.descricao||'').toLowerCase().includes(q));
+  if(ord==='alfa')lista.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  else if(ord==='criacao')lista.sort((a,b)=>b.criado-a.criado);
+  else if(ord==='atualizacao')lista.sort((a,b)=>Math.max(b.atualizado,...ESI().filter(y=>y.espacoId===b.id).map(y=>y.atualizado))-Math.max(a.atualizado,...ESI().filter(y=>y.espacoId===a.id).map(y=>y.atualizado)));
+  const oc=esOcultos(),vis=lista.filter(e=>!oc.has(e.id)),ocultos=lista.filter(e=>oc.has(e.id));
+  const arqs=esMostraArq()?0:ESI().filter(x=>x.tipo==='espaco'&&x.arquivado).length;
+  const lix=esNaLixeira().length;
+  return `<div class="head"><div class="grow"><h1>🧩 Todos os espaços</h1><div class="muted">Organize o trabalho de cada área em pastas, listas de ações e documentos</div></div><button class="btn" onclick="esAbrirLixeira()">🗑 Lixeira${lix?` (${lix})`:''}</button>${esPodeCriarEspaco()?`<button class="btn es-escuro" onclick="esNovo('espaco')">+ Novo espaço</button>`:''}</div>
+    <div class="es-inicio-barra"><input type="search" placeholder="🔍 Buscar espaço…" value="${esc(state.esBuscaEsp||'')}" oninput="state.esBuscaEsp=this.value;agendarFiltro(this)" aria-label="Buscar espaço">
+      <label class="small">Ordenar <select onchange="state.esOrdEsp=this.value;render()" aria-label="Ordenar espaços">${[['sua','Sua ordem (menu)'],['alfa','Alfabética'],['criacao','Data de criação'],['atualizacao','Atualização recente']].map(([k,t])=>`<option value="${k}" ${ord===k?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="small es-inicio-arq"><input type="checkbox" ${esMostraArq()?'checked':''} onchange="state.esMostrarArq=this.checked;render()"> Mostrar arquivados${arqs?` (${arqs})`:''}</label></div>
+    ${vis.length?`<div class="es-grade">${vis.map(esCartaoEspaco).join('')}</div>`:`<div class="card empty">${q?'Nenhum espaço com essa busca.':esPodeCriarEspaco()?'Nenhum espaço criado ainda.<br><button class="btn pri" style="margin-top:12px" onclick="esNovo(\'espaco\')">+ Criar o primeiro espaço</button>':'Nenhum espaço disponível para você. Os espaços são criados por gestores e administradores.'}</div>`}
+    ${ocultos.length?`<h3 class="es-inicio-sec">Ocultos do menu <span class="small muted">(só para você)</span></h3><div class="es-grade">${ocultos.map(esCartaoEspaco).join('')}</div>`:''}
+    <div class="small muted" style="margin-top:14px">Como funciona: <b>Espaço</b> (uma área ou equipe) › <b>Pasta</b> (agrupa) › <b>Lista</b> (ações com responsável, prazo e status) e <b>Documentos</b> em qualquer nível. Arraste os espaços no menu lateral para mudar a ordem. As ações das listas também aparecem em Planos de Ação e Minhas ações.</div>`;
 }
 // Cabeçalho: trilha "Espaço / Pasta / Lista", título, abas (Visão geral, Lista, Quadro) e botões.
 function esCabecalho(x,abas,botoes){
@@ -335,8 +483,9 @@ function esCabecalho(x,abas,botoes){
   const criar=esEscreveEm(x)&&x.tipo!=='doc';
   return `<div class="es-topo">${esTrilha(x)}
     <div class="es-titulo-linha"><h1>${x.tipo==='espaco'?esAvatar(x,'medio'):x.tipo==='pasta'?esPastaIc(x,'es-ic grande'):x.tipo==='lista'?`<span class="es-ic es-ponto grande" style="--c:${esc(e?.cor||'')}" aria-hidden="true"></span>`:'<span aria-hidden="true">📄</span>'} ${esc(x.nome)}${x.privado?' <span class="badge b-gray">🔒 Privado</span>':''}</h1>
-      <div class="es-titulo-bts">${botoes||''}${x.tipo==='espaco'||x.tipo==='pasta'?`<button class="btn" onclick="esEditarStatus('${x.id}')" title="Status das ações ${x.tipo==='pasta'?'desta pasta':'deste espaço'}">◎ Status</button>`:''}${criar?`<button class="btn es-escuro" onclick="esMenuCriar('${x.id}',event)">+ Criar</button>`:''}<button class="btn" onclick="esEditar('${x.id}')" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes'}">${x.gerir?'⚙️':'ℹ️'}</button></div></div>
+      <div class="es-titulo-bts"><button class="btn es-estrela${esFavs().includes(x.id)?' on':''}" onclick="esFavoritar('${x.id}',${!esFavs().includes(x.id)})" title="${esFavs().includes(x.id)?'Tirar dos favoritos':'Adicionar aos favoritos'}" aria-label="${esFavs().includes(x.id)?'Tirar dos favoritos':'Adicionar aos favoritos'}">${esFavs().includes(x.id)?'★':'☆'}</button>${botoes||''}${x.tipo==='espaco'||x.tipo==='pasta'?`<button class="btn" onclick="esEditarStatus('${x.id}')" title="Status das ações ${x.tipo==='pasta'?'desta pasta':'deste espaço'}">◎ Status</button>`:''}${criar?`<button class="btn es-escuro" onclick="esMenuCriar('${x.id}',event)">+ Criar</button>`:''}<button class="btn" onclick="esEditar('${x.id}')" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes'}">${x.gerir?'⚙️':'ℹ️'}</button><button class="btn" onclick="esMenuItem('${x.id}',event)" title="Mais opções" aria-label="Mais opções">⋯</button></div></div>
     ${x.descricao?`<div class="muted es-desc">${esc(x.descricao)}</div>`:''}
+    ${esArquivado(x)?(()=>{const a=esArquivado(x);return `<div class="es-arq-faixa">📦 ${a===x?'Arquivad'+(x.tipo==='espaco'||x.tipo==='doc'?'o':'a'):`Dentro de "${esc(a.nome)}", que está arquivad${a.tipo==='espaco'?'o':'a'}`} em ${esData(a.arquivado.em)} · por ${esc(NC(a.arquivado.por))}${a.gerir?` <button type="button" class="btn sm" onclick="esArquivar('${a.id}',false)">Desarquivar</button>`:''}</div>`})():''}
     ${abas?`<div class="es-abas" role="tablist">${abas}</div>`:''}
   </div>`;
 }
@@ -447,11 +596,14 @@ function esLigarCartoes(){
 }
 function esVisaoGeral(x){
   const membros=x.tipo==='espaco'?`<div class="small muted es-quem">${x.privado?`🔒 Veem este espaço: ${[x.autor,...x.membros.filter(u=>u!==x.autor)].map(u=>esc(NC(u))).join(', ')} e os administradores.`:'🌐 Todos do painel veem este espaço.'} Permissão padrão: <b>${ES_PERM[esPerm(x)][0]}</b>.</div>`:'';
-  return `${esCabecalho(x,esAba('geral','▦','Visão geral','geral',''))}${membros}
+  return `${esCabecalho(x,esAbasConteiner(x,'geral'))}${membros}
     <div class="es-cartoes">${esOrdemCartoes(x.tipo).map(k=>esCartao(x,k)).join('')}</div>
     <div class="small muted es-dica-cartoes">Dica: arraste os cartões pela alça ⠿ para reorganizar a visão geral.</div>`;
 }
-const esVerEspaco=esVisaoGeral,esVerPasta=esVisaoGeral;
+// 1.33.0: no espaço e na pasta, além da Visão geral, as visualizações com todas as ações das listas de dentro.
+function esAbasConteiner(x,modo){return esAba('geral','▦','Visão geral',modo,`state.esModo='geral';render()`)+esVisoesDe(x).map(k=>esAba(k,ES_VISOES_TODAS[k][0],ES_VISOES_TODAS[k][1],modo,`state.esModo='${k}';render()`)).join('')}
+const esVerConteiner=x=>esVisoesDe(x).includes(state.esModo)?esVerLista(x):esVisaoGeral(x);
+const esVerEspaco=esVerConteiner,esVerPasta=esVerConteiner;
 
 /* Criar espaço, passo 2: "Defina seu fluxo de trabalho" (modelos, visualizações, status e recursos). */
 const ES_RECURSOS={prioridade:['⚑','Prioridade','Coluna e bandeira de prioridade nas listas.'],progresso:['▰','Progresso (%)','Barra de % de conclusão nas listas e nos cartões.'],
@@ -635,6 +787,8 @@ async function esMudarStatus(aid,sid){
   esFecharPop();const a=AC(aid);if(!a)return;
   const cfg=esCfgSt(ES(a.listaId));
   if(!cfg||sid==='Cancelada'){if(sid==='Cancelada'||!cfg)delete a.etapa;return moverAcao(aid,sid)}
+  // Status do painel (visão do espaço com listas de status diferentes): vai para o equivalente da lista.
+  if(!esTodosSt(cfg).some(y=>y.id===sid)&&ES_ST[sid]){const eq=sid==='Não iniciada'?cfg.ativos[0]:sid==='Em andamento'?(cfg.ativos[1]||cfg.ativos[0]):(cfg.feitos||[])[0]||cfg.fechados[0];if(eq)sid=eq.id}
   const s=esTodosSt(cfg).find(y=>y.id===sid);if(!s)return;
   const antes=esEtapa(a,cfg);if(antes?.id===s.id&&a.etapa===s.id)return;
   if(s.fechado&&a.status!=='Concluída'&&bloqueioSub(a))return toast(bloqueioSub(a));
@@ -764,6 +918,8 @@ const ES_COLS={
   prioridade:{t:'Prioridade',w:120,grupo:true,calc:{contar:'Contar',altas:'Críticas e altas'}},
   status:{t:'Status',w:150,grupo:true,calc:{contar:'Contar',fechadas:'Concluídas'}},
   pct:{t:'Progresso',w:130,grupo:false,calc:{media:'Média',min:'Mínimo',max:'Máximo'}},
+  // 1.33.0: lista onde a ação está (aparece sozinha na visão do espaço e da pasta).
+  lista:{t:'Lista',w:170,extra:true,grupo:true,calc:{contar:'Contar'}},
   // Propriedades (painel Campos): começam ocultas.
   etiquetas:{t:'Etiquetas',w:170,extra:true,grupo:false,calc:{contar:'Contar'}},
   criadaEm:{t:'Data criada',w:120,extra:true,grupo:false,calc:{cedo:'Mais cedo',tarde:'Mais tarde'}},
@@ -777,7 +933,7 @@ const ES_COLS={
   porque:{t:'Por quê',w:200,extra:true,grupo:false,calc:{}},
   idAcao:{t:'ID da ação',w:100,extra:true,grupo:false,calc:{}}
 };
-const ES_ICONE_COL={quem:'👤',quando:'📅',prioridade:'⚑',status:'◎',pct:'▰',etiquetas:'🏷',criadaEm:'📅',criadoPor:'👤',comentarios:'💬',checklist:'☑',evidencias:'📎',origem:'↗',onde:'📍',quanto:'💲',porque:'❔',idAcao:'#'};
+const ES_ICONE_COL={lista:'☰',quem:'👤',quando:'📅',prioridade:'⚑',status:'◎',pct:'▰',etiquetas:'🏷',criadaEm:'📅',criadoPor:'👤',comentarios:'💬',checklist:'☑',evidencias:'📎',origem:'↗',onde:'📍',quanto:'💲',porque:'❔',idAcao:'#'};
 const ES_COLS_PADRAO=Object.keys(ES_COLS);
 const esChaveVis=()=>'esVis:'+(ME()?.id||'');
 function esVisTodas(){if(!state.esVis){try{state.esVis=JSON.parse(localStorage.getItem(esChaveVis())||'{}')||{}}catch{state.esVis={}}}return state.esVis}
@@ -818,6 +974,7 @@ function esValor(a,c,cfg){
   if(c==='evidencias')return a.evidencias.length;
   if(c==='etiquetas')return (a.etiquetas||[]).join(',').toLowerCase();
   if(c==='idAcao')return a.id;
+  if(c==='lista')return (ES(a.listaId)?.nome||'').toLowerCase();
   return String(a[c]||'').toLowerCase();
 }
 function esOrdenar(as,v,cfg){
@@ -837,6 +994,8 @@ function esGruposLista(x,as,v,cfg,pode){
   }
   if(g==='quem'){const ids=[...new Set(as.map(a=>a.quem))].sort((a,b)=>(NC(a)||'').localeCompare(NC(b)||''));
     return ids.map(u=>({k:u,cab:`<span class="es-g-pessoa">${av(u)}<b>${esc(NC(u)||'Sem responsável')}</b></span>`,it:as.filter(a=>a.quem===u),add:pode?{quem:u}:null}))}
+  if(g==='lista'){const ids=[...new Set(as.map(a=>a.listaId))].sort((a,b)=>(ES(a)?.nome||'').localeCompare(ES(b)?.nome||'','pt-BR'));
+    return ids.map(l=>({k:l,cab:`<span class="es-g-pessoa"><span class="es-ponto" style="--c:${esc(ES(ES(l)?.espacoId)?.cor||'')}" aria-hidden="true"></span><b>${esc(ES(l)?.nome||'Lista')}</b></span>`,it:as.filter(a=>a.listaId===l),add:null}))}
   if(g==='prioridade')return ES_PRIO_ORDEM.map(p=>({k:p,cab:esFlag(p),it:as.filter(a=>a.prioridade===p),add:pode?{prioridade:p}:null}));
   if(g==='quando'){const sem=D(7),fx=[['vencidas','Vencidas',a=>aberta(a)&&a.quando<HOJE],['hoje','Hoje',a=>a.quando===HOJE],['semana','Próximos 7 dias',a=>a.quando>HOJE&&a.quando<=sem],['depois','Mais tarde',a=>a.quando>sem],['antes','Já passaram (fechadas)',a=>!aberta(a)&&a.quando<HOJE]];
     return fx.map(([k,t,f])=>({k,cab:`<span class="es-g-data${k==='vencidas'?' late':''}">📅 ${t}</span>`,it:as.filter(f),add:null,fechadoPadrao:k==='antes'}))}
@@ -874,6 +1033,7 @@ function esCelula(a,c,cfg){
   if(c==='evidencias')return `<span class="small">📎 ${a.evidencias.length}</span>`;
   if(c==='origem')return `<span class="small">${esc(a.origem==='Projeto'?PJ(a.projetoId)?.nome||'Projeto':a.origem==='Reunião'?RE(a.reuniaoId)?.titulo||'Reunião':'Avulsa')}</span>`;
   if(c==='idAcao')return `<span class="small muted">${esc(a.id)}</span>`;
+  if(c==='lista'){const l=ES(a.listaId);return l?`<button type="button" class="es-link-lista" onclick="event.stopPropagation();esAbrir('${l.id}')" title="${esc(esNomeLista(l.id))}"><span class="es-ponto" style="--c:${esc(ES(l.espacoId)?.cor||'')}" aria-hidden="true"></span>${esc(l.nome)}</button>`:'<span class="muted small">—</span>'}
   if(['onde','quanto','porque'].includes(c))return `<span class="small es-trunc" title="${esc(a[c]||'')}">${esc(a[c]||'—')}</span>`;
   return '';
 }
@@ -1190,15 +1350,17 @@ function esAddLinha(x,g,preset,ncols,cfg){
 function esAbrirQa(lid,k,preset,quadro){esFecharPop();const q=state.esQa;state.esQa={lista:lid,g:k,preset,quadro:!!quadro,quem:preset.quem||q?.quem,quando:q?.quando};(state.esGrupos||={})[lid+'|'+k]=false;render();document.getElementById('esQaO')?.focus()}
 
 function esVerLista(x){
-  const todas=esAcoesLista(x.id),q=(state.esBusca||'').trim().toLowerCase();
+  const agg=x.tipo!=='lista',listasAgg=agg?esListasDe(x):null;
+  const todas=agg?listasAgg.flatMap(l=>esAcoesLista(l.id)):esAcoesLista(x.id),q=(state.esBusca||'').trim().toLowerCase();
   const v=esVis(x.id);
   const as=todas.filter(a=>(!q||a.oque.toLowerCase().includes(q)||U(a.quem).nome.toLowerCase().includes(q)||(a.etiquetas||[]).some(t=>t.toLowerCase().includes(q)))&&esPassaQuem(a,v));
-  const docs=esDocsDe(x),visoes=esVisoesDe(x),modo=visoes.includes(state.esModo)?state.esModo:'lista';
-  const pode=canEdit()&&esEscreveEm(x);
+  const docs=agg?[]:esDocsDe(x),visoes=esVisoesDe(x),modo=visoes.includes(state.esModo)?state.esModo:'lista';
+  // Na visão do espaço/pasta não se cria ação (ela precisa de uma lista); muda status, abre e edita normalmente.
+  const pode=!agg&&canEdit()&&esEscreveEm(x);
   const restrito=ME().perfil==='Membro';
-  const cfg=esCfgSt(x),fonte=esFonteSt(x);
-  const cols=esColsVisiveis(v,x),n=cols.length+1;
-  const abas=visoes.map(k=>esAba(k,ES_VISOES_TODAS[k][0],ES_VISOES_TODAS[k][1],modo,`state.esModo='${k}';render()`)).join('')+`<button type="button" class="es-aba-mais" onclick="esMenuVisoes('${x.id}',event)" title="Adicionar visualização">+ Visualização</button>`;
+  const fonte=esFonteSt(x),mistos=agg&&!listasAgg.every(l=>esFonteSt(l)===fonte),cfg=mistos?null:esCfgSt(x);
+  const cols0=esColsVisiveis(v,x),cols=agg?['lista',...cols0.filter(c=>c!=='lista')]:cols0,n=cols.length+1;
+  const abas=agg?esAbasConteiner(x,modo):visoes.map(k=>esAba(k,ES_VISOES_TODAS[k][0],ES_VISOES_TODAS[k][1],modo,`state.esModo='${k}';render()`)).join('')+`<button type="button" class="es-aba-mais" onclick="esMenuVisoes('${x.id}',event)" title="Adicionar visualização">+ Visualização</button>`;
   let corpo='';
   if(modo==='lista'){
     const ordenadas=esOrdenar(as,v,cfg);
@@ -1211,7 +1373,7 @@ function esVerLista(x){
       return `<tbody class="es-grupo">${g.cab?`<tr class="es-grupo-topo"><td colspan="${n}"><div class="es-grupo-cab"><button type="button" class="es-grupo-bt" aria-expanded="${!fechado}" onclick='esAlternarGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao})'><span class="es-seta-g${fechado?'':' aberta'}" aria-hidden="true">▸</span>${g.cab}<span class="muted small">${g.it.length}</span></button>
         <button type="button" class="es-grupo-mais" title="Opções do grupo" aria-label="Opções do grupo" onclick='esMenuGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao},event)'>⋯</button>${g.add?`<button type="button" class="es-grupo-mais" title="Adicionar ação neste grupo" aria-label="Adicionar ação neste grupo" onclick='esAbrirQa(${JSON.stringify(x.id)},${kj},${esc(JSON.stringify(g.add))})'>+</button>`:''}</div></td></tr>`:''}
         ${fechado?'':linhas+(g.add?esAddLinha(x,g,g.add,n,cfg):'')+esLinhaCalc(g.it,cols,v,cfg)}</tbody>`}).join('');
-    corpo=`<div class="card es-tabela es-grupos"><button type="button" class="es-th-mais" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Explorar campos e colunas" aria-label="Explorar campos e colunas">⊕</button><table data-livre><thead><tr>${esTh(x.id,'nome',v)}${cols.map(c=>esTh(x.id,c,v)).join('')}</tr></thead>${grupos||`<tbody><tr><td colspan="${n}" class="empty">${todas.length?'Nenhuma ação com esses filtros.':'Nenhuma ação nesta lista.'}</td></tr></tbody>`}</table></div>`;
+    corpo=`<div class="card es-tabela es-grupos"><button type="button" class="es-th-mais" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Explorar campos e colunas" aria-label="Explorar campos e colunas">⊕</button><table data-livre><thead><tr>${esTh(x.id,'nome',v)}${cols.map(c=>esTh(x.id,c,v)).join('')}</tr></thead>${grupos||`<tbody><tr><td colspan="${n}" class="empty">${todas.length?'Nenhuma ação com esses filtros.':agg?'Nenhuma ação nas listas daqui.':'Nenhuma ação nesta lista.'}</td></tr></tbody>`}</table></div>`;
   }else if(modo==='quadro')corpo=esQuadro(x,as,cfg,pode);
   else if(modo==='calendario')corpo=esCalendario(x,as,cfg,pode);
   else if(modo==='gantt')corpo=esGantt(x,as,cfg);
@@ -1222,7 +1384,7 @@ function esVerLista(x){
     <div class="es-barra-esq">${modo==='lista'?`<button type="button" class="es-chip es-chip-g" onclick="esMenuAgrupar('${x.id}',event)" title="Agrupar">≋ ${v.grupo==='nenhum'?'Sem grupos':v.grupo==='status'?'Status':ES_COLS[v.grupo].t}</button><button type="button" class="es-chip" onclick="esMenuSub('${x.id}',event)" title="Mostrar subações">⑂ ${v.sub==='recolhidas'?'Subações':v.sub==='expandidas'?'Subações expandidas':'Subações separadas'}</button>`:''}
       <button type="button" class="es-chip" onclick="esEditarStatus('${(fonte||x).id}')" title="Editar os status">◎ ${cfg?(fonte===x?'Status personalizados':'Status de '+esc(fonte.nome)):'Status do painel'}</button>
       ${docs.map(d=>`<button type="button" class="es-chip" onclick="esAbrir('${d.id}')">📄 ${esc(d.nome)}</button>`).join('')}</div>
-    <div class="es-barra-dir">${mudou?`<span class="es-salvar-vis"><button type="button" onclick="esSalvarVis('${x.id}')" ${x.gerir?'':'disabled title="Só quem criou a lista, o dono do espaço ou um administrador salva para todos"'}>Salvar visualização</button><button type="button" onclick="esDescartarVis('${x.id}')" title="Descartar as mudanças" aria-label="Descartar as mudanças">×</button></span>`:''}
+    <div class="es-barra-dir">${mudou?`<span class="es-salvar-vis">${agg?'<span class="small" style="padding:0 6px">Arrumação só sua</span>':`<button type="button" onclick="esSalvarVis('${x.id}')" ${x.gerir?'':'disabled title="Só quem criou a lista, o dono do espaço ou um administrador salva para todos"'}>Salvar visualização</button>`}<button type="button" onclick="esDescartarVis('${x.id}')" title="Descartar as mudanças" aria-label="Descartar as mudanças">×</button></span>`:''}
       ${modo==='lista'?`<button type="button" class="es-ic-bt${state.esCampos===x.id?' on':''}" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Campos" aria-label="Campos">▥</button>`:''}
       <button type="button" class="es-ic-bt${v.fechadas?'':' on'}" onclick="(()=>{const v=esVis('${x.id}');v.fechadas=!v.fechadas;esGuardarVis('${x.id}',v)})()" title="${v.fechadas?'Ocultar concluídas e fechadas':'Mostrar concluídas e fechadas'}" aria-label="${v.fechadas?'Ocultar':'Mostrar'} concluídas e fechadas">✓</button>
       <button type="button" class="es-ic-bt${filtroQuem?' on':''}" onclick="esMenuQuem('${x.id}',event)" title="Filtrar ações por responsável" aria-label="Filtrar ações por responsável">👥${filtroQuem?`<sup>${filtroQuem}</sup>`:''}</button>
@@ -1230,9 +1392,9 @@ function esVerLista(x){
       <input type="search" class="es-busca-mini" placeholder="🔍 Buscar…" value="${esc(state.esBusca||'')}" oninput="state.esBusca=this.value;agendarFiltro(this)" aria-label="Buscar ação, responsável ou etiqueta">
       ${pode?`<span class="es-novo-split"><button type="button" class="btn es-escuro sm" onclick="esNovaAcao('${x.id}')">+ Ação</button><button type="button" class="btn es-escuro sm" onclick="esMenuNovo('${x.id}',event)" aria-label="Outros tipos" title="Outros tipos">⌄</button></span>`:''}</div></div>`;
   const filtros=[v.quem.length?`👥 ${v.quem.map(u=>u==='eu'?'Eu':esc(NC(u))).join(', ')}`:'',!v.fechadas?'Sem concluídas/fechadas':'',v.ocultosSt.length?`${v.ocultosSt.length} status oculto(s)`:'',v.ordenar?`Ordenado por ${v.ordenar.col==='nome'?'nome':ES_COLS[v.ordenar.col].t.toLowerCase()}`:''].filter(Boolean);
-  return `${esCabecalho(x,abas,`<button class="btn" onclick="esCompartilhar('${x.id}')" title="Compartilhar esta lista">↗ Compartilhar</button>`)}
+  return `${esCabecalho(x,abas,agg?'':`<button class="btn" onclick="esCompartilhar('${x.id}')" title="Compartilhar esta lista">↗ Compartilhar</button>`)}
     ${barra}
-    <div class="small muted es-resumo-lista">${as.length} ação(ões) · ${todas.filter(aberta).length} em aberto${filtros.length?` · <span class="es-chip-estado">${filtros.join(' · ')} <button type="button" onclick="esDescartarVis('${x.id}')" title="Voltar à visualização salva">×</button></span>`:''}</div>
+    <div class="small muted es-resumo-lista">${agg?`Todas as ações de ${listasAgg.length} lista(s) ${x.tipo==='espaco'?'do espaço':'da pasta'}${mistos?' (as listas têm status diferentes; aqui valem os do painel)':''} · `:''}${as.length} ação(ões) · ${todas.filter(aberta).length} em aberto${filtros.length?` · <span class="es-chip-estado">${filtros.join(' · ')} <button type="button" onclick="esDescartarVis('${x.id}')" title="Voltar à visualização salva">×</button></span>`:''}</div>
     <div class="es-lista-corpo${state.esCampos===x.id&&modo==='lista'?' com-campos':''}">${corpo}${state.esCampos===x.id&&modo==='lista'?esPainelCampos(x,v):''}</div>
     ${restrito?'<div class="small muted" style="margin-top:8px">Você vê as ações da lista sob sua responsabilidade, criadas por você ou dos projetos e reuniões de que participa.</div>':''}`;
 }
@@ -1358,6 +1520,7 @@ async function esSalvarDoc(){
 
 /* ----- Tela ----- */
 function vEspacos(){
+  if(state.esSel==='lixeira')return `<div class="es-wrap com-sel">${esArvore()}<section class="es-conteudo">${esLixeira()}</section></div>`;
   let x=ES(state.esSel);
   if(state.esSel&&!x){state.esSel=null;state.esDoc=null}
   let conteudo;

@@ -848,7 +848,7 @@ function render(){
   escCache=null;
   document.getElementById('view').innerHTML=v();
   if((state.view==='acoes'&&state.acaoModo==='kanban')||(state.view==='espacos'&&state.esModo==='quadro'))bindKanban();
-  if(state.view==='espacos')esPosRender();
+  if(state.view==='espacos')esPosRender();if(typeof esLigarLateral==='function')esLigarLateral();
   if(typeof esAbrirDoLink==='function')esAbrirDoLink();
   adaptarTela(document.getElementById('view'));
   if(psUid!==currentUid)setTimeout(psVerificar,1200);
