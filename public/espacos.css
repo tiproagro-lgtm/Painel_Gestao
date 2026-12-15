@@ -30,7 +30,7 @@
 .es-ponto.grande{width:14px;height:14px;border-width:3px;margin:0 6px 0 0}
 .es-conteudo{min-width:0}
 .es-tabela{padding:0;overflow:auto}
-.es-tabela table{min-width:820px}
+@media (min-width:768px){.es-tabela table{min-width:820px}}
 .es-tabela th{vertical-align:middle}
 .es-tabela td:nth-child(3),.es-tabela td:nth-child(5){white-space:nowrap!important}
 .es-head h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
