@@ -465,36 +465,56 @@ const esEspDe=x=>x&&(x.tipo==='espaco'?x:ES(x.espacoId));
 const esRec=(x,k)=>esEspDe(x)?.recursos?.[k]!==false;
 const esTemVisao=(x,v)=>{const e=esEspDe(x);return !e?.visoes||e.visoes.includes(v)};
 
-/* ----- Status personalizados (1.30.0, como o "Editar status" do ClickUp) -----
+/* ----- Status personalizados (1.30.0; 1.31.0 com Concluídos, paleta e modelos, como o "Editar status" do ClickUp) -----
    A lista usa os próprios status ou herda da pasta / do espaço. Sem nenhum, valem os status do painel.
-   Ativos: o primeiro equivale a "Não iniciada", os demais a "Em andamento". Fechados equivalem a "Concluída".
+   Ativos: o primeiro equivale a "Não iniciada", os demais a "Em andamento". Concluídos e Fechados equivalem a
+   "Concluída" (os grupos Concluídos ficam abertos na lista; os Fechados, recolhidos).
    A ação guarda o id do status em `etapa`; se ele não existir mais, vale o equivalente do status do painel. */
-const ES_COR_ST={gray:'#87909e',blue:'#4b6bfb',purple:'#7c4ddb',teal:'#0e9f9a',green:'#1e8e50',amber:'#c98a00',orange:'#e8590c',red:'#cf3c3c',pink:'#d6336c'};
-const ES_CORES_ST=Object.keys(ES_COR_ST);
+const ES_COR_ST={escuro:'#5f6470',gray:'#87909e',purple:'#7c3aed',indigo:'#4c5fd5',blue:'#2f80ed',green:'#0f9d58',
+  yellow:'#f2b82c',orange:'#f2711c',red:'#e5484d',pink:'#e8437a',magenta:'#b84fc4',brown:'#a1786a',teal:'#0e9f9a',amber:'#c98a00'};
+const ES_CORES_ST=['escuro','gray','purple','indigo','blue','green','yellow','orange','red','pink','magenta','brown'];
 const ES_ST_PAINEL={ativos:[{id:'nao-iniciada',nome:'Não iniciada',cor:'gray'},{id:'em-andamento',nome:'Em andamento',cor:'blue'}],fechados:[{id:'concluida',nome:'Concluída',cor:'green'}]};
 const ES_MODELOS_ST={
   painel:['Padrão do painel',ES_ST_PAINEL],
   simples:['Simples',{ativos:[['A fazer','gray'],['Fazendo','blue']],fechados:[['Feito','green']]}],
+  kanban:['Kanban',{ativos:[['Backlog','gray'],['A fazer','yellow'],['Em andamento','blue'],['Em revisão','purple']],feitos:[['Pronto','green']],fechados:[['Encerrado','escuro']]}],
   revisao:['Com revisão',{ativos:[['A fazer','gray'],['Em andamento','blue'],['Em revisão','purple']],fechados:[['Concluído','green']]}],
-  aprovacao:['Aprovação',{ativos:[['Pendente','gray'],['Em análise','amber']],fechados:[['Aprovado','green'],['Reprovado','red']]}],
-  chamados:['Chamados',{ativos:[['Aberto','gray'],['Em atendimento','blue'],['Aguardando retorno','amber']],fechados:[['Resolvido','green']]}],
-  marketing:['Conteúdo / campanhas',{ativos:[['Ideia','gray'],['Produção','blue'],['Aprovação','purple'],['Agendado','teal']],fechados:[['Publicado','green']]}]
+  scrum:['Scrum',{ativos:[['Backlog','gray'],['Sprint','yellow'],['Em andamento','blue'],['Em teste','magenta']],feitos:[['Pronto','green']],fechados:[['Entregue','escuro']]}],
+  aprovacao:['Aprovação',{ativos:[['Pendente','gray'],['Em análise','orange']],feitos:[['Aprovado','green']],fechados:[['Reprovado','red']]}],
+  chamados:['Chamados',{ativos:[['Aberto','gray'],['Em atendimento','blue'],['Aguardando retorno','yellow']],fechados:[['Resolvido','green']]}],
+  marketing:['Conteúdo / campanhas',{ativos:[['Ideia','gray'],['Produção','blue'],['Aprovação','purple'],['Agendado','indigo']],fechados:[['Publicado','green']]}],
+  projetos:['Projetos',{ativos:[['Pendente','gray'],['Planejamento','yellow'],['Em andamento','blue'],['Em risco','orange'],['Atualização necessária','yellow'],['Em espera','brown']],feitos:[['Concluído','green']],fechados:[['Cancelado','escuro']]}]
 };
 const esIdSt=()=>'s'+Math.random().toString(36).slice(2,9);
-function esModeloSt(k){const m=ES_MODELOS_ST[k]?.[1];if(!m)return null;const um=s=>Array.isArray(s)?{id:esIdSt(),nome:s[0],cor:s[1]}:{...s};return {ativos:m.ativos.map(um),fechados:m.fechados.map(um)}}
+const esChaveModelos=()=>'esModelosSt:'+(ME()?.id||'');
+function esModelosMeus(){try{const m=JSON.parse(localStorage.getItem(esChaveModelos())||'{}');return m&&typeof m==='object'?m:{}}catch{return {}}}
+function esModeloSt(k){
+  const meu=esModelosMeus()[k],m=meu?.cfg||ES_MODELOS_ST[k]?.[1];if(!m)return null;
+  const um=s=>Array.isArray(s)?{id:esIdSt(),nome:s[0],cor:s[1]}:{...s,id:esIdSt()};
+  return {ativos:m.ativos.map(um),feitos:(m.feitos||[]).map(um),fechados:m.fechados.map(um)};
+}
 // Item de onde vêm os status (a própria lista, a pasta ou o espaço), ou null quando valem os do painel.
 function esFonteSt(x){const c=x?esCaminho(x):[];for(let i=c.length-1;i>=0;i--)if(c[i].status)return c[i];return null}
 const esCfgSt=x=>esFonteSt(x)?.status||null;
-const esTodosSt=cfg=>[...cfg.ativos.map((s,i)=>({...s,fechado:false,ordem:i})),...cfg.fechados.map((s,i)=>({...s,fechado:true,ordem:100+i}))];
+const esTodosSt=cfg=>[...cfg.ativos.map((s,i)=>({...s,grupo:'ativos',fechado:false,ordem:i,n:cfg.ativos.length})),
+  ...(cfg.feitos||[]).map((s,i)=>({...s,grupo:'feitos',fechado:true,ordem:50+i})),
+  ...cfg.fechados.map((s,i)=>({...s,grupo:'fechados',fechado:true,ordem:100+i}))];
 // Status personalizado da ação (null: cancelada).
 function esEtapa(a,cfg){
   if(a.status==='Cancelada')return null;
   const todos=esTodosSt(cfg),fech=a.status==='Concluída';
-  return todos.find(s=>s.id===a.etapa&&s.fechado===fech)||(fech?todos.find(s=>s.fechado):todos[a.status==='Em andamento'&&cfg.ativos.length>1?1:0]);
+  return todos.find(s=>s.id===a.etapa&&s.fechado===fech)||(fech?todos.find(s=>s.grupo==='fechados'):todos[a.status==='Em andamento'&&cfg.ativos.length>1?1:0]);
 }
-function esTipoIc(cfg,s){if(!s)return 'canc';if(s.fechado)return 'ok';return s.ordem===0?'vazio':'meio'}
-const esIcCs=(cfg,s)=>`<i class="es-sti cs ${esTipoIc(cfg,s)}" style="--sc:${ES_COR_ST[s?.cor]||ES_COR_ST.gray}" aria-hidden="true"></i>`;
-const esPillCs=(cfg,s)=>s?`<span class="es-st cs" style="--sc:${ES_COR_ST[s.cor]||ES_COR_ST.gray}">${esIcCs(cfg,s)}${esc(s.nome.toUpperCase())}</span>`:esStatusPill('Cancelada');
+// Ícone como no ClickUp: o primeiro ativo é tracejado, os demais vão enchendo; concluídos e fechados com ✓.
+function esIcCs(cfg,s){
+  const cor=ES_COR_ST[s?.cor]||ES_COR_ST.gray;
+  if(!s)return `<i class="es-sti cs canc" style="--sc:${cor}" aria-hidden="true"></i>`;
+  if(s.fechado)return `<i class="es-sti cs ok" style="--sc:${cor}" aria-hidden="true"></i>`;
+  if(!s.ordem)return `<i class="es-sti cs vazio" style="--sc:${cor}" aria-hidden="true"></i>`;
+  const p=Math.round(s.ordem/Math.max(2,s.n||2)*100);
+  return `<i class="es-sti cs meio" style="--sc:${cor};--p:${Math.min(85,Math.max(25,p))}%" aria-hidden="true"></i>`;
+}
+const esPillCs=(cfg,s)=>s?`<span class="es-st cs${s.cor==='gray'||s.cor==='yellow'?' claro':''}" style="--sc:${ES_COR_ST[s.cor]||ES_COR_ST.gray}">${esIcCs(cfg,s)}${esc(s.nome.toUpperCase())}</span>`:esStatusPill('Cancelada');
 // Nome e selo do status da ação, para a janela da ação e outras telas.
 function esStatusAcao(a){const l=a.listaId&&ES(a.listaId),cfg=l&&esCfgSt(l);if(!cfg)return null;const s=esEtapa(a,cfg);return {cfg,s,nome:s?s.nome:'Cancelada',pill:esPillCs(cfg,s)}}
 function esPropStatus(a,s){const c=esStatusAcao(a);return c?`${c.pill} <span class="small muted">${c.s?.fechado?'':s==='Atrasada'?'· atrasada':''}</span>`:badge(s)}
@@ -512,7 +532,7 @@ function esPop(chave,bt,html,largura){
   let left=Math.min(r.left,innerWidth-w-8),top=r.bottom+6;
   if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
   pop.style.left=Math.max(8,left)+'px';pop.style.top=top+'px';
-  pop.querySelector('button')?.focus({preventScroll:true});
+  (pop.querySelector('input[type=search],input[type=text]')||pop.querySelector('button'))?.focus({preventScroll:true});
   setTimeout(()=>document.addEventListener('click',function fora(e){if(pop.isConnected&&pop.contains(e.target))return;if(pop.isConnected)pop.remove();document.removeEventListener('click',fora)}));
   return pop;
 }
@@ -524,12 +544,20 @@ function esMenuStatus(aid,ev){
   if(!canEditAcao(a))return toast('Você não tem permissão para alterar esta ação');
   const cfg=esCfgSt(ES(a.listaId));
   let html='<div class="es-pop-tit">Status</div>';
-  if(cfg){const atual=esEtapa(a,cfg);
-    html+=`<div class="es-pop-grupo">Ativos</div>${cfg.ativos.map((s,i)=>esOpPop(`esMudarStatus('${aid}','${s.id}')`,esIcCs(cfg,{...s,fechado:false,ordem:i}),esc(s.nome),'',atual?.id===s.id)).join('')}
-      <div class="es-pop-grupo">Fechados</div>${cfg.fechados.map((s,i)=>esOpPop(`esMudarStatus('${aid}','${s.id}')`,esIcCs(cfg,{...s,fechado:true,ordem:100+i}),esc(s.nome),'',atual?.id===s.id)).join('')}<hr>`;
+  if(cfg){const atual=esEtapa(a,cfg),todos=esTodosSt(cfg);
+    for(const [g,t] of [['ativos','Ativos'],['feitos','Concluídos'],['fechados','Fechados']]){const l=todos.filter(s=>s.grupo===g);if(!l.length)continue;
+      html+=`<div class="es-pop-grupo">${t}</div>${l.map(s=>esOpPop(`esMudarStatus('${aid}','${s.id}')`,esIcCs(cfg,s),esc(s.nome),'',atual?.id===s.id)).join('')}`}
+    html+='<hr>';
   }else html+=['Não iniciada','Em andamento','Concluída'].map(s=>esOpPop(`esMudarStatus('${aid}','${s}')`,esStIc(s),s,'',a.status===s)).join('')+'<hr>';
   html+=esOpPop(`esMudarStatus('${aid}','Cancelada')`,esStIc('Cancelada'),'Cancelada','',a.status==='Cancelada');
-  esPop('st'+aid,ev?.currentTarget,html,220);
+  esPop('st'+aid,ev?.currentTarget,html,230);
+}
+// Aplica um status da lista na ação (sem salvar).
+function esAplicarEtapa(a,cfg,s){
+  if(s.fechado){a.status='Concluída';a.pct=100}
+  else if(s.ordem===0)a.status=a.pct>0?'Em andamento':'Não iniciada';
+  else{a.status='Em andamento';if(a.pct===0)a.pct=10}
+  a.etapa=s.id;
 }
 async function esMudarStatus(aid,sid){
   esFecharPop();const a=AC(aid);if(!a)return;
@@ -538,19 +566,19 @@ async function esMudarStatus(aid,sid){
   const s=esTodosSt(cfg).find(y=>y.id===sid);if(!s)return;
   const antes=esEtapa(a,cfg);if(antes?.id===s.id&&a.etapa===s.id)return;
   if(s.fechado&&a.status!=='Concluída'&&bloqueioSub(a))return toast(bloqueioSub(a));
-  if(s.fechado){a.status='Concluída';a.pct=100}
-  else if(s.ordem===0)a.status=a.pct>0?'Em andamento':'Não iniciada';
-  else{a.status='Em andamento';if(a.pct===0)a.pct=10}
-  a.etapa=s.id;
+  esAplicarEtapa(a,cfg,s);
   hist(a,`Status alterado de "${antes?antes.nome:'Cancelada'}" para "${s.nome}"`);
   if(!await save())return;render();toast('Status atualizado');
 }
 
 /* Janela "Editar status" (lista, pasta ou espaço). */
+const ES_GRUPOS_ST=[['ativos','Ativos','Status de quem ainda está trabalhando na ação. O primeiro equivale a "Não iniciada"; os demais, a "Em andamento".',1,12],
+  ['feitos','Concluídos','Ações terminadas que continuam à vista na lista (o grupo fica aberto). Equivalem a "Concluída".',0,6],
+  ['fechados','Fechados','Ações encerradas: o grupo fica recolhido na lista. Equivalem a "Concluída".',1,6]];
 function esEditarStatus(id){
-  const x=ES(id);if(!x)return;
-  const proprio=!!x.status,fonte=esFonteSt(ES(x.pai))||null;
-  state.esStEd={id,modo:proprio?'proprio':'herdar',cfg:JSON.parse(JSON.stringify(x.status||esCfgSt(x)||ES_ST_PAINEL)),modelo:''};
+  esFecharPop();const x=ES(id);if(!x)return;
+  const base=JSON.parse(JSON.stringify(x.status||esCfgSt(x)||ES_ST_PAINEL));base.feitos=base.feitos||[];
+  state.esStEd={id,modo:x.status?'proprio':'herdar',cfg:base,modelo:x.status?'personalizado':''};
   esDesenharStatus();
 }
 function esDesenharStatus(){
@@ -559,41 +587,75 @@ function esDesenharStatus(){
   const pai=x.tipo==='espaco'?null:ES(x.pai),fontePai=pai?esFonteSt(pai):null;
   const herdarRot=x.tipo==='espaco'?'Usar status do painel':pai?.tipo==='pasta'?'Herdar da pasta':'Herdar do espaço';
   const herdado=fontePai?.status||ES_ST_PAINEL;
-  const cfg=ed.modo==='herdar'?herdado:ed.cfg;
-  const linhaSt=(s,grupo,i)=>{const t={...s,fechado:grupo==='fechados',ordem:grupo==='fechados'?100+i:i};
-    if(ed.modo==='herdar'||!pode)return `<div class="es-st-item">${esIcCs(cfg,t)}<span>${esc(s.nome.toUpperCase())}</span></div>`;
-    return `<div class="es-st-item" draggable="true" data-g="${grupo}" data-i="${i}"><span class="es-arrasta" aria-hidden="true" title="Arraste para reordenar">⋮⋮</span>
-      <button type="button" class="es-st-cor" title="Trocar a cor" aria-label="Trocar a cor de ${esc(s.nome)}" onclick="esCorSt('${grupo}',${i})">${esIcCs(cfg,t)}</button>
-      <input value="${esc(s.nome)}" maxlength="40" aria-label="Nome do status" oninput="state.esStEd.cfg.${grupo}[${i}].nome=this.value">
-      <span class="es-st-mover"><button type="button" title="Subir" aria-label="Subir" onclick="esMoverSt('${grupo}',${i},-1)" ${i?'':'disabled'}>↑</button><button type="button" title="Descer" aria-label="Descer" onclick="esMoverSt('${grupo}',${i},1)" ${i<cfg[grupo].length-1?'':'disabled'}>↓</button></span>
-      <button type="button" class="es-st-x" title="Remover" aria-label="Remover ${esc(s.nome)}" onclick="esRemoverSt('${grupo}',${i})" ${cfg[grupo].length>1?'':'disabled'}>×</button></div>`};
-  const bloco=(g,t,ajuda)=>`<div class="es-st-bloco"><div class="es-st-cab"><span>${t} <span class="es-ajuda" title="${ajuda}">ⓘ</span></span>${ed.modo==='proprio'&&pode?`<button type="button" class="es-mais" onclick="esNovoSt('${g}')" title="Adicionar status" aria-label="Adicionar status ${t.toLowerCase()}">+</button>`:''}</div>${cfg[g].map((s,i)=>linhaSt(s,g,i)).join('')}</div>`;
-  const nomeFonte=x.tipo==='espaco'?'':fontePai?`<a onclick="esEditarStatus('${fontePai.id}')">gerenciador de status ${fontePai.tipo==='pasta'?'da pasta':'do espaço'} ${esc(fontePai.nome)}</a>`:pai?`<a onclick="esEditarStatus('${pai.tipo==='pasta'?pai.id:x.espacoId}')">gerenciador de status ${pai.tipo==='pasta'?'da pasta':'do espaço'}</a>`:'';
-  const aviso=ed.modo==='herdar'?(x.tipo==='espaco'?'O espaço usa os status padrão do painel. Escolha "Usar status personalizados" para criar os seus.':`Abra o ${nomeFonte} para alterar esse modelo.`)
-    :'O primeiro status ativo equivale a "Não iniciada"; os demais ativos, a "Em andamento"; os fechados, a "Concluída".';
+  const cfg=ed.modo==='herdar'?{feitos:[],...herdado}:ed.cfg;
+  const todos=esTodosSt(cfg);
+  const edita=ed.modo==='proprio'&&pode;
+  const linhaSt=(g,i)=>{const s=cfg[g][i],t=todos.find(y=>y.id===s.id&&y.grupo===g)||s;
+    if(!edita)return `<div class="es-st-item">${esIcCs(cfg,t)}<span>${esc(s.nome.toUpperCase())}</span></div>`;
+    return `<div class="es-st-item" draggable="true" data-g="${g}" data-i="${i}"><span class="es-arrasta" aria-hidden="true" title="Arraste para reordenar">⠿</span>
+      <button type="button" class="es-st-cor" title="Cor" aria-label="Cor de ${esc(s.nome)}" onclick="esPaletaSt('${g}',${i},event)">${esIcCs(cfg,t)}</button>
+      <input value="${esc(s.nome)}" maxlength="40" aria-label="Nome do status" oninput="state.esStEd.cfg.${g}[${i}].nome=this.value;state.esStEd.modelo='personalizado'">
+      <button type="button" class="es-st-x" title="Mais opções" aria-label="Mais opções de ${esc(s.nome)}" onclick="esMenuItemSt('${g}',${i},event)">⋯</button></div>`};
+  const bloco=([g,t,ajuda,min])=>{const l=cfg[g]||[];if(!edita&&!l.length)return '';
+    return `<div class="es-st-bloco"><div class="es-st-cab"><span>${t} <span class="es-ajuda" title="${ajuda}">ⓘ</span></span>${edita?`<button type="button" class="es-mais" onclick="esNovoSt('${g}')" title="Adicionar status" aria-label="Adicionar status ${t.toLowerCase()}">+</button>`:''}</div>${l.map((s,i)=>linhaSt(g,i)).join('')}
+    ${edita?`<button type="button" class="es-st-add" onclick="esNovoSt('${g}')">+ Adicionar status</button>`:''}</div>`};
+  const linkFonte=x.tipo==='espaco'?'':`<a onclick="esEditarStatus('${fontePai?fontePai.id:pai?.tipo==='pasta'?pai.id:x.espacoId}')">gerenciador de status ${(fontePai||pai)?.tipo==='pasta'?'da pasta':'do espaço'}</a>`;
+  const aviso=ed.modo==='herdar'?(x.tipo==='espaco'?'O espaço usa os status padrão do painel. Escolha "Usar status personalizados" para criar os seus.':`Abra o ${linkFonte} para alterar esse modelo.`):'';
+  const nomeModelo=ed.modelo==='personalizado'?'Personalizado':ed.modelo?(esModelosMeus()[ed.modelo]?.nome||ES_MODELOS_ST[ed.modelo]?.[0]||'Personalizado'):'Selecione um modelo…';
   abrirModal(`Editar status de ${esc(x.nome)}`,`<div class="es-st-ed">
     <div class="es-st-esq">
       <div class="es-rot">Tipo de status <span class="es-ajuda" title="As ações desta ${ES_TIPO[x.tipo][1]} seguem estes status nas listas, no quadro e na janela da ação.">ⓘ</span></div>
       <label class="es-radio"><input type="radio" name="esStModo" ${ed.modo==='herdar'?'checked':''} ${dis} onchange="esModoSt('herdar')"> ${herdarRot}</label>
       <label class="es-radio"><input type="radio" name="esStModo" ${ed.modo==='proprio'?'checked':''} ${dis} onchange="esModoSt('proprio')"> Usar status personalizados</label>
       <div class="es-rot" style="margin-top:18px">Modelo de status</div>
-      <select ${dis||(ed.modo==='herdar'?'disabled':'')} onchange="esModeloEscolhido(this.value)"><option value="">Selecione um modelo…</option>${Object.entries(ES_MODELOS_ST).map(([k,[t]])=>`<option value="${k}" ${ed.modelo===k?'selected':''}>${t}</option>`).join('')}</select>
+      <button type="button" class="es-sel-bt" ${pode?'':'disabled'} onclick="esMenuModelos(event)" aria-haspopup="listbox"><span>${esc(nomeModelo)}</span><span aria-hidden="true">⌄</span></button>
       ${x.tipo!=='lista'?`<p class="small muted" style="margin-top:14px">As listas ${x.tipo==='pasta'?'desta pasta':'deste espaço'} que estiverem em "Herdar" usam estes status.</p>`:''}
     </div>
-    <div class="es-st-dir"><p class="small muted">${aviso}</p>
-      ${bloco('ativos','Ativos','Status de quem ainda está trabalhando na ação.')}
-      ${bloco('fechados','Fechados','Status de ações terminadas: a ação fica concluída (100%).')}
-    </div></div>`,
-    `<span class="small muted es-st-nota">${pode?'Ações num status removido passam para o equivalente.':'Só quem criou, o dono do espaço ou um administrador altera os status.'}</span><button class="btn" onclick="fecharModal()">${pode?'Cancelar':'Fechar'}</button>${pode?'<button class="btn es-escuro" onclick="esAplicarStatus()">Aplicar alterações</button>':''}`);
+    <div class="es-st-dir">${aviso?`<p class="small muted">${aviso}</p>`:''}${ES_GRUPOS_ST.map(bloco).join('')}</div></div>`,
+    `<span class="small muted es-st-nota">${pode?'Ações num status removido passam para o equivalente.':'Só quem criou, o dono do espaço ou um administrador altera os status.'}</span>${edita?'<button class="btn" onclick="esSalvarModeloSt()">Salvar como modelo</button>':''}<button class="btn" onclick="fecharModal()">${pode?'Cancelar':'Fechar'}</button>${pode?'<button class="btn es-escuro" onclick="esAplicarStatus()">Aplicar alterações</button>':''}`);
   document.getElementById('modal').classList.add('es-modal','es-modal-st');
   esArrastarSt();
 }
-function esModoSt(m){const ed=state.esStEd;if(m==='proprio'&&ed.modo==='herdar'){const x=ES(ed.id);ed.cfg=JSON.parse(JSON.stringify(esCfgSt(x.tipo==='espaco'?null:ES(x.pai))||ES_ST_PAINEL))}ed.modo=m;esDesenharStatus()}
-function esModeloEscolhido(k){const m=esModeloSt(k);if(!m)return;const ed=state.esStEd;ed.cfg=m;ed.modelo=k;ed.modo='proprio';esDesenharStatus()}
-function esCorSt(g,i){const s=state.esStEd.cfg[g][i];s.cor=ES_CORES_ST[(ES_CORES_ST.indexOf(s.cor)+1)%ES_CORES_ST.length];esDesenharStatus()}
-function esMoverSt(g,i,d){const l=state.esStEd.cfg[g],j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];esDesenharStatus()}
-function esRemoverSt(g,i){const l=state.esStEd.cfg[g];if(l.length>1){l.splice(i,1);esDesenharStatus()}}
-function esNovoSt(g){const l=state.esStEd.cfg[g];if(l.length>=(g==='ativos'?12:6))return toast('Limite de status atingido');l.push({id:esIdSt(),nome:g==='ativos'?'Novo status':'Fechado',cor:g==='ativos'?'blue':'green'});esDesenharStatus();
+function esModoSt(m){const ed=state.esStEd;if(m==='proprio'&&ed.modo==='herdar'){const x=ES(ed.id);ed.cfg=JSON.parse(JSON.stringify(esCfgSt(x.tipo==='espaco'?null:ES(x.pai))||ES_ST_PAINEL));ed.cfg.feitos=ed.cfg.feitos||[]}ed.modo=m;esDesenharStatus()}
+function esModeloEscolhido(k){esFecharPop();const m=esModeloSt(k);if(!m)return;const ed=state.esStEd;ed.cfg=m;ed.modelo=k;ed.modo='proprio';esDesenharStatus()}
+function esMenuModelos(ev){
+  ev?.stopPropagation();const ed=state.esStEd;const meus=esModelosMeus();
+  const item=(k,t,meu)=>`<div class="es-pop-mod" data-busca="${esc(t.toLowerCase())}"><button type="button" role="option" class="${ed.modelo===k?'on':''}" onclick="esModeloEscolhido('${k}')"><span class="es-pop-ic" aria-hidden="true">${ed.modelo===k?'✓':''}</span><span><b>${esc(t)}</b></span></button>${meu?`<button type="button" class="es-pop-x" title="Excluir modelo" aria-label="Excluir o modelo ${esc(t)}" onclick="esExcluirModeloSt('${k}',event)">×</button>`:''}</div>`;
+  const html=`<input type="search" class="es-pop-busca" placeholder="Pesquisar…" oninput="const q=this.value.toLowerCase();this.parentElement.querySelectorAll('.es-pop-mod').forEach(e=>e.hidden=!e.dataset.busca.includes(q))">
+    ${Object.keys(meus).length?`<div class="es-pop-grupo">Meus modelos</div>${Object.entries(meus).map(([k,m])=>item(k,m.nome,true)).join('')}`:''}
+    <div class="es-pop-grupo">Modelos do painel</div>${Object.entries(ES_MODELOS_ST).map(([k,[t]])=>item(k,t,false)).join('')}
+    <hr>${esOpPop("esSalvarModeloSt()",'+','Novo modelo','Salva os status da direita como um modelo seu')}`;
+  esPop('modelos',ev?.currentTarget,html,260);
+}
+function esSalvarModeloSt(){
+  esFecharPop();const ed=state.esStEd;if(!ed||ed.modo!=='proprio')return toast('Escolha "Usar status personalizados" primeiro');
+  const nome=(prompt('Nome do modelo de status:','')||'').trim().slice(0,40);if(!nome)return;
+  const meus=esModelosMeus(),k='meu-'+Math.random().toString(36).slice(2,8);
+  const tira=l=>(l||[]).map(s=>[s.nome.trim(),s.cor]);
+  meus[k]={nome,cfg:{ativos:tira(ed.cfg.ativos),feitos:tira(ed.cfg.feitos),fechados:tira(ed.cfg.fechados)}};
+  try{localStorage.setItem(esChaveModelos(),JSON.stringify(meus))}catch{}
+  ed.modelo=k;esDesenharStatus();toast(`Modelo "${nome}" salvo. Ele aparece em Modelo de status.`);
+}
+function esExcluirModeloSt(k,ev){ev?.stopPropagation();const meus=esModelosMeus();if(!meus[k]||!confirm(`Excluir o modelo "${meus[k].nome}"?`))return;delete meus[k];try{localStorage.setItem(esChaveModelos(),JSON.stringify(meus))}catch{}esFecharPop();if(state.esStEd?.modelo===k)state.esStEd.modelo='personalizado';esDesenharStatus()}
+function esPaletaSt(g,i,ev){
+  ev?.stopPropagation();const s=state.esStEd.cfg[g][i];
+  esPop('cor'+g+i,ev?.currentTarget,`<div class="es-pop-tit">Cor</div><div class="es-paleta-st">${ES_CORES_ST.map(c=>`<button type="button" class="${s.cor===c?'on':''}" style="--sc:${ES_COR_ST[c]}" aria-label="Cor ${c}" onclick="esCorSt('${g}',${i},'${c}')"></button>`).join('')}</div>`,200);
+}
+function esCorSt(g,i,c){esFecharPop();const s=state.esStEd.cfg[g][i];s.cor=c;state.esStEd.modelo='personalizado';esDesenharStatus()}
+function esMenuItemSt(g,i,ev){
+  ev?.stopPropagation();const l=state.esStEd.cfg[g],min=ES_GRUPOS_ST.find(x=>x[0]===g)[3];
+  const mover=ES_GRUPOS_ST.filter(x=>x[0]!==g).map(([k,t])=>esOpPop(`esMoverGrupoSt('${g}',${i},'${k}')`,'⇄',`Mover para ${t}`)).join('');
+  esPop('it'+g+i,ev?.currentTarget,`${esOpPop(`esFecharPop();document.querySelectorAll('.es-st-item[data-g=&quot;${g}&quot;] input')[${i}]?.select()`,'✎','Renomear')}${esOpPop(`esPaletaSt('${g}',${i},null)`,'◐','Mudar cor')}
+    ${i>0?esOpPop(`esMoverSt('${g}',${i},-1)`,'↑','Subir'):''}${i<l.length-1?esOpPop(`esMoverSt('${g}',${i},1)`,'↓','Descer'):''}${mover}<hr>
+    ${l.length>min?esOpPop(`esRemoverSt('${g}',${i})`,'🗑','Excluir status'):`<div class="small muted" style="padding:6px 10px">Esta seção precisa de pelo menos ${min} status.</div>`}`,220);
+}
+function esMoverSt(g,i,d){esFecharPop();const l=state.esStEd.cfg[g],j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];state.esStEd.modelo='personalizado';esDesenharStatus()}
+function esMoverGrupoSt(g,i,para){esFecharPop();const c=state.esStEd.cfg,max=ES_GRUPOS_ST.find(x=>x[0]===para)[4],min=ES_GRUPOS_ST.find(x=>x[0]===g)[3];
+  if((c[para]||[]).length>=max)return toast('Limite de status atingido');if(c[g].length<=min)return toast('Essa seção precisa de pelo menos '+min+' status');
+  const [s]=c[g].splice(i,1);(c[para]||=[]).push(s);state.esStEd.modelo='personalizado';esDesenharStatus()}
+function esRemoverSt(g,i){esFecharPop();const l=state.esStEd.cfg[g],min=ES_GRUPOS_ST.find(x=>x[0]===g)[3];if(l.length>min){l.splice(i,1);state.esStEd.modelo='personalizado';esDesenharStatus()}}
+function esNovoSt(g){const c=state.esStEd.cfg,l=(c[g]||=[]),max=ES_GRUPOS_ST.find(x=>x[0]===g)[4];if(l.length>=max)return toast('Limite de status atingido');
+  l.push({id:esIdSt(),nome:g==='ativos'?'Novo status':g==='feitos'?'Concluído':'Fechado',cor:g==='ativos'?'blue':g==='feitos'?'green':'escuro'});state.esStEd.modelo='personalizado';esDesenharStatus();
   setTimeout(()=>{const ins=document.querySelectorAll(`.es-st-item[data-g="${g}"] input`);const el=ins[ins.length-1];el?.focus();el?.select()})}
 function esArrastarSt(){
   document.querySelectorAll('.es-st-item[draggable]').forEach(el=>{
@@ -601,16 +663,16 @@ function esArrastarSt(){
     el.addEventListener('dragend',()=>el.classList.remove('arrastando'));
     el.addEventListener('dragover',e=>e.preventDefault());
     el.addEventListener('drop',e=>{e.preventDefault();const [g,i]=e.dataTransfer.getData('text/plain').split(':');if(g!==el.dataset.g)return;
-      const l=state.esStEd.cfg[g],[it]=l.splice(+i,1);l.splice(+el.dataset.i,0,it);esDesenharStatus()});
+      const l=state.esStEd.cfg[g],[it]=l.splice(+i,1);l.splice(+el.dataset.i,0,it);state.esStEd.modelo='personalizado';esDesenharStatus()});
   });
 }
 async function esAplicarStatus(){
   const ed=state.esStEd,x=ES(ed.id);if(!x)return;
   let status=null;
   if(ed.modo==='proprio'){
-    const limpa=l=>l.map(s=>({id:s.id,nome:(s.nome||'').trim(),cor:s.cor}));
-    status={ativos:limpa(ed.cfg.ativos),fechados:limpa(ed.cfg.fechados)};
-    const nomes=[...status.ativos,...status.fechados].map(s=>s.nome);
+    const limpa=l=>(l||[]).map(s=>({id:s.id,nome:(s.nome||'').trim(),cor:s.cor}));
+    status={ativos:limpa(ed.cfg.ativos),feitos:limpa(ed.cfg.feitos),fechados:limpa(ed.cfg.fechados)};
+    const nomes=[...status.ativos,...status.feitos,...status.fechados].map(s=>s.nome);
     if(nomes.some(n=>!n))return toast('Dê um nome para cada status');
     const rep=nomes.find((n,i)=>nomes.findIndex(m=>m.toLowerCase()===n.toLowerCase())!==i);if(rep)return toast(`O status "${rep}" aparece duas vezes`);
   }
@@ -620,24 +682,54 @@ async function esAplicarStatus(){
   state.esStEd=null;fecharModal();toast('Status atualizados.');
 }
 
-/* Lista: colunas configuráveis (menu do cabeçalho, como no ClickUp) e grupos (por status, responsável, prazo
-   ou prioridade). A arrumação fica guardada neste navegador, para cada pessoa e lista. */
+/* Lista (1.30.0; 1.31.0 como a lista do ClickUp): colunas e campos configuráveis, grupos (status, responsável,
+   prazo, prioridade), subações recolhidas / expandidas / separadas, filtro por responsável e "Salvar visualização".
+   A arrumação vale para todos quando alguém com permissão salva a visualização (campo `vista` da lista).
+   Antes disso, as mudanças ficam só neste navegador. */
 const ES_COLS={
   quem:{t:'Responsável',w:170,grupo:true,calc:{contar:'Contar',pessoas:'Pessoas diferentes'}},
   quando:{t:'Data de vencimento',w:150,grupo:true,calc:{contar:'Contar',cedo:'Mais cedo',tarde:'Mais tarde',atrasadas:'Atrasadas'}},
   prioridade:{t:'Prioridade',w:120,grupo:true,calc:{contar:'Contar',altas:'Críticas e altas'}},
   status:{t:'Status',w:150,grupo:true,calc:{contar:'Contar',fechadas:'Concluídas'}},
-  pct:{t:'Progresso',w:130,grupo:false,calc:{media:'Média',min:'Mínimo',max:'Máximo'}}
+  pct:{t:'Progresso',w:130,grupo:false,calc:{media:'Média',min:'Mínimo',max:'Máximo'}},
+  // Propriedades (painel Campos): começam ocultas.
+  etiquetas:{t:'Etiquetas',w:170,extra:true,grupo:false,calc:{contar:'Contar'}},
+  criadaEm:{t:'Data criada',w:120,extra:true,grupo:false,calc:{cedo:'Mais cedo',tarde:'Mais tarde'}},
+  criadoPor:{t:'Criado por',w:150,extra:true,grupo:false,calc:{pessoas:'Pessoas diferentes'}},
+  comentarios:{t:'Comentários',w:110,extra:true,grupo:false,calc:{soma:'Soma'}},
+  checklist:{t:'Checklist',w:110,extra:true,grupo:false,calc:{soma:'Soma'}},
+  evidencias:{t:'Evidências',w:110,extra:true,grupo:false,calc:{soma:'Soma'}},
+  origem:{t:'Origem',w:150,extra:true,grupo:false,calc:{contar:'Contar'}},
+  onde:{t:'Onde',w:150,extra:true,grupo:false,calc:{}},
+  quanto:{t:'Quanto custa',w:130,extra:true,grupo:false,calc:{}},
+  porque:{t:'Por quê',w:200,extra:true,grupo:false,calc:{}},
+  idAcao:{t:'ID da ação',w:100,extra:true,grupo:false,calc:{}}
 };
-const ES_COLS_PADRAO=['quem','quando','prioridade','status','pct'];
+const ES_ICONE_COL={quem:'👤',quando:'📅',prioridade:'⚑',status:'◎',pct:'▰',etiquetas:'🏷',criadaEm:'📅',criadoPor:'👤',comentarios:'💬',checklist:'☑',evidencias:'📎',origem:'↗',onde:'📍',quanto:'💲',porque:'❔',idAcao:'#'};
+const ES_COLS_PADRAO=Object.keys(ES_COLS);
 const esChaveVis=()=>'esVis:'+(ME()?.id||'');
 function esVisTodas(){if(!state.esVis){try{state.esVis=JSON.parse(localStorage.getItem(esChaveVis())||'{}')||{}}catch{state.esVis={}}}return state.esVis}
-function esVis(lid){const v=esVisTodas()[lid]||{};
-  const ordem=(v.ordem||[]).filter(c=>ES_COLS[c]);ES_COLS_PADRAO.forEach(c=>{if(!ordem.includes(c))ordem.push(c)});
-  return {ordem,ocultas:(v.ocultas||[]).filter(c=>ES_COLS[c]),ordenar:v.ordenar||null,grupo:v.grupo==='nenhum'||ES_COLS[v.grupo]?.grupo?v.grupo:'status',calc:v.calc||{}}}
-function esGuardarVis(lid,v){esVisTodas()[lid]=v;try{localStorage.setItem(esChaveVis(),JSON.stringify(state.esVis))}catch{}esFecharPop();render()}
-const esColsDoEspaco=(x,cols)=>cols.filter(c=>(c!=='prioridade'||esRec(x,'prioridade'))&&(c!=='pct'||esRec(x,'progresso')));
-function esColsVisiveis(v,x){return esColsDoEspaco(x,v.ordem.filter(c=>!v.ocultas.includes(c)))}
+function esVisNorm(v){
+  v=v||{};const ordem=(v.ordem||[]).filter(c=>ES_COLS[c]);ES_COLS_PADRAO.forEach(c=>{if(!ordem.includes(c))ordem.push(c)});
+  return {ordem,ocultas:(v.ocultas||[]).filter(c=>ES_COLS[c]),mostrar:(v.mostrar||[]).filter(c=>ES_COLS[c]?.extra),ordenar:v.ordenar&&(v.ordenar.col==='nome'||ES_COLS[v.ordenar.col])?v.ordenar:null,
+    grupo:v.grupo==='nenhum'||ES_COLS[v.grupo]?.grupo?v.grupo:'status',calc:v.calc||{},sub:['expandidas','separar'].includes(v.sub)?v.sub:'recolhidas',
+    ocultosSt:v.ocultosSt||[],quem:v.quem||[],fechadas:v.fechadas!==false};
+}
+// Visualização atual: a salva na lista, com as mudanças deste navegador por cima.
+function esVis(lid){const local=esVisTodas()[lid];return esVisNorm(local||ES(lid)?.vista)}
+const esVisSalva=lid=>esVisNorm(ES(lid)?.vista);
+const esVisMudou=lid=>Boolean(esVisTodas()[lid])&&JSON.stringify(esVis(lid))!==JSON.stringify(esVisSalva(lid));
+function esGuardarVis(lid,v,manterPop){esVisTodas()[lid]=v;try{localStorage.setItem(esChaveVis(),JSON.stringify(state.esVis))}catch{}if(!manterPop)esFecharPop();render()}
+function esDescartarVis(lid){delete esVisTodas()[lid];try{localStorage.setItem(esChaveVis(),JSON.stringify(state.esVis))}catch{}esFecharPop();render()}
+async function esSalvarVis(lid){
+  const x=ES(lid);if(!x)return;if(!x.gerir)return toast('Só quem criou a lista, o dono do espaço ou um administrador salva a visualização para todos.');
+  const v=esVis(lid);
+  const r=await esEnviar('salvar',{item:{id:x.id,tipo:'lista',nome:x.nome,descricao:x.descricao||'',vista:v}});
+  if(r){delete esVisTodas()[lid];try{localStorage.setItem(esChaveVis(),JSON.stringify(state.esVis))}catch{}render();toast('Visualização salva para todos.')}
+}
+const esColsDoEspaco=(x,cols)=>cols.filter(c=>(c!=='prioridade'||esRec(x,'prioridade'))&&(c!=='pct'||esRec(x,'progresso'))&&(c!=='etiquetas'||esRec(x,'indicadores')||true));
+const esColVisivel=(v,c)=>ES_COLS[c].extra?v.mostrar.includes(c):!v.ocultas.includes(c);
+function esColsVisiveis(v,x){return esColsDoEspaco(x,v.ordem.filter(c=>esColVisivel(v,c)))}
 
 // Valor de cada coluna para ordenar.
 function esValor(a,c,cfg){
@@ -647,20 +739,29 @@ function esValor(a,c,cfg){
   if(c==='prioridade')return ES_PRIO_ORDEM.indexOf(a.prioridade);
   if(c==='pct')return a.pct;
   if(c==='status'){if(cfg){const s=esEtapa(a,cfg);return s?s.ordem:999}return ES_GRUPOS.indexOf(stA(a))}
-  return '';
+  if(c==='criadaEm')return a.criadaEm||'';
+  if(c==='criadoPor')return (NC(a.criadoPor)||'').toLowerCase();
+  if(c==='comentarios')return a.comentarios.length;
+  if(c==='checklist')return CK(a).length?ckFeitas(a)/CK(a).length:-1;
+  if(c==='evidencias')return a.evidencias.length;
+  if(c==='etiquetas')return (a.etiquetas||[]).join(',').toLowerCase();
+  if(c==='idAcao')return a.id;
+  return String(a[c]||'').toLowerCase();
 }
 function esOrdenar(as,v,cfg){
   const o=v.ordenar,c=o?.col||'quando',d=o?.dir==='desc'?-1:1;
   return [...as].sort((a,b)=>{const x=esValor(a,c,cfg),y=esValor(b,c,cfg);return (x<y?-1:x>y?1:0)*d||a.quando.localeCompare(b.quando)});
 }
-// Grupos da lista: [{k, cab (HTML), it, add (preset da linha "Adicionar ação" ou null), fechadoPadrao}].
+// Grupos da lista: [{k, cab (HTML), it, add (preset da linha "Adicionar ação" ou null), fechadoPadrao, st}].
 function esGruposLista(x,as,v,cfg,pode){
   const g=v.grupo;
   if(g==='nenhum')return [{k:'todas',cab:'',it:as,add:pode?{}:null}];
   if(g==='status'){
-    if(cfg){const out=esTodosSt(cfg).map(s=>({k:s.id,cab:esPillCs(cfg,s),it:as.filter(a=>esEtapa(a,cfg)?.id===s.id),add:pode&&!s.fechado?{etapa:s.id}:null,fechadoPadrao:s.fechado}));
-      out.push({k:'Cancelada',cab:esStatusPill('Cancelada'),it:as.filter(a=>a.status==='Cancelada'),add:null,fechadoPadrao:true});return out}
-    return ES_GRUPOS.map(s=>({k:s,cab:esStatusPill(s),it:as.filter(a=>stA(a)===s),add:pode&&(s==='Em andamento'||s==='Não iniciada')?{status:s}:null,fechadoPadrao:s==='Concluída'||s==='Cancelada'}));
+    let out;
+    if(cfg){out=esTodosSt(cfg).map(s=>({k:s.id,st:true,cab:esPillCs(cfg,s),it:as.filter(a=>esEtapa(a,cfg)?.id===s.id),add:pode&&!s.fechado?{etapa:s.id}:null,fechadoPadrao:s.grupo==='fechados',fechadoTipo:s.fechado}));
+      out.push({k:'Cancelada',st:true,cab:esStatusPill('Cancelada'),it:as.filter(a=>a.status==='Cancelada'),add:null,fechadoPadrao:true,fechadoTipo:true})}
+    else out=ES_GRUPOS.map(s=>({k:s,st:true,cab:esStatusPill(s),it:as.filter(a=>stA(a)===s),add:pode&&(s==='Em andamento'||s==='Não iniciada')?{status:s}:null,fechadoPadrao:s==='Concluída'||s==='Cancelada',fechadoTipo:s==='Concluída'||s==='Cancelada'}));
+    return out.filter(o=>!v.ocultosSt.includes(o.k)&&(v.fechadas||!o.fechadoTipo));
   }
   if(g==='quem'){const ids=[...new Set(as.map(a=>a.quem))].sort((a,b)=>(NC(a)||'').localeCompare(NC(b)||''));
     return ids.map(u=>({k:u,cab:`<span class="es-g-pessoa">${av(u)}<b>${esc(NC(u)||'Sem responsável')}</b></span>`,it:as.filter(a=>a.quem===u),add:pode?{quem:u}:null}))}
@@ -672,7 +773,20 @@ function esGruposLista(x,as,v,cfg,pode){
 function esGrupoFechado(lid,k,padrao){const g=(state.esGrupos||={})[lid+'|'+k];return g===undefined?!!padrao:g}
 function esAlternarGrupo(lid,k,padrao){(state.esGrupos||={})[lid+'|'+k]=!esGrupoFechado(lid,k,padrao);render()}
 const ES_GRUPOS=['Atrasada','Em andamento','Não iniciada','Concluída','Cancelada'];
+// Menu ⋯ do grupo: recolher, recolher todos, editar status, ocultar status.
+function esMenuGrupo(lid,k,padrao,ev){
+  ev?.stopPropagation();const x=ES(lid),v=esVis(lid),fechado=esGrupoFechado(lid,k,padrao);
+  const fonte=esFonteSt(x)||x;
+  esPop('g'+lid+k,ev?.currentTarget,`${esOpPop(`esFecharPop();esAlternarGrupo('${lid}',${esc(JSON.stringify(k))},${padrao})`,fechado?'⌄':'⌃',fechado?'Expandir grupo':'Recolher grupo')}
+    ${esOpPop(`esTodosGrupos('${lid}',true)`,'⇈','Recolher todos os grupos')}${esOpPop(`esTodosGrupos('${lid}',false)`,'⇊','Expandir todos os grupos')}<hr>
+    ${v.grupo==='status'?esOpPop(`esEditarStatus('${fonte.id}')`,'⚙','Editar status',fonte!==x?'Os status vêm de '+esc(fonte.nome):''):''}
+    ${v.grupo==='status'?esOpPop(`esOcultarSt('${lid}',${esc(JSON.stringify(k))},true)`,'⊘','Ocultar status','Some da lista até você mostrar de novo'):''}`,240);
+}
+function esTodosGrupos(lid,fechar){esFecharPop();const x=ES(lid),v=esVis(lid);esGruposLista(x,esAcoesLista(lid),v,esCfgSt(x),true).forEach(g=>{(state.esGrupos||={})[lid+'|'+g.k]=fechar});render()}
+function esOcultarSt(lid,k,ocultar){const v=esVis(lid);v.ocultosSt=v.ocultosSt.filter(y=>y!==k);if(ocultar)v.ocultosSt.push(k);esGuardarVis(lid,v)}
 
+const esCorTag=t=>{let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h} 62% 45%)`};
+const esTags=a=>(a.etiquetas||[]).map(t=>`<span class="es-etq" style="--tc:${esCorTag(t)}">${esc(t)}</span>`).join('');
 function esCelula(a,c,cfg){
   const s=stA(a);
   if(c==='quem')return pessoa(a.quem);
@@ -680,21 +794,42 @@ function esCelula(a,c,cfg){
   if(c==='prioridade')return esFlag(a.prioridade);
   if(c==='status')return `<button type="button" class="es-st-bt" onclick="esMenuStatus('${a.id}',event)" aria-label="Mudar o status">${cfg?esPillCs(cfg,esEtapa(a,cfg)):esStatusPill(s)}</button>`;
   if(c==='pct')return `<div class="es-prog">${bar(a.pct,s==='Atrasada'?HEX.red:'')}<span class="small">${a.pct}%</span></div>`;
+  if(c==='etiquetas')return `<div class="es-etqs">${esTags(a)||'<span class="muted small">—</span>'}</div>`;
+  if(c==='criadaEm')return `<span class="small">${a.criadaEm?br(a.criadaEm):'—'}</span>`;
+  if(c==='criadoPor')return a.criadoPor?pessoa(a.criadoPor):'<span class="muted small">—</span>';
+  if(c==='comentarios')return `<span class="small">💬 ${a.comentarios.length}</span>`;
+  if(c==='checklist')return CK(a).length?`<span class="small">☑ ${ckFeitas(a)}/${CK(a).length}</span>`:'<span class="muted small">—</span>';
+  if(c==='evidencias')return `<span class="small">📎 ${a.evidencias.length}</span>`;
+  if(c==='origem')return `<span class="small">${esc(a.origem==='Projeto'?PJ(a.projetoId)?.nome||'Projeto':a.origem==='Reunião'?RE(a.reuniaoId)?.titulo||'Reunião':'Avulsa')}</span>`;
+  if(c==='idAcao')return `<span class="small muted">${esc(a.id)}</span>`;
+  if(['onde','quanto','porque'].includes(c))return `<span class="small es-trunc" title="${esc(a[c]||'')}">${esc(a[c]||'—')}</span>`;
   return '';
 }
-function esLinhaAcao(a,cols,cfg){
+// Linha de subação (item do checklist), dentro da ação ou separada.
+function esLinhaSub(a,i,cols,separada){
+  return `<tr class="es-sub-linha${separada?' separada':''}" onclick="state.modalTab='ck';abrirAcao('${a.id}')">
+    <td class="es-c-nome"><div class="es-sub-nome"><input type="checkbox" ${i.feita?'checked':''} ${canEditAcao(a)?'':'disabled'} aria-label="Marcar ${esc(i.texto)}" onclick="event.stopPropagation()" onchange="esMarcarItem('${a.id}','${i.id}',this.checked)"><span class="${i.feita?'feita':''}">${esc(i.texto)}</span>${i.comentario!==undefined?'<span class="es-tag">Subação</span>':''}${separada?`<span class="es-pai" title="Ação">↳ ${esc(a.oque)}</span>`:''}</div></td>
+    ${cols.map(c=>`<td class="es-c-${c}">${c==='quem'&&i.resp?pessoa(i.resp):c==='quando'&&i.prazo?`<span class="small${!i.feita&&i.prazo<HOJE?' pill-late':''}">${br(i.prazo)}</span>`:''}</td>`).join('')}</tr>`;
+}
+function esLinhaAcao(a,cols,cfg,v){
   const s=stA(a),ck=CK(a),subs=ck.filter(i=>i.comentario!==undefined),e=cfg?esEtapa(a,cfg):null;
   const feita=cfg?(!e||e.fechado):s==='Concluída'||s==='Cancelada';
   const nomeSt=cfg?(e?e.nome:'Cancelada'):s;
-  const mostraSub=ck.length&&esRec(ES(a.listaId),'indicadores'),aberto=mostraSub&&state.esAbertas?.[a.id];
-  const seta=mostraSub?`<button type="button" class="es-sub-seta${aberto?' aberta':''}" aria-expanded="${!!aberto}" aria-label="${aberto?'Esconder':'Mostrar'} checklist e subações" title="Checklist e subações" onclick="event.stopPropagation();(state.esAbertas||={})['${a.id}']=!${!!aberto};render()">▸</button>`:'<span class="es-sub-seta vazio" aria-hidden="true"></span>';
-  const filhas=aberto?ck.map(i=>`<tr class="es-sub-linha" onclick="state.modalTab='ck';abrirAcao('${a.id}')">
-    <td class="es-c-nome"><div class="es-sub-nome"><input type="checkbox" ${i.feita?'checked':''} ${canEditAcao(a)?'':'disabled'} aria-label="Marcar ${esc(i.texto)}" onclick="event.stopPropagation()" onchange="esMarcarItem('${a.id}','${i.id}',this.checked)"><span class="${i.feita?'feita':''}">${esc(i.texto)}</span>${i.comentario!==undefined?'<span class="es-tag">Subação</span>':''}</div></td>
-    ${cols.map(c=>`<td class="es-c-${c}">${c==='quem'&&i.resp?pessoa(i.resp):c==='quando'&&i.prazo?`<span class="small${!i.feita&&i.prazo<HOJE?' pill-late':''}">${br(i.prazo)}</span>`:''}</td>`).join('')}</tr>`).join(''):'';
+  const ind=esRec(ES(a.listaId),'indicadores');
+  const mostraSub=ck.length&&ind&&v.sub!=='separar';
+  const aberto=mostraSub&&(state.esAbertas?.[a.id]??v.sub==='expandidas');
+  const pode=canEditAcao(a);
+  const seta=mostraSub?`<button type="button" class="es-sub-seta${aberto?' aberta':''}" aria-expanded="${!!aberto}" title="${aberto?'Recolher':'Expandir'} subações" aria-label="${aberto?'Recolher':'Expandir'} checklist e subações" onclick="event.stopPropagation();(state.esAbertas||={})['${a.id}']=${!aberto};render()">▸</button>`:'<span class="es-sub-seta vazio" aria-hidden="true"></span>';
+  const ren=state.esRen===a.id;
+  const nome=ren?`<input class="es-ren" id="esRen" value="${esc(a.oque)}" maxlength="300" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter'){event.preventDefault();esRenomearAcao('${a.id}',this.value)}if(event.key==='Escape'){state.esRen=null;render()}" onblur="esRenomearAcao('${a.id}',this.value)">`
+    :`<span class="es-txt-acao${feita?' feita':''}">${esc(a.oque)}</span>`;
+  const filhas=aberto?ck.map(i=>esLinhaSub(a,i,cols,false)).join(''):'';
+  const addSub=state.esSubQa===a.id?esFormSub(a,cols.length+1):'';
   return `<tr class="es-linha" onclick="abrirAcao('${a.id}')">
-    <td class="es-c-nome"><div class="es-nome-acao">${seta}<button type="button" class="es-st-ic" title="${esc(nomeSt)}: clique para mudar" aria-label="Status ${esc(nomeSt)}. Mudar o status" onclick="esMenuStatus('${a.id}',event)">${cfg?esIcCs(cfg,e):esStIc(s)}</button><span class="es-txt-acao${feita?' feita':''}">${esc(a.oque)}</span>
-      ${!esRec(ES(a.listaId),'indicadores')?'':`${subs.length?`<span class="es-ind" title="Subações">↳ ${subs.filter(i=>i.feita).length}/${subs.length}</span>`:''}${ck.length&&ck.length!==subs.length?`<span class="es-ind" title="Checklist">☑ ${ckFeitas(a)}/${ck.length}</span>`:''}${a.comentarios.length?`<span class="es-ind" title="Comentários">💬 ${a.comentarios.length}</span>`:''}${a.evidencias.length?`<span class="es-ind" title="Evidências">📎 ${a.evidencias.length}</span>`:''}`}${a.projetoId&&PJ(a.projetoId)&&esRec(ES(a.listaId),'projeto')?`<span class="es-tag">${esc(PJ(a.projetoId).nome)}</span>`:''}</div></td>
-    ${cols.map(c=>`<td class="es-c-${c}">${esCelula(a,c,cfg)}</td>`).join('')}</tr>${filhas}`;
+    <td class="es-c-nome"><div class="es-nome-acao">${seta}<button type="button" class="es-st-ic" title="${esc(nomeSt)}: clique para mudar" aria-label="Status ${esc(nomeSt)}. Mudar o status" onclick="esMenuStatus('${a.id}',event)">${cfg?esIcCs(cfg,e):esStIc(s)}</button>${nome}
+      ${ck.length&&ind?`<span class="es-ind" title="${subs.length?'Subações e checklist':'Checklist'}">⑂ ${ckFeitas(a)}/${ck.length}</span>`:''}${ind&&a.comentarios.length?`<span class="es-ind" title="Comentários">💬 ${a.comentarios.length}</span>`:''}${ind&&a.evidencias.length?`<span class="es-ind" title="Evidências">📎 ${a.evidencias.length}</span>`:''}${esTags(a)}${a.projetoId&&PJ(a.projetoId)&&esRec(ES(a.listaId),'projeto')?`<span class="es-tag">${esc(PJ(a.projetoId).nome)}</span>`:''}
+      ${pode&&!ren?`<span class="es-linha-bts" onclick="event.stopPropagation()"><button type="button" title="Adicionar subação" aria-label="Adicionar subação" onclick="esAbrirSubQa('${a.id}')">+</button><button type="button" title="Editar etiquetas" aria-label="Editar etiquetas" onclick="esMenuEtiquetas('${a.id}',event)">🏷</button><button type="button" title="Renomear" aria-label="Renomear" onclick="state.esRen='${a.id}';render();setTimeout(()=>{const e=document.getElementById('esRen');e?.focus();e?.select()})">✎</button></span>`:''}</div></td>
+    ${cols.map(c=>`<td class="es-c-${c}">${esCelula(a,c,cfg)}</td>`).join('')}</tr>${filhas}${addSub}`;
 }
 // Marca um item do checklist (ou subação) direto na lista, sem abrir a ação.
 async function esMarcarItem(aid,k,v){
@@ -704,16 +839,54 @@ async function esMarcarItem(aid,k,v){
   if(!v&&Number.isInteger(i.comentario)&&a.status==='Concluída'){a.status='Em andamento';a.pct=Math.min(ckPct(a),95);hist(a,`Status alterado de "Concluída" para "Em andamento" (subação "${i.texto}" reaberta)`);toast('A ação voltou para "Em andamento"')}
   if(!await save())return;render();
 }
+async function esRenomearAcao(aid,v){
+  if(state.esRen!==aid)return;state.esRen=null;const a=AC(aid),t=(v||'').trim().replace(/\s+/g,' ').slice(0,300);
+  if(!a||!t||t===a.oque)return render();
+  hist(a,`Ação renomeada de "${a.oque}" para "${t}"`);a.oque=t;if(!await save())return;render();toast('Ação renomeada');
+}
+// Nova subação direto na linha (como o + "Adicionar subtarefa" do ClickUp).
+function esAbrirSubQa(aid){state.esSubQa=aid;(state.esAbertas||={})[aid]=true;render();setTimeout(()=>document.getElementById('esSubT')?.focus())}
+function esFormSub(a,n){
+  return `<tr class="es-add-form es-sub-form"><td colspan="${n}"><form class="es-qa" onsubmit="event.preventDefault();esSalvarSub('${a.id}')" onclick="event.stopPropagation()">
+    <span class="es-sub-ic" aria-hidden="true">↳</span><input id="esSubT" placeholder="Nome da subação (tecle Enter)" maxlength="300" onkeydown="if(event.key==='Escape'){state.esSubQa=null;render()}">
+    <select id="esSubR" aria-label="Responsável da subação"><option value="">Responsável…</option>${optU('')}</select>
+    <input id="esSubD" type="date" aria-label="Prazo da subação">
+    <button class="btn sm" type="button" onclick="state.esSubQa=null;render()">Cancelar</button><button class="btn es-escuro sm" type="submit">Salvar ↵</button></form></td></tr>`;
+}
+async function esSalvarSub(aid){
+  const a=AC(aid),t=document.getElementById('esSubT')?.value.trim().replace(/\s+/g,' '),r=document.getElementById('esSubR')?.value,d=document.getElementById('esSubD')?.value;
+  if(!a)return;if(!t)return toast('Escreva a subação');if(CK(a).length>=100)return toast('Use até 100 itens no checklist.');
+  const item={id:uid('k'),texto:t.slice(0,300),feita:false};if(r)item.resp=r;if(d)item.prazo=d;
+  (a.checklist=CK(a)).push(item);hist(a,`Checklist: tarefa "${item.texto}" adicionada`);
+  if(!await save())return;render();setTimeout(()=>document.getElementById('esSubT')?.focus());toast('Subação adicionada');
+}
+// Etiquetas da ação.
+function esMenuEtiquetas(aid,ev){
+  ev?.stopPropagation();const a=AC(aid);if(!a)return;
+  const todas=[...new Set([...db.acoes.flatMap(y=>y.etiquetas||[]),...(a.etiquetas||[])])].sort((x,y)=>x.localeCompare(y,'pt-BR'));
+  const tem=new Set(a.etiquetas||[]);
+  esPop('etq'+aid,ev?.currentTarget,`<div class="es-pop-tit">Etiquetas</div><form onsubmit="event.preventDefault();esNovaEtiqueta('${aid}',this.t.value)" class="es-pop-form"><input name="t" type="text" maxlength="30" placeholder="Buscar ou criar etiqueta…" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#esPop .es-pop-chk').forEach(e=>e.hidden=!e.dataset.t.includes(q))"></form>
+    <div class="es-pop-rolar">${todas.map(t=>`<label class="es-pop-chk" data-t="${esc(t.toLowerCase())}"><input type="checkbox" ${tem.has(t)?'checked':''} onchange="esAlternarEtiqueta('${aid}',${esc(JSON.stringify(t))},this.checked)"> <span class="es-etq" style="--tc:${esCorTag(t)}">${esc(t)}</span></label>`).join('')||'<div class="small muted" style="padding:6px 10px">Nenhuma etiqueta ainda. Digite e tecle Enter.</div>'}</div>`,250);
+}
+async function esAlternarEtiqueta(aid,t,on){
+  const a=AC(aid);if(!a)return;const l=new Set(a.etiquetas||[]);if(on){if(l.size>=10)return toast('Use até 10 etiquetas');l.add(t)}else l.delete(t);
+  if(l.size)a.etiquetas=[...l];else delete a.etiquetas;hist(a,`Etiqueta "${t}" ${on?'adicionada':'removida'}`);
+  if(!await save())return;render();
+}
+async function esNovaEtiqueta(aid,v){const t=(v||'').trim().replace(/\s+/g,' ').slice(0,30);if(!t)return;esFecharPop();await esAlternarEtiqueta(aid,t,true)}
+
 function esCalcular(it,c,fn,cfg){
   if(!fn||!it.length)return '';
   if(fn==='contar')return `${it.length} ação(ões)`;
-  if(fn==='pessoas')return `${new Set(it.map(a=>a.quem)).size} pessoa(s)`;
-  const datas=it.map(a=>a.quando).filter(Boolean).sort();
+  if(fn==='pessoas')return `${new Set(it.map(a=>c==='criadoPor'?a.criadoPor:a.quem)).size} pessoa(s)`;
+  const campo=c==='criadaEm'?'criadaEm':'quando';
+  const datas=it.map(a=>a[campo]).filter(Boolean).sort();
   if(fn==='cedo')return datas.length?'Mais cedo: '+br(datas[0]):'';
   if(fn==='tarde')return datas.length?'Mais tarde: '+br(datas[datas.length-1]):'';
   if(fn==='atrasadas')return `${it.filter(a=>stA(a)==='Atrasada').length} atrasada(s)`;
   if(fn==='altas')return `${it.filter(a=>a.prioridade==='Crítica'||a.prioridade==='Alta').length} crítica(s)/alta(s)`;
   if(fn==='fechadas')return `${it.filter(a=>a.status==='Concluída').length}/${it.length} concluída(s)`;
+  if(fn==='soma')return 'Soma '+it.reduce((n,a)=>n+(c==='comentarios'?a.comentarios.length:c==='evidencias'?a.evidencias.length:CK(a).length),0);
   const p=it.map(a=>a.pct);
   if(fn==='media')return 'Média '+Math.round(p.reduce((s,n)=>s+n,0)/p.length)+'%';
   if(fn==='min')return 'Mínimo '+Math.min(...p)+'%';
@@ -739,69 +912,256 @@ function esMenuColuna(lid,c,ev){
     (c!=='nome'&&ES_COLS[c].grupo?esOpPop(`esAgrupar('${lid}','${v.grupo===c?'status':c}')`,'▤',v.grupo===c&&c!=='status'?'Voltar a agrupar por status':'Agrupar por esta coluna','',v.grupo===c):'')+
     (v.grupo!=='nenhum'?esOpPop(`esAgrupar('${lid}','nenhum')`,'☰','Sem grupos'):'');
   if(c!=='nome'){
+    const calc=Object.entries(ES_COLS[c].calc);
     html+='<hr>'+(i>0?esOpPop(`esMoverCol('${lid}','${c}','inicio')`,'⇤','Mover para o início'):'')+(i<vis.length-1?esOpPop(`esMoverCol('${lid}','${c}','fim')`,'⇥','Mover para o final'):'')+
-      `<div class="es-pop-grupo">Calcular</div><div class="es-pop-calc">${[['','Nenhum'],...Object.entries(ES_COLS[c].calc)].map(([k,t])=>`<button type="button" class="${(v.calc[c]||'')===k?'on':''}" onclick="esCalc('${lid}','${c}','${k}')">${t}</button>`).join('')}</div><hr>`+
+      (calc.length?`<div class="es-pop-grupo">Calcular</div><div class="es-pop-calc">${[['','Nenhum'],...calc].map(([k,t])=>`<button type="button" class="${(v.calc[c]||'')===k?'on':''}" onclick="esCalc('${lid}','${c}','${k}')">${t}</button>`).join('')}</div>`:'')+'<hr>'+
       esOpPop(`esOcultarCol('${lid}','${c}',true)`,'⊘','Ocultar coluna');
   }
   esPop('col'+lid+c,ev?.currentTarget,html,270);
-}
-function esMenuColunas(lid,ev){
-  ev?.stopPropagation();const v=esVis(lid);
-  const html=`<div class="es-pop-tit">Colunas</div>${esColsDoEspaco(ES(lid),v.ordem).map(c=>`<label class="es-pop-chk"><input type="checkbox" ${v.ocultas.includes(c)?'':'checked'} onchange="esOcultarCol('${lid}','${c}',!this.checked)"> ${ES_COLS[c].t}</label>`).join('')}<hr>${esOpPop(`esRestaurarVis('${lid}')`,'↺','Restaurar o padrão','Colunas, ordem, grupos e cálculos')}`;
-  esPop('cols'+lid,ev?.currentTarget,html,240);
 }
 function esClassificar(lid,c,dir,inteira){const v=esVis(lid);v.ordenar=dir?{col:c,dir}:null;if(inteira)v.grupo='nenhum';esGuardarVis(lid,v)}
 function esAgrupar(lid,g){const v=esVis(lid);v.grupo=g;esGuardarVis(lid,v)}
 function esMoverCol(lid,c,onde){const v=esVis(lid);v.ordem=v.ordem.filter(x=>x!==c);if(onde==='inicio')v.ordem.unshift(c);else v.ordem.push(c);esGuardarVis(lid,v)}
 function esCalc(lid,c,fn){const v=esVis(lid);if(fn)v.calc[c]=fn;else delete v.calc[c];esGuardarVis(lid,v)}
-function esOcultarCol(lid,c,ocultar){const v=esVis(lid);v.ocultas=v.ocultas.filter(x=>x!==c);if(ocultar)v.ocultas.push(c);esGuardarVis(lid,v)}
-function esRestaurarVis(lid){delete esVisTodas()[lid];try{localStorage.setItem(esChaveVis(),JSON.stringify(state.esVis))}catch{}esFecharPop();render()}
+function esOcultarCol(lid,c,ocultar,manterPop){const v=esVis(lid);
+  if(ES_COLS[c].extra){v.mostrar=v.mostrar.filter(x=>x!==c);if(!ocultar)v.mostrar.push(c)}
+  else{v.ocultas=v.ocultas.filter(x=>x!==c);if(ocultar)v.ocultas.push(c)}
+  if(!ocultar&&ES_COLS[c].extra){v.ordem=v.ordem.filter(x=>x!==c);v.ordem.push(c)}
+  esGuardarVis(lid,v,manterPop)}
+function esRestaurarVis(lid){esDescartarVis(lid)}
 
-function esAddLinha(x,g,preset,ncols,cfg){
-  const q=state.esQa;
-  const ic=cfg?esIcCs(cfg,preset.etapa?esTodosSt(cfg).find(s=>s.id===preset.etapa):null):esStIc(preset.status||'Não iniciada');
-  if(q?.lista===x.id&&q.g===g.k)return `<tr class="es-add-form"><td colspan="${ncols}"><form onsubmit="event.preventDefault();esAdicionarRapido('${x.id}')" class="es-qa">
-    <span class="es-st-ic" aria-hidden="true">${ic}</span>
-    <input id="esQaO" placeholder="Nome da ação (tecle Enter)" maxlength="300" value="${esc(q.oque||'')}" oninput="state.esQa.oque=this.value" onkeydown="if(event.key==='Escape'){state.esQa=null;render()}">
-    <select id="esQaQ" aria-label="Responsável" onchange="state.esQa.quem=this.value">${optU(q.quem||ME().id)}</select>
-    <input id="esQaD" type="date" aria-label="Prazo" value="${q.quando||D(7)}" onchange="state.esQa.quando=this.value">
-    <button class="btn sm" type="button" onclick="state.esQa=null;render()">Cancelar</button><button class="btn es-escuro sm" type="submit">Salvar</button></form></td></tr>`;
-  return `<tr class="es-add"><td colspan="${ncols}"><button type="button" onclick='esAbrirQa(${JSON.stringify(x.id)},${JSON.stringify(g.k)},${esc(JSON.stringify(preset))})'>+ Adicionar ação</button></td></tr>`;
+/* Painel Campos (como o do ClickUp): campos mostrados e propriedades. */
+function esPainelCampos(x,v){
+  const q=(state.esCamposBusca||'').toLowerCase();
+  const casa=c=>!q||ES_COLS[c].t.toLowerCase().includes(q);
+  const cols=esColsDoEspaco(x,ES_COLS_PADRAO);
+  const mostrados=cols.filter(c=>esColVisivel(v,c)&&casa(c)),outros=cols.filter(c=>!esColVisivel(v,c)&&casa(c));
+  const linha=(c,on,trava)=>`<label class="es-campo"><span><span class="es-campo-ic" aria-hidden="true">${ES_ICONE_COL[c]||'•'}</span>${ES_COLS[c].t}</span><input type="checkbox" class="es-toggle" role="switch" ${on?'checked':''} ${trava?'disabled':''} onchange="esOcultarCol('${x.id}','${c}',!this.checked,true)"></label>`;
+  return `<aside class="es-campos" aria-label="Campos"><div class="es-campos-topo"><b>Campos</b><button type="button" class="x" onclick="state.esCampos=null;render()" aria-label="Fechar">×</button></div>
+    <input type="search" class="es-campos-busca" placeholder="Pesquisar campos" value="${esc(state.esCamposBusca||'')}" oninput="state.esCamposBusca=this.value;agendarFiltro(this)">
+    <div class="es-campos-sec">Mostrados <span>${mostrados.length+1}</span></div>
+    <label class="es-campo"><span><span class="es-campo-ic" aria-hidden="true">Aa</span>Nome da ação</span><input type="checkbox" class="es-toggle" role="switch" checked disabled></label>
+    ${mostrados.map(c=>linha(c,true)).join('')}
+    <div class="es-campos-sec">Propriedades <span>${outros.length}</span></div>
+    ${outros.map(c=>linha(c,false)).join('')||'<div class="small muted" style="padding:6px 2px">Todos os campos estão à mostra.</div>'}
+    <p class="small muted" style="margin-top:12px">Responsável, prazo e status fazem parte de toda ação. As colunas personalizadas dos projetos ficam na aba Ações do projeto.</p></aside>`;
 }
-function esAbrirQa(lid,k,preset){const q=state.esQa;state.esQa={lista:lid,g:k,preset,quem:preset.quem||q?.quem,quando:q?.quando};render();document.getElementById('esQaO')?.focus()}
 
-function esQuadroCs(x,as,cfg){
-  const cols=[...esTodosSt(cfg),null];
-  return `<div class="small muted" style="margin-bottom:8px"><span class="kanban-arrastar">Arraste os cartões para mudar o status. </span>Os status são os ${esFonteSt(x)===x?'desta lista':'herdados de '+esc(esFonteSt(x).nome)}.</div><div class="es-kb">${cols.map(s=>{
-    const it=as.filter(a=>s?esEtapa(a,cfg)?.id===s.id:a.status==='Cancelada');if(!s&&!it.length)return '';
-    return `<div class="es-kcol" data-st="${s?s.id:'Cancelada'}"><h3>${esPillCs(cfg,s)}<span class="muted">${it.length}</span></h3>
-    ${it.map(a=>`<div class="kc" draggable="true" data-id="${a.id}" style="border-left-color:${esRec(x,'prioridade')?HEX[COR[a.prioridade]]:'var(--line)'}" onclick="abrirAcao('${a.id}')"><div class="t">${esc(a.oque)}${ckTag(a)}</div>${esRec(x,'progresso')?bar(a.pct,stA(a)==='Atrasada'?HEX.red:''):''}<div class="m" style="margin-top:8px">${av(a.quem)}<span class="${stA(a)==='Atrasada'?'pill-late':''}">📅 ${br(a.quando)}</span><button type="button" class="es-st-bt" onclick="esMenuStatus('${a.id}',event)" aria-label="Mudar o status">⋯</button></div></div>`).join('')}</div>`}).join('')}</div>`;
+/* Filtro por responsável. */
+function esMenuQuem(lid,ev){
+  ev?.stopPropagation();const v=esVis(lid),sel=new Set(v.quem);
+  const ids=[...new Set(esAcoesLista(lid).map(a=>a.quem))].sort((a,b)=>(NC(a)||'').localeCompare(NC(b)||''));
+  esPop('quem'+lid,ev?.currentTarget,`<div class="es-pop-tit">Filtrar ações por responsável</div>
+    <label class="es-pop-chk"><input type="checkbox" ${sel.has('eu')?'checked':''} onchange="esFiltroQuem('${lid}','eu',this.checked)"> ${av(ME().id)} <b>Eu</b> <span class="muted small">(as minhas)</span></label><hr>
+    ${ids.map(u=>`<label class="es-pop-chk"><input type="checkbox" ${sel.has(u)?'checked':''} onchange="esFiltroQuem('${lid}','${u}',this.checked)"> ${av(u)} ${esc(NC(u))}</label>`).join('')}
+    ${sel.size?`<hr>${esOpPop(`esFiltroQuem('${lid}',null)`,'×','Limpar filtro')}`:''}`,260);
+}
+function esFiltroQuem(lid,u,on){const v=esVis(lid);if(u===null)v.quem=[];else{v.quem=v.quem.filter(y=>y!==u);if(on)v.quem.push(u)}esGuardarVis(lid,v,u!==null)}
+const esPassaQuem=(a,v)=>!v.quem.length||v.quem.includes(a.quem)||(v.quem.includes('eu')&&a.quem===ME().id);
+
+/* Modo das subações: recolhidas (padrão), expandidas ou separadas. */
+function esMenuSub(lid,ev){
+  ev?.stopPropagation();const v=esVis(lid);
+  const op=(k,t,d)=>`<button type="button" role="menuitemradio" aria-checked="${v.sub===k}" class="${v.sub===k?'on':''}" onclick="esModoSub('${lid}','${k}')"><span class="es-pop-ic" aria-hidden="true">${v.sub===k?'✓':''}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span></button>`;
+  esPop('sub'+lid,ev?.currentTarget,`<div class="es-pop-tit">Mostrar subações</div>${op('recolhidas','Recolhidas','Padrão: a setinha abre')}${op('expandidas','Expandidas','Todas abertas')}${op('separar','Separar','Cada subação numa linha própria; use para filtrar subações')}`,250);
+}
+function esModoSub(lid,k){const v=esVis(lid);v.sub=k;state.esAbertas={};esGuardarVis(lid,v)}
+function esMenuAgrupar(lid,ev){
+  ev?.stopPropagation();const v=esVis(lid);
+  const op=(k,t)=>`<button type="button" role="menuitemradio" aria-checked="${v.grupo===k}" class="${v.grupo===k?'on':''}" onclick="esAgrupar('${lid}','${k}')"><span class="es-pop-ic" aria-hidden="true">${v.grupo===k?'✓':''}</span><span><b>${t}</b></span></button>`;
+  esPop('agr'+lid,ev?.currentTarget,`<div class="es-pop-tit">Agrupar por</div>${op('status','Status')}${op('quem','Responsável')}${op('prioridade','Prioridade')}${op('quando','Data de vencimento')}${op('nenhum','Nenhum')}
+    ${v.ocultosSt.length?`<hr>${esOpPop(`(()=>{const v=esVis('${lid}');v.ocultosSt=[];esGuardarVis('${lid}',v)})()`,'👁',`Mostrar ${v.ocultosSt.length} status oculto(s)`)}`:''}`,230);
+}
+
+/* "+ Ação ▾": tipos de item, como o "+ Tarefa" do ClickUp. */
+function esMenuNovo(lid,ev){
+  ev?.stopPropagation();const x=ES(lid);
+  esPop('novo'+lid,ev?.currentTarget,`<input type="search" class="es-pop-busca" placeholder="Buscar tipo…" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#esPop [data-tipo]').forEach(e=>e.hidden=!e.dataset.tipo.includes(q))">
+    <div class="es-pop-grupo">Criar</div>
+    <div data-tipo="ação formulário completo 5w2h">${esOpPop(`esFecharPop();esNovaAcao('${lid}')`,'◉','Ação','Formulário completo (5W2H)')}</div>
+    <div data-tipo="ação rápida linha">${esOpPop(`esFecharPop();esAcaoRapida('${lid}')`,'⚡','Ação rápida','Só o nome, o responsável e o prazo')}</div>
+    <div data-tipo="subação checklist">${esOpPop(`esEscolherPaiSub('${lid}',event)`,'↳','Subação','Dentro de uma ação desta lista')}</div>
+    <div data-tipo="documento texto">${esOpPop(`esFecharPop();esNovo('doc','${lid}')`,'📄','Documento','Texto livre preso nesta lista')}</div><hr>
+    <div data-tipo="ação de outra lista mover">${esOpPop(`esFecharPop();esTrazerAcao('${lid}')`,'⇲','Ação de outra lista','Traz uma ação que já existe para esta lista')}</div>`,280);
+}
+function esAcaoRapida(lid){const x=ES(lid),v=esVis(lid);const g=esGruposLista(x,esAcoesLista(lid),{...v,grupo:v.grupo},esCfgSt(x),true).find(g=>g.add);if(!g){v.grupo='status';return esGuardarVis(lid,v)}
+  state.esModo='lista';esAbrirQa(lid,g.k,g.add)}
+function esEscolherPaiSub(lid,ev){
+  ev?.stopPropagation();const as=esAcoesLista(lid).filter(a=>aberta(a)&&canEditAcao(a));
+  esPop('pai'+lid,ev?.currentTarget,`<div class="es-pop-tit">Subação em qual ação?</div><input type="search" class="es-pop-busca" placeholder="Buscar ação…" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#esPop [data-t]').forEach(e=>e.hidden=!e.dataset.t.includes(q))"><div class="es-pop-rolar">${as.map(a=>`<div data-t="${esc(a.oque.toLowerCase())}">${esOpPop(`esFecharPop();state.esModo='lista';esAbrirSubQa('${a.id}')`,'◉',esc(a.oque))}</div>`).join('')||'<div class="small muted" style="padding:8px 10px">Nenhuma ação em aberto que você possa editar.</div>'}</div>`,300);
+}
+function esTrazerAcao(lid){
+  const as=db.acoes.filter(a=>a.listaId!==lid&&aberta(a)&&canEditAcao(a)).sort((a,b)=>a.oque.localeCompare(b.oque,'pt-BR'));
+  abrirModal('Trazer ação de outra lista',`<p class="es-sub">A ação continua a mesma (com histórico, checklist e comentários). Ela só passa a aparecer nesta lista.</p>
+    <label class="f full"><span class="es-rot">Ação</span><select id="esTrazer">${as.map(a=>`<option value="${a.id}">${esc(a.oque)}${a.listaId&&ES(a.listaId)?` · ☰ ${esc(ES(a.listaId).nome)}`:a.projetoId&&PJ(a.projetoId)?` · 📁 ${esc(PJ(a.projetoId).nome)}`:''}</option>`).join('')}</select></label>`,
+    `<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn es-escuro" onclick="esConfirmarTrazer('${lid}')" ${as.length?'':'disabled'}>Trazer para esta lista</button>`);
+  document.getElementById('modal').classList.add('es-modal');
+}
+async function esConfirmarTrazer(lid){const a=AC(document.getElementById('esTrazer')?.value);if(!a)return;const antes=a.listaId&&ES(a.listaId)?.nome;
+  a.listaId=lid;delete a.etapa;hist(a,`Ação levada para a lista "${ES(lid).nome}"${antes?` (estava em "${antes}")`:''}`);if(!await save())return;fecharModal();render();toast('Ação trazida para a lista')}
+
+/* Compartilhar esta lista: link direto e quem tem acesso. */
+function esCompartilhar(lid){
+  const x=ES(lid);if(!x)return;const e=ES(x.espacoId);
+  const link=location.origin+location.pathname+'#espaco='+x.id;
+  const pessoas=e.privado?[e.autor,...e.membros.filter(u=>u!==e.autor)]:db.users.filter(u=>u.ativo!==false).map(u=>u.id);
+  abrirModal(`Compartilhar ${ES_TIPO[x.tipo][1]==='lista'?'esta lista':'este item'}`,`<p class="es-sub">Compartilhando ${esc(x.nome)} com todas as visualizações.</p>
+    <div class="es-comp-link"><span>🔗 Link direto</span><input readonly value="${esc(link)}" onclick="this.select()"><button class="btn sm" onclick="esCopiar(${esc(JSON.stringify(link))})">Copiar link</button></div>
+    <div class="es-rot" style="margin-top:14px">Compartilhar com</div>
+    <div class="es-comp-linha">${esAvatar(e,'mini')}<b>${esc(e.nome)}</b><span class="small muted">${e.privado?'🔒 Espaço privado':'🌐 Espaço público: todos do painel'}</span><input type="checkbox" class="es-toggle" role="switch" checked disabled title="A lista segue o acesso do espaço"></div>
+    <details class="es-comp-pessoas"><summary>👥 Pessoas com acesso <span class="muted small">(${pessoas.length}${e.privado?' + administradores':''})</span></summary><div class="es-comp-lista">${pessoas.map(u=>`<span class="es-comp-p">${av(u)} ${esc(NC(u))}${u===e.autor?' <span class="muted small">(dono)</span>':''}</span>`).join('')}</div></details>
+    <p class="small muted">Quem abre o link entra no painel com o próprio login e só vê a lista se tiver acesso ao espaço. Perfil Membro vê só as ações com vínculo.</p>`,
+    `${e.gerir?`<button class="btn" style="margin-right:auto" onclick="esEditar('${e.id}')">${e.privado?'🔒 Pessoas do espaço':'🔒 Tornar privado'}</button>`:''}<button class="btn es-escuro" onclick="fecharModal()">Pronto</button>`);
+  document.getElementById('modal').classList.add('es-modal');
+}
+async function esCopiar(t){try{await navigator.clipboard.writeText(t);toast('Link copiado')}catch{prompt('Copie o link:',t)}}
+// Abre o item do link #espaco=<id> depois de entrar.
+function esAbrirDoLink(){
+  if(state.esLinkVisto)return;const m=/^#espaco=(es[a-f0-9]{20})$/.exec(location.hash||'');if(!m||!ME())return;
+  state.esLinkVisto=true;history.replaceState(null,'',location.pathname+location.search);
+  setTimeout(()=>{if(ES(m[1])){go('espacos');esAbrir(m[1])}else toast('Você não tem acesso a esse item ou ele foi excluído.')});
+}
+
+/* Visualizações da lista: Lista, Quadro, Calendário, Gantt e Equipe (menu "+ Visualização"). */
+const ES_VISOES_TODAS={lista:['☰','Lista','Ações agrupadas, com colunas'],quadro:['▦','Quadro','Uma coluna por status'],calendario:['📅','Calendário','As ações no dia do prazo'],gantt:['▬','Gantt','Barras do início ao prazo'],equipe:['👥','Equipe','Carga de cada responsável']};
+const esVisoesDe=x=>{const v=x.visoes||esEspDe(x)?.visoes||['lista','quadro'];return Object.keys(ES_VISOES_TODAS).filter(k=>k==='lista'||v.includes(k))};
+function esMenuVisoes(lid,ev){
+  ev?.stopPropagation();const x=ES(lid),tem=esVisoesDe(x);
+  esPop('vis'+lid,ev?.currentTarget,`<div class="es-pop-tit">Visualizações ${x.gerir?'':'(só quem cria a lista adiciona)'}</div>${Object.entries(ES_VISOES_TODAS).map(([k,[ic,t,d]])=>`<button type="button" role="menuitemcheckbox" aria-checked="${tem.includes(k)}" class="${tem.includes(k)?'on':''}" ${k==='lista'||!x.gerir?'disabled':''} onclick="esAlternarVisao('${lid}','${k}')"><span class="es-pop-ic" aria-hidden="true">${ic}</span><span><b>${t}${tem.includes(k)?' ✓':''}</b><small>${k==='lista'?'Obrigatória':d}</small></span></button>`).join('')}`,260);
+}
+async function esAlternarVisao(lid,k){
+  esFecharPop();const x=ES(lid);if(!x?.gerir)return;const tem=esVisoesDe(x),novo=tem.includes(k)?tem.filter(v=>v!==k):[...tem,k];
+  const r=await esEnviar('salvar',{item:{id:x.id,tipo:'lista',nome:x.nome,descricao:x.descricao||'',visoes:novo}});
+  if(r){if(novo.includes(k))state.esModo=k;else if(state.esModo===k)state.esModo='lista';render()}
+}
+
+// Colunas de status para o Quadro (status da lista ou do painel).
+function esColunasSt(cfg){
+  if(cfg)return [...esTodosSt(cfg).map(s=>({k:s.id,cab:esPillCs(cfg,s),cor:ES_COR_ST[s.cor]||ES_COR_ST.gray,de:a=>esEtapa(a,cfg)?.id===s.id,add:!s.fechado?{etapa:s.id}:null})),
+    {k:'Cancelada',cab:esStatusPill('Cancelada'),cor:ES_COR_ST.gray,de:a=>a.status==='Cancelada',add:null,opcional:true}];
+  return [['Não iniciada','#87909e',{status:'Não iniciada'}],['Em andamento','#5b4bd5',{status:'Em andamento'}],['Concluída','#1e8e50',null],['Cancelada','#87909e',null]].map(([s,cor,add])=>({k:s,cab:esStatusPill(s),cor,de:a=>a.status===s,add,opcional:s==='Cancelada'}));
+}
+function esQuadro(x,as,cfg,pode){
+  const cols=esColunasSt(cfg);const prio=esRec(x,'prioridade'),prog=esRec(x,'progresso');
+  return `<div class="small muted" style="margin-bottom:8px"><span class="kanban-arrastar">Arraste os cartões para mudar o status. </span>${cfg?`Status ${esFonteSt(x)===x?'desta lista':'herdados de '+esc(esFonteSt(x).nome)}.`:'Status do painel. Prazo vencido aparece em vermelho.'}</div><div class="es-kb">${cols.map(c=>{
+    const it=as.filter(c.de);if(c.opcional&&!it.length)return '';
+    const qa=state.esQa?.lista===x.id&&state.esQa.g===c.k&&state.esQa.quadro;
+    return `<div class="es-kcol" data-st="${esc(c.k)}" style="--sc:${c.cor}"><h3>${c.cab}<span class="muted">${it.length}</span>${pode&&c.add?`<button type="button" class="es-kb-mais" title="Adicionar ação" aria-label="Adicionar ação" onclick='esAbrirQa(${JSON.stringify(x.id)},${esc(JSON.stringify(c.k))},${esc(JSON.stringify(c.add))},true)'>+</button>`:''}</h3>
+    ${it.map(a=>`<div class="kc" draggable="true" data-id="${a.id}" style="border-left-color:${prio?HEX[COR[a.prioridade]]:'var(--line)'}" onclick="abrirAcao('${a.id}')"><div class="t">${esc(a.oque)}${ckTag(a)}</div>${esTags(a)?`<div class="es-etqs" style="margin-bottom:6px">${esTags(a)}</div>`:''}${prog?bar(a.pct,stA(a)==='Atrasada'?HEX.red:''):''}<div class="m" style="margin-top:8px">${av(a.quem)}<span class="${stA(a)==='Atrasada'?'pill-late':''}">📅 ${br(a.quando)}</span><button type="button" class="es-st-bt" onclick="esMenuStatus('${a.id}',event)" aria-label="Mudar o status">⋯</button></div></div>`).join('')}
+    ${pode&&c.add?(qa?`<form class="es-kb-qa" onsubmit="event.preventDefault();esAdicionarRapido('${x.id}')"><input id="esQaO" placeholder="Nome da ação (Enter)" maxlength="300" value="${esc(state.esQa.oque||'')}" oninput="state.esQa.oque=this.value" onkeydown="if(event.key==='Escape'){state.esQa=null;render()}"><input type="hidden" id="esQaQ" value="${esc(state.esQa.quem||ME().id)}"><input type="date" id="esQaD" value="${state.esQa.quando||D(7)}" aria-label="Prazo"><div><button class="btn sm" type="button" onclick="state.esQa=null;render()">Cancelar</button> <button class="btn es-escuro sm">Salvar</button></div></form>`
+      :`<button type="button" class="es-kb-add" onclick='esAbrirQa(${JSON.stringify(x.id)},${esc(JSON.stringify(c.k))},${esc(JSON.stringify(c.add))},true)'>+ Adicionar ação</button>`):''}</div>`}).join('')}</div>`;
 }
 function esLigarQuadro(){
   document.querySelectorAll('.es-kcol').forEach(c=>{c.addEventListener('dragover',e=>{e.preventDefault();c.classList.add('over')});c.addEventListener('dragleave',()=>c.classList.remove('over'));
     c.addEventListener('drop',e=>{e.preventDefault();c.classList.remove('over');const id=e.dataTransfer.getData('text/plain');if(id)esMudarStatus(id,c.dataset.st)})});
 }
 
+// Calendário do mês: cada ação no dia do prazo.
+const ES_MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const ES_DIAS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+function esCalendario(x,as,cfg,pode){
+  const ref=state.esCal||HOJE.slice(0,7),[ano,mes]=ref.split('-').map(Number);
+  const primeiro=new Date(Date.UTC(ano,mes-1,1)),ini=new Date(primeiro);ini.setUTCDate(1-primeiro.getUTCDay());
+  const dias=[];for(let d=new Date(ini);dias.length<42;d.setUTCDate(d.getUTCDate()+1))dias.push(d.toISOString().slice(0,10));
+  while(dias.length>35&&dias.slice(-7).every(d=>d.slice(0,7)!==ref))dias.splice(-7);
+  const porDia={};as.forEach(a=>{(porDia[a.quando]||=[]).push(a)});
+  const atrasadas=as.filter(a=>stA(a)==='Atrasada').length;
+  const mover=d=>{const t=new Date(Date.UTC(ano,mes-1+d,1));return t.toISOString().slice(0,7)};
+  return `<div class="es-cal-barra"><button class="btn sm" onclick="state.esCal=null;render()">Hoje</button><button class="btn sm" onclick="state.esCal='${mover(-1)}';render()" aria-label="Mês anterior">‹</button><button class="btn sm" onclick="state.esCal='${mover(1)}';render()" aria-label="Próximo mês">›</button><b>${ES_MESES[mes-1]} ${ano}</b><span class="grow"></span><span class="small ${atrasadas?'pill-late':'muted'}">${atrasadas} em atraso</span></div>
+    <div class="es-cal">${ES_DIAS.map(d=>`<div class="es-cal-dia-nome">${d}</div>`).join('')}${dias.map(d=>{const it=(porDia[d]||[]);
+      return `<div class="es-cal-dia${d.slice(0,7)!==ref?' fora':''}${d===HOJE?' hoje':''}"><div class="es-cal-num"><span>${+d.slice(8)}</span>${pode?`<button type="button" class="es-cal-mais" title="Nova ação neste dia" aria-label="Nova ação em ${br(d)}" onclick="abrirAcao(null,{listaId:'${x.id}',quem:ME().id,quando:'${d}'})">+</button>`:''}</div>
+        ${it.slice(0,4).map(a=>{const e=cfg?esEtapa(a,cfg):null;return `<button type="button" class="es-cal-it${stA(a)==='Atrasada'?' late':''}" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)} · ${esc(NC(a.quem))}">${cfg?esIcCs(cfg,e):esStIc(stA(a))}<span>${esc(a.oque)}</span></button>`}).join('')}${it.length>4?`<span class="small muted">+${it.length-4} mais</span>`:''}</div>`}).join('')}</div>`;
+}
+// Gantt: uma barra por ação, da criação (ou do início do mês) até o prazo.
+function esGantt(x,as,cfg){
+  const z=state.esGanttZoom==='mes'?8:30;
+  const dia=s=>Math.round(Date.parse(s+'T00:00:00Z')/864e5);
+  const linhas=[...as].sort((a,b)=>(a.criadaEm||a.quando).localeCompare(b.criadaEm||b.quando)||a.quando.localeCompare(b.quando));
+  const ini0=Math.min(dia(HOJE)-7,...linhas.map(a=>dia(a.criadaEm&&a.criadaEm<=a.quando?a.criadaEm:a.quando))),fim0=Math.max(dia(HOJE)+21,...linhas.map(a=>dia(a.quando)));
+  const ini=ini0-2,fim=fim0+3,n=fim-ini+1,hoje=dia(HOJE)-ini;
+  const dt=i=>new Date((ini+i)*864e5).toISOString().slice(0,10);
+  const cab=Array.from({length:n},(_,i)=>{const d=dt(i),dw=new Date(d+'T00:00:00Z').getUTCDay();
+    return z>=30?`<div class="es-gt-d${dw===0||dw===6?' fds':''}${i===hoje?' hoje':''}" style="width:${z}px"><small>${'DSTQQSS'[dw]}</small>${+d.slice(8)}</div>`:(+d.slice(8)===1||i===0?`<div class="es-gt-m" style="left:${i*z}px">${ES_MESES[+d.slice(5,7)-1].slice(0,3)} ${d.slice(0,4)}</div>`:'')}).join('');
+  return `<div class="es-cal-barra"><button class="btn sm" onclick="document.querySelector('.es-gt-rolar')?.scrollTo({left:${Math.max(0,(hoje-5)*z)},behavior:'smooth'})">Hoje</button>
+      <div class="seg"><button class="${z>=30?'on':''}" onclick="state.esGanttZoom='semana';render()">Semana</button><button class="${z<30?'on':''}" onclick="state.esGanttZoom='mes';render()">Mês</button></div><span class="grow"></span><span class="small muted">Barra: da criação da ação até o prazo. ${esc(String(linhas.length))} ação(ões).</span></div>
+    <div class="es-gt card"><div class="es-gt-nomes"><div class="es-gt-cab">Nome</div>${linhas.map(a=>`<button type="button" class="es-gt-nome" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)}">${cfg?esIcCs(cfg,esEtapa(a,cfg)):esStIc(stA(a))}<span>${esc(a.oque)}</span></button>`).join('')}</div>
+    <div class="es-gt-rolar"><div style="width:${n*z}px;position:relative"><div class="es-gt-cab es-gt-dias${z<30?' mes':''}">${cab}</div>
+      <div class="es-gt-hoje" style="left:${hoje*z+z/2}px" title="Hoje"></div>
+      ${linhas.map(a=>{const s=Math.min(dia(a.criadaEm&&a.criadaEm<=a.quando?a.criadaEm:a.quando),dia(a.quando))-ini,e=dia(a.quando)-ini,st=cfg?esEtapa(a,cfg):null;
+        const cor=cfg?(ES_COR_ST[st?.cor]||ES_COR_ST.gray):{'Atrasada':'#cf3c3c','Em andamento':'#5b4bd5','Não iniciada':'#87909e','Concluída':'#1e8e50','Cancelada':'#adb5bd'}[stA(a)];
+        return `<div class="es-gt-linha"><button type="button" class="es-gt-barra${stA(a)==='Atrasada'?' late':''}" style="left:${s*z+2}px;width:${Math.max(z-4,(e-s+1)*z-4)}px;--sc:${cor}" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)}: ${br(a.criadaEm||a.quando)} → ${br(a.quando)} · ${a.pct}%"><i style="width:${a.pct}%"></i><span>${esc(a.oque)}</span></button></div>`}).join('')}
+    </div></div></div>`;
+}
+// Equipe: carga de cada responsável.
+function esEquipe(x,as,cfg){
+  const ids=[...new Set(as.map(a=>a.quem))].sort((a,b)=>as.filter(y=>y.quem===b&&aberta(y)).length-as.filter(y=>y.quem===a&&aberta(y)).length||(NC(a)||'').localeCompare(NC(b)||''));
+  if(!ids.length)return '<div class="card empty">Nenhuma ação nesta lista.</div>';
+  return `<div class="es-eq">${ids.map(u=>{const m=as.filter(a=>a.quem===u),ab=m.filter(aberta),atr=ab.filter(a=>stA(a)==='Atrasada').length,conc=m.filter(a=>a.status==='Concluída').length;
+    const pct=m.length?Math.round(m.reduce((n,a)=>n+(a.status==='Cancelada'?0:a.pct),0)/Math.max(1,m.filter(a=>a.status!=='Cancelada').length)):0;
+    return `<section class="card es-eq-p"><div class="es-eq-topo">${av(u)}<div class="grow"><b>${esc(NC(u))}</b><div class="small muted">${esc(U(u).cargo||'')}</div></div><span class="es-eq-n" title="Em aberto">${ab.length}</span></div>
+      <div class="es-eq-num"><span><b>${ab.length}</b> em aberto</span><span class="${atr?'pill-late':''}"><b>${atr}</b> atrasada(s)</span><span><b>${conc}</b> concluída(s)</span></div>
+      <div class="es-prog">${bar(pct,atr?HEX.red:'')}<span class="small">${pct}%</span></div>
+      <div class="es-eq-lista">${ab.sort((a,b)=>a.quando.localeCompare(b.quando)).map(a=>`<button type="button" onclick="abrirAcao('${a.id}')">${cfg?esIcCs(cfg,esEtapa(a,cfg)):esStIc(stA(a))}<span class="grow">${esc(a.oque)}</span><span class="small ${stA(a)==='Atrasada'?'pill-late':'muted'}">${br(a.quando)}</span></button>`).join('')||'<div class="small muted">Nada em aberto.</div>'}</div></section>`}).join('')}</div>`;
+}
+
+function esAddLinha(x,g,preset,ncols,cfg){
+  const q=state.esQa;
+  const ic=cfg?esIcCs(cfg,preset.etapa?esTodosSt(cfg).find(s=>s.id===preset.etapa):null):esStIc(preset.status||'Não iniciada');
+  if(q?.lista===x.id&&q.g===g.k&&!q.quadro)return `<tr class="es-add-form"><td colspan="${ncols}"><form onsubmit="event.preventDefault();esAdicionarRapido('${x.id}')" class="es-qa">
+    <span class="es-st-ic" aria-hidden="true">${ic}</span>
+    <input id="esQaO" placeholder="Nome da ação (tecle Enter)" maxlength="300" value="${esc(q.oque||'')}" oninput="state.esQa.oque=this.value" onkeydown="if(event.key==='Escape'){state.esQa=null;render()}">
+    <select id="esQaQ" aria-label="Responsável" onchange="state.esQa.quem=this.value">${optU(q.quem||ME().id)}</select>
+    <input id="esQaD" type="date" aria-label="Prazo" value="${q.quando||D(7)}" onchange="state.esQa.quando=this.value">
+    <button class="btn sm" type="button" onclick="state.esQa=null;render()">Cancelar</button><button class="btn es-escuro sm" type="submit">Salvar ↵</button></form></td></tr>`;
+  return `<tr class="es-add"><td colspan="${ncols}"><button type="button" onclick='esAbrirQa(${JSON.stringify(x.id)},${esc(JSON.stringify(g.k))},${esc(JSON.stringify(preset))})'>+ Adicionar ação</button></td></tr>`;
+}
+function esAbrirQa(lid,k,preset,quadro){esFecharPop();const q=state.esQa;state.esQa={lista:lid,g:k,preset,quadro:!!quadro,quem:preset.quem||q?.quem,quando:q?.quando};(state.esGrupos||={})[lid+'|'+k]=false;render();document.getElementById('esQaO')?.focus()}
+
 function esVerLista(x){
   const todas=esAcoesLista(x.id),q=(state.esBusca||'').trim().toLowerCase();
-  const as=todas.filter(a=>!q||a.oque.toLowerCase().includes(q)||U(a.quem).nome.toLowerCase().includes(q));
-  const docs=esDocsDe(x),temQuadro=esTemVisao(x,'quadro'),modo=state.esModo==='quadro'&&temQuadro?'quadro':'lista';
+  const v=esVis(x.id);
+  const as=todas.filter(a=>(!q||a.oque.toLowerCase().includes(q)||U(a.quem).nome.toLowerCase().includes(q)||(a.etiquetas||[]).some(t=>t.toLowerCase().includes(q)))&&esPassaQuem(a,v));
+  const docs=esDocsDe(x),visoes=esVisoesDe(x),modo=visoes.includes(state.esModo)?state.esModo:'lista';
   const pode=canEdit()&&esEscreveEm(x);
   const restrito=ME().perfil==='Membro';
   const cfg=esCfgSt(x),fonte=esFonteSt(x);
-  const v=esVis(x.id),cols=esColsVisiveis(v,x),n=cols.length+1;
-  const abas=esAba('lista','☰','Lista',modo,"state.esModo='lista';render()")+(temQuadro?esAba('quadro','▦','Quadro',modo,"state.esModo='quadro';render()"):'');
-  const grupos=esGruposLista(x,esOrdenar(as,v,cfg),v,cfg,pode).map(g=>{
-    if(!g.it.length&&!g.add)return '';
-    const fechado=g.cab&&esGrupoFechado(x.id,g.k,g.fechadoPadrao);
-    return `<tbody class="es-grupo">${g.cab?`<tr class="es-grupo-topo"><td colspan="${n}"><button type="button" class="es-grupo-bt" aria-expanded="${!fechado}" onclick='esAlternarGrupo(${JSON.stringify(x.id)},${esc(JSON.stringify(g.k))},${!!g.fechadoPadrao})'><span class="es-seta-g${fechado?'':' aberta'}" aria-hidden="true">▸</span>${g.cab}<span class="muted small">${g.it.length}</span></button></td></tr>`:''}
-      ${fechado?'':g.it.map(a=>esLinhaAcao(a,cols,cfg)).join('')+(g.add?esAddLinha(x,g,g.add,n,cfg):'')+esLinhaCalc(g.it,cols,v,cfg)}</tbody>`}).join('');
-  const stInfo=`<button type="button" class="es-chip" onclick="esEditarStatus('${x.id}')" title="Editar os status desta lista">◎ Status: ${cfg?(fonte===x?'personalizados':'de '+esc(fonte.nome)):'padrão do painel'}</button>`;
-  return `${esCabecalho(x,abas,pode?`<button class="btn" onclick="esNovaAcao('${x.id}')">+ Nova ação</button>`:'')}
-    <div class="es-docs-lista">${stInfo}${docs.map(d=>`<button type="button" class="es-chip" onclick="esAbrir('${d.id}')">📄 ${esc(d.nome)}</button>`).join('')}${pode?`<button type="button" class="es-chip tracejado" onclick="esNovo('doc','${x.id}')">+ Documento</button>`:''}</div>
-    <div class="es-filtros"><input type="search" placeholder="🔍 Buscar ação ou responsável…" value="${esc(state.esBusca||'')}" oninput="state.esBusca=this.value;agendarFiltro(this)"><span class="small muted">${as.length} ação(ões) · ${todas.filter(aberta).length} em aberto</span>
-      ${modo==='lista'&&(v.grupo!=='status'||v.ordenar)?`<span class="es-chip-estado">${v.grupo==='nenhum'?'Sem grupos':v.grupo!=='status'?'Agrupado por '+ES_COLS[v.grupo].t.toLowerCase():''}${v.ordenar?`${v.grupo!=='status'?' · ':''}Ordenado por ${(v.ordenar.col==='nome'?'nome':ES_COLS[v.ordenar.col].t.toLowerCase())}`:''} <button type="button" onclick="esRestaurarVis('${x.id}')" title="Voltar ao padrão">×</button></span>`:''}</div>
-    ${modo==='quadro'?(cfg?esQuadroCs(x,as,cfg):kanban(as)):`<div class="card es-tabela es-grupos"><button type="button" class="es-th-mais" onclick="esMenuColunas('${x.id}',event)" title="Mostrar ou ocultar colunas" aria-label="Mostrar ou ocultar colunas">⊕</button><table data-livre><thead><tr>${esTh(x.id,'nome',v)}${cols.map(c=>esTh(x.id,c,v)).join('')}</tr></thead>${grupos||`<tbody><tr><td colspan="${n}" class="empty">Nenhuma ação nesta lista.</td></tr></tbody>`}</table></div>`}
+  const cols=esColsVisiveis(v,x),n=cols.length+1;
+  const abas=visoes.map(k=>esAba(k,ES_VISOES_TODAS[k][0],ES_VISOES_TODAS[k][1],modo,`state.esModo='${k}';render()`)).join('')+`<button type="button" class="es-aba-mais" onclick="esMenuVisoes('${x.id}',event)" title="Adicionar visualização">+ Visualização</button>`;
+  let corpo='';
+  if(modo==='lista'){
+    const ordenadas=esOrdenar(as,v,cfg);
+    const grupos=esGruposLista(x,ordenadas,v,cfg,pode).map(g=>{
+      if(!g.it.length&&!g.add)return '';
+      const fechado=g.cab&&esGrupoFechado(x.id,g.k,g.fechadoPadrao);
+      const kj=esc(JSON.stringify(g.k));
+      let linhas=g.it.map(a=>esLinhaAcao(a,cols,cfg,v)).join('');
+      if(v.sub==='separar')linhas=g.it.map(a=>esLinhaAcao(a,cols,cfg,v)+CK(a).filter(i=>!i.feita&&(!v.quem.length||v.quem.includes(i.resp)||(v.quem.includes('eu')&&i.resp===ME().id))).map(i=>esLinhaSub(a,i,cols,true)).join('')).join('');
+      return `<tbody class="es-grupo">${g.cab?`<tr class="es-grupo-topo"><td colspan="${n}"><div class="es-grupo-cab"><button type="button" class="es-grupo-bt" aria-expanded="${!fechado}" onclick='esAlternarGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao})'><span class="es-seta-g${fechado?'':' aberta'}" aria-hidden="true">▸</span>${g.cab}<span class="muted small">${g.it.length}</span></button>
+        <button type="button" class="es-grupo-mais" title="Opções do grupo" aria-label="Opções do grupo" onclick='esMenuGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao},event)'>⋯</button>${g.add?`<button type="button" class="es-grupo-mais" title="Adicionar ação neste grupo" aria-label="Adicionar ação neste grupo" onclick='esAbrirQa(${JSON.stringify(x.id)},${kj},${esc(JSON.stringify(g.add))})'>+</button>`:''}</div></td></tr>`:''}
+        ${fechado?'':linhas+(g.add?esAddLinha(x,g,g.add,n,cfg):'')+esLinhaCalc(g.it,cols,v,cfg)}</tbody>`}).join('');
+    corpo=`<div class="card es-tabela es-grupos"><button type="button" class="es-th-mais" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Explorar campos e colunas" aria-label="Explorar campos e colunas">⊕</button><table data-livre><thead><tr>${esTh(x.id,'nome',v)}${cols.map(c=>esTh(x.id,c,v)).join('')}</tr></thead>${grupos||`<tbody><tr><td colspan="${n}" class="empty">${todas.length?'Nenhuma ação com esses filtros.':'Nenhuma ação nesta lista.'}</td></tr></tbody>`}</table></div>`;
+  }else if(modo==='quadro')corpo=esQuadro(x,as,cfg,pode);
+  else if(modo==='calendario')corpo=esCalendario(x,as,cfg,pode);
+  else if(modo==='gantt')corpo=esGantt(x,as,cfg);
+  else corpo=esEquipe(x,as,cfg);
+  const mudou=esVisMudou(x.id);
+  const filtroQuem=v.quem.length;
+  const barra=`<div class="es-barra-lista">
+    <div class="es-barra-esq">${modo==='lista'?`<button type="button" class="es-chip es-chip-g" onclick="esMenuAgrupar('${x.id}',event)" title="Agrupar">≋ ${v.grupo==='nenhum'?'Sem grupos':v.grupo==='status'?'Status':ES_COLS[v.grupo].t}</button><button type="button" class="es-chip" onclick="esMenuSub('${x.id}',event)" title="Mostrar subações">⑂ ${v.sub==='recolhidas'?'Subações':v.sub==='expandidas'?'Subações expandidas':'Subações separadas'}</button>`:''}
+      <button type="button" class="es-chip" onclick="esEditarStatus('${(fonte||x).id}')" title="Editar os status">◎ ${cfg?(fonte===x?'Status personalizados':'Status de '+esc(fonte.nome)):'Status do painel'}</button>
+      ${docs.map(d=>`<button type="button" class="es-chip" onclick="esAbrir('${d.id}')">📄 ${esc(d.nome)}</button>`).join('')}</div>
+    <div class="es-barra-dir">${mudou?`<span class="es-salvar-vis"><button type="button" onclick="esSalvarVis('${x.id}')" ${x.gerir?'':'disabled title="Só quem criou a lista, o dono do espaço ou um administrador salva para todos"'}>Salvar visualização</button><button type="button" onclick="esDescartarVis('${x.id}')" title="Descartar as mudanças" aria-label="Descartar as mudanças">×</button></span>`:''}
+      ${modo==='lista'?`<button type="button" class="es-ic-bt${state.esCampos===x.id?' on':''}" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Campos" aria-label="Campos">▥</button>`:''}
+      <button type="button" class="es-ic-bt${v.fechadas?'':' on'}" onclick="(()=>{const v=esVis('${x.id}');v.fechadas=!v.fechadas;esGuardarVis('${x.id}',v)})()" title="${v.fechadas?'Ocultar concluídas e fechadas':'Mostrar concluídas e fechadas'}" aria-label="${v.fechadas?'Ocultar':'Mostrar'} concluídas e fechadas">✓</button>
+      <button type="button" class="es-ic-bt${filtroQuem?' on':''}" onclick="esMenuQuem('${x.id}',event)" title="Filtrar ações por responsável" aria-label="Filtrar ações por responsável">👥${filtroQuem?`<sup>${filtroQuem}</sup>`:''}</button>
+      <button type="button" class="es-eu${v.quem.includes('eu')?' on':''}" onclick="esFiltroQuem('${x.id}','eu',${!v.quem.includes('eu')})" title="Só as minhas ações" aria-label="Só as minhas ações">${av(ME().id)}</button>
+      <input type="search" class="es-busca-mini" placeholder="🔍 Buscar…" value="${esc(state.esBusca||'')}" oninput="state.esBusca=this.value;agendarFiltro(this)" aria-label="Buscar ação, responsável ou etiqueta">
+      ${pode?`<span class="es-novo-split"><button type="button" class="btn es-escuro sm" onclick="esNovaAcao('${x.id}')">+ Ação</button><button type="button" class="btn es-escuro sm" onclick="esMenuNovo('${x.id}',event)" aria-label="Outros tipos" title="Outros tipos">⌄</button></span>`:''}</div></div>`;
+  const filtros=[v.quem.length?`👥 ${v.quem.map(u=>u==='eu'?'Eu':esc(NC(u))).join(', ')}`:'',!v.fechadas?'Sem concluídas/fechadas':'',v.ocultosSt.length?`${v.ocultosSt.length} status oculto(s)`:'',v.ordenar?`Ordenado por ${v.ordenar.col==='nome'?'nome':ES_COLS[v.ordenar.col].t.toLowerCase()}`:''].filter(Boolean);
+  return `${esCabecalho(x,abas,`<button class="btn" onclick="esCompartilhar('${x.id}')" title="Compartilhar esta lista">↗ Compartilhar</button>`)}
+    ${barra}
+    <div class="small muted es-resumo-lista">${as.length} ação(ões) · ${todas.filter(aberta).length} em aberto${filtros.length?` · <span class="es-chip-estado">${filtros.join(' · ')} <button type="button" onclick="esDescartarVis('${x.id}')" title="Voltar à visualização salva">×</button></span>`:''}</div>
+    <div class="es-lista-corpo${state.esCampos===x.id&&modo==='lista'?' com-campos':''}">${corpo}${state.esCampos===x.id&&modo==='lista'?esPainelCampos(x,v):''}</div>
     ${restrito?'<div class="small muted" style="margin-top:8px">Você vê as ações da lista sob sua responsabilidade, criadas por você ou dos projetos e reuniões de que participa.</div>':''}`;
 }
 async function esAdicionarRapido(lid){
@@ -818,7 +1178,7 @@ async function esAdicionarRapido(lid){
   if(!await save())return;
   render();document.getElementById('esQaO')?.focus();toast('Ação adicionada');
 }
-function esNovaAcao(lid){abrirAcao(null,{listaId:lid,quem:ME().id})}
+function esNovaAcao(lid){esFecharPop();abrirAcao(null,{listaId:lid,quem:ME().id})}
 
 /* ----- Documentos ----- */
 async function esCarregarDoc(id){

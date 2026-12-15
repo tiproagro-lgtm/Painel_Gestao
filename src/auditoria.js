@@ -60,7 +60,7 @@ const colecoes = {
     oque: 'O quê', porque: 'Por quê', onde: 'Onde', quando: 'Prazo', quem: 'Responsável', como: 'Como', quanto: 'Quanto',
     origem: 'Origem', projetoId: 'Projeto', reuniaoId: 'Reunião', status: 'Status', prioridade: 'Prioridade', pct: 'Progresso',
     comentarios: 'Comentários', evidencias: 'Evidências', reprogramacoes: 'Reprogramações', metaId: 'Indicador',
-    metaMes: 'Mês do indicador', checklist: 'Checklist', campos: 'Colunas personalizadas', listaId: 'Lista do espaço', etapa: 'Status da lista' } },
+    metaMes: 'Mês do indicador', checklist: 'Checklist', campos: 'Colunas personalizadas', listaId: 'Lista do espaço', etapa: 'Status da lista', etiquetas: 'Etiquetas' } },
   metas: { categoria: 'metas', tipo: 'meta', nome: (row) => row.nome, campos: {
     nome: 'Nome', descricao: 'Descrição', unidade: 'Unidade', polaridade: 'Polaridade', metaPadrao: 'Meta padrão',
     tolerancia: 'Tolerância', area: 'Área', responsavel: 'Responsável', projetoId: 'Projeto', ativo: 'Situação',

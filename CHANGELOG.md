@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.31.0 · não publicada
+
+Mais recursos dos Espaços no modelo do ClickUp, com base nos novos prints de referência.
+
+- **Editar status** em três seções: **Ativos**, **Concluídos** (novo) e **Fechados**. Cada status tem o menu **⋯** (renomear, trocar a cor, subir/descer, mover para outra seção, excluir) e a **paleta de 12 cores**. Os modelos ganharam **Kanban**, **Scrum** e **Projetos**, o seletor de modelos tem busca, e o botão **Salvar como modelo** guarda os seus status como modelo (no navegador de cada pessoa). Concluídos e Fechados equivalem a "Concluída" no restante do painel.
+- **Menu ⋯ do grupo** na lista: Recolher grupo, Recolher/Expandir todos os grupos, Editar status e Ocultar status. Cada grupo tem também o **+** para criar a ação já naquele status.
+- **Quadro** com as colunas na cor do status e **+ Adicionar ação** no pé e no topo de cada coluna (nome e Enter).
+- Novas visualizações **Calendário** (mês, com Hoje e as setas, "em atraso" e **+** em cada dia), **Gantt** (barras da criação ao prazo, Semana ou Mês, linha de Hoje) e **Equipe** (um cartão por pessoa com em aberto, atrasadas, concluídas e a lista). O botão **+ Visualização** liga e desliga as visualizações da lista (quem gerencia a lista).
+- **Subações**: Recolhidas (padrão), Expandidas ou Separadas (como linhas próprias). Na linha da ação, ao passar o mouse: **+** cria uma subação ali mesmo (nome, responsável, prazo, Cancelar/Salvar), **🏷** edita as **etiquetas** e **✎** renomeia.
+- **Painel Campos** (▥): busca, campos mostrados e as propriedades para ligar como colunas (Etiquetas, Data criada, Criado por, Comentários, Checklist, Evidências, Origem, Onde, Quanto, Por quê e ID).
+- **Filtrar ações por responsável** (👥), botão **Eu** (só as minhas), mostrar/ocultar fechadas (✓) e busca na barra da lista.
+- **+ Ação ⌄** com os tipos: Ação, Ação rápida, Subação, Documento e **Ação de outra lista** (traz uma ação existente para a lista).
+- **Salvar visualização**: as mudanças na arrumação (colunas, agrupamento, filtros, subações) ficam só no seu navegador até clicar em **Salvar visualização**, que grava para todos; **×** descarta.
+- **Compartilhar esta lista** (↗ Compartilhar): link direto (Copiar link), com quem o espaço é compartilhado, pessoas com acesso e **Tornar privado**. O link abre o painel já na lista, para quem tem acesso.
+- Banco: sem tabela nova. A lista ganha a chave opcional `vista`, os status ganham `feitos` e a ação ganha o campo opcional `etiquetas`. A 1.30.0 recusa salvar uma ação com `etiquetas`; por isso o deploy faz um `pg_dump` antes e voltar exige restaurar o dump.
+
 ## 1.30.0 · não publicada
 
 Layout dos Espaços no modelo do ClickUp, com base nos prints de referência.

@@ -66,13 +66,17 @@ const geriItem = (user, espaco, item) => geriEspaco(user, espaco) ||
 // 1.30.0: status personalizados (como o "Editar status" do ClickUp). Sem `status`, o item herda da pasta ou do
 // espaço; sem nenhum, valem os status do painel. Ativos: o primeiro equivale a "Não iniciada", os demais a
 // "Em andamento". Fechados equivalem a "Concluída". A ação guarda o id em `etapa`.
-export const coresStatus = ['gray', 'blue', 'purple', 'teal', 'green', 'amber', 'orange', 'red', 'pink'];
+export const coresStatus = ['escuro', 'gray', 'purple', 'indigo', 'blue', 'green', 'yellow', 'orange', 'red', 'pink', 'magenta',
+  'brown', 'teal', 'amber'];
 const idStatus = /^[a-z][a-z0-9-]{0,20}$/;
 function limparStatus(valor) {
   if (valor === undefined || valor === null) return undefined;
   if (!record(valor) || !Array.isArray(valor.ativos) || !Array.isArray(valor.fechados)) reject('Status inválidos.');
   if (valor.ativos.length < 1 || valor.ativos.length > 12) reject('Use de 1 a 12 status ativos.');
   if (valor.fechados.length < 1 || valor.fechados.length > 6) reject('Use de 1 a 6 status fechados.');
+  // 1.31.0: "Concluídos" (Done do ClickUp), opcional: também equivalem a "Concluída", mas o grupo fica aberto na lista.
+  const feitos = valor.feitos === undefined ? [] : valor.feitos;
+  if (!Array.isArray(feitos) || feitos.length > 6) reject('Use até 6 status concluídos.');
   const ids = new Set();
   const nomes = new Set();
   const um = (s) => {
@@ -82,17 +86,38 @@ function limparStatus(valor) {
     ids.add(s.id); nomes.add(nome.toLowerCase());
     return { id: s.id, nome, cor: coresStatus.includes(s.cor) ? s.cor : 'gray' };
   };
-  return { ativos: valor.ativos.map(um), fechados: valor.fechados.map(um) };
+  const ativos = valor.ativos.map(um);
+  const lista = feitos.map(um);
+  return { ativos, ...(lista.length ? { feitos: lista } : {}), fechados: valor.fechados.map(um) };
 }
 
 // 1.30.0: visualizações e recursos do espaço (como os ClickApps), e favoritos do espaço ou da pasta.
-export const visoesEspaco = ['lista', 'quadro'];
+export const visoesEspaco = ['lista', 'quadro', 'calendario', 'gantt', 'equipe'];
 export const recursosEspaco = ['prioridade', 'progresso', 'indicadores', 'projeto'];
 const limiteFavoritos = 30;
 function limparVisoes(valor) {
   if (valor === undefined || valor === null) return undefined;
   if (!Array.isArray(valor) || !valor.every((v) => visoesEspaco.includes(v))) reject('Visualizações inválidas.');
   return visoesEspaco.filter((v) => v === 'lista' || valor.includes(v));
+}
+// 1.31.0: visualização salva da lista (colunas, grupos, ordem, cálculos, subações, filtros), igual para todos.
+const chaveVista = /^[a-zA-Z][a-zA-Z0-9-]{0,30}$/;
+function limparVista(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  if (!record(valor) || JSON.stringify(valor).length > 6000) reject('Visualização inválida.');
+  const nomes = (v, max = 40) => (Array.isArray(v) && v.length <= max && v.every((x) => typeof x === 'string' && chaveVista.test(x)) ? [...new Set(v)] : undefined);
+  const out = {};
+  if (nomes(valor.ordem)) out.ordem = nomes(valor.ordem);
+  if (nomes(valor.ocultas)) out.ocultas = nomes(valor.ocultas);
+  if (nomes(valor.mostrar)) out.mostrar = nomes(valor.mostrar);
+  if (nomes(valor.ocultosSt)) out.ocultosSt = nomes(valor.ocultosSt);
+  if (nomes(valor.quem, 200)) out.quem = nomes(valor.quem, 200);
+  if (record(valor.ordenar) && chaveVista.test(String(valor.ordenar.col)) && ['asc', 'desc'].includes(valor.ordenar.dir)) out.ordenar = { col: valor.ordenar.col, dir: valor.ordenar.dir };
+  if (typeof valor.grupo === 'string' && chaveVista.test(valor.grupo)) out.grupo = valor.grupo;
+  if (['recolhidas', 'expandidas', 'separar'].includes(valor.sub)) out.sub = valor.sub;
+  if (typeof valor.fechadas === 'boolean') out.fechadas = valor.fechadas;
+  if (record(valor.calc)) out.calc = Object.fromEntries(Object.entries(valor.calc).filter(([k, v]) => chaveVista.test(k) && typeof v === 'string' && chaveVista.test(v)).slice(0, 30));
+  return out;
 }
 function limparRecursos(valor) {
   if (valor === undefined || valor === null) return undefined;
@@ -179,6 +204,7 @@ export function espacos(db) {
         if (visoes) dados.visoes = visoes;
         if (recursos) dados.recursos = recursos;
       }
+      if (tipo === 'lista') { const visoes = limparVisoes(entrada.visoes); if (visoes) dados.visoes = visoes; }
       const favoritos = tipo === 'espaco' || tipo === 'pasta' ? limparFavoritos(entrada.favoritos) : undefined;
       if (favoritos) dados.favoritos = favoritos;
       if (!escreve(user)) deny();
@@ -226,7 +252,9 @@ export function espacos(db) {
     }
     // Sem a chave, mantém como está.
     const manter = (chave, limpa) => { const v = entrada[chave] === undefined ? atual[chave] : limpa(entrada[chave]); if (v) dados[chave] = v; };
-    if (atual.tipo === 'espaco') { manter('visoes', limparVisoes); manter('recursos', limparRecursos); }
+    if (atual.tipo === 'espaco' || atual.tipo === 'lista') manter('visoes', limparVisoes);
+    if (atual.tipo === 'espaco') manter('recursos', limparRecursos);
+    if (atual.tipo === 'lista') manter('vista', limparVista);
     if (atual.tipo === 'espaco' || atual.tipo === 'pasta') manter('favoritos', limparFavoritos);
     await db.run('UPDATE espacos SET dados = ?, pai = ?, atualizado = ? WHERE id = ?', JSON.stringify(dados), pai, agora, atual.id);
     return { id: atual.id, tipo: atual.tipo, nome: dados.nome, novo: false, antes: atual };

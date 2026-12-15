@@ -111,7 +111,10 @@ const schemas = {
     // 1.28.0: lista de um espaço onde a ação aparece (a lista fica na tabela espacos).
     listaId: optional(id),
     // 1.30.0: status personalizado da lista (id do status configurado no espaço, na pasta ou na lista).
-    etapa: optional(id)
+    etapa: optional(id),
+    // 1.31.0: etiquetas livres da ação (como as tags do ClickUp).
+    etiquetas: optional((value) => Array.isArray(value) && value.length <= 10 &&
+      value.every((tag) => typeof tag === 'string' && tag.trim().length > 0 && tag.length <= 30))
   }),
   metas: shape({
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),
