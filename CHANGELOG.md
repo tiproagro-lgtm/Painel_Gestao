@@ -15,6 +15,7 @@ Layout dos Espaços no modelo do ClickUp, com base nos prints de referência.
 - **Visão geral** do espaço e da pasta com os cartões **Recentes**, **Documentos**, **Favoritos**, **Pastas** (ou Resumo, na pasta) e **Listas**, com estados vazios e botões Adicionar. Os cartões se reorganizam arrastando pela alça ⠿ (a ordem fica no navegador de cada pessoa). **Favoritos** guardam endereços da web ou itens do espaço para a equipe.
 - Trilha "Espaço / Pasta / Lista" no topo, abas Lista e Quadro, e a janela da ação com uma grade de propriedades (status, responsável, prazo, prioridade, progresso e origem).
 - No menu lateral, **Todos os espaços** e **+ Novo espaço**.
+- **Demonstração sem PostgreSQL**: `npm run demo` sem `DATABASE_URL` usa um PostgreSQL embutido na memória (PGlite), então dá para testar no Windows só com o Node instalado. Os dados da demonstração somem ao fechar. A produção continua exigindo `DATABASE_URL`.
 - Corrigido: depois de abrir uma janela dos Espaços, as outras janelas do painel ficavam com a largura estreita.
 - Banco: sem tabela nova. Os espaços, pastas e listas ganham chaves opcionais no JSON da tabela `espacos` (`permissao`, `status`, `visoes`, `recursos`, `favoritos`) e a ação ganha o campo opcional `etapa` (status personalizado). A 1.29.0 recusa salvar uma ação com `etapa`; por isso o deploy faz um `pg_dump` antes e voltar exige restaurar o dump.
 

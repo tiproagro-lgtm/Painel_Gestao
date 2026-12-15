@@ -71,8 +71,48 @@ export function databaseSchema(demo) {
   return schema;
 }
 
-export async function openDatabase({ schema, max = 10 } = {}) {
+// 1.30.0: demonstração sem PostgreSQL instalado (por exemplo no Windows): um PostgreSQL embutido (PGlite) na
+// memória do processo. Só no modo --demo e só quando não há DATABASE_URL. Os dados somem ao fechar.
+async function openEmbedded(schema) {
+  let PGlite;
+  try { ({ PGlite } = await import('@electric-sql/pglite')); } catch {
+    throw new Error('Para a demonstração sem PostgreSQL rode "npm install" (instala o @electric-sql/pglite) ou defina DATABASE_URL no .env.');
+  }
+  const pgl = new PGlite({ parsers: { 20: (value) => Number(value) } });
+  await pgl.exec(`CREATE SCHEMA IF NOT EXISTS ${schema}; SET search_path TO ${schema}`);
+  // O PGlite tem uma conexão só: tudo passa numa fila, e a transação fica com a conexão até terminar.
+  let fila = Promise.resolve();
+  const vez = (work) => { const r = fila.then(work, work); fila = r.catch(() => {}); return r; };
+  const scope = new AsyncLocalStorage();
+  const query = (sql, params = []) => {
+    const tx = scope.getStore();
+    return tx ? tx.query(numbered(sql), params) : vez(() => pgl.query(numbered(sql), params));
+  };
+  const db = {
+    schema,
+    embutido: true,
+    async get(sql, ...params) { return (await query(sql, params)).rows[0]; },
+    async all(sql, ...params) { return (await query(sql, params)).rows; },
+    async run(sql, ...params) { return { changes: (await query(sql, params)).affectedRows ?? 0 }; },
+    async exec(sql) { const tx = scope.getStore(); if (tx) await tx.exec(sql); else await vez(() => pgl.exec(sql)); },
+    inTransaction: () => Boolean(scope.getStore()),
+    async transaction(work) {
+      if (scope.getStore()) return work();
+      return vez(() => pgl.transaction((tx) => scope.run(tx, work)));
+    },
+    async listen(onChange) { onChange(); return async () => {}; },
+    async close() { await pgl.close(); }
+  };
+  await db.transaction(async () => { await db.exec(schemaSql); });
+  return db;
+}
+
+export async function openDatabase({ schema, max = 10, demo = false } = {}) {
   const connectionString = process.env.DATABASE_URL;
+  if (!connectionString && demo) {
+    console.log('Sem DATABASE_URL: usando um PostgreSQL embutido na memória (só para a demonstração; os dados somem ao fechar).');
+    return openEmbedded(schema);
+  }
   if (!connectionString) {
     throw new Error('Defina DATABASE_URL no .env, por exemplo postgres://painel:senha@127.0.0.1:5432/painel');
   }

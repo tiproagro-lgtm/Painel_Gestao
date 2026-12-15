@@ -96,7 +96,7 @@ const goalDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: process.env.TZ || 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit'
 });
 
-const db = await openDatabase({ schema: databaseSchema(demo), max: process.argv.includes('--recover-admin') ? 1 : 10 });
+const db = await openDatabase({ schema: databaseSchema(demo), demo, max: process.argv.includes('--recover-admin') ? 1 : 10 });
 const transaction = (work) => db.transaction(work);
 const pasta = pastaSegura(db);
 const avisos = quadroDeAvisos(db);
