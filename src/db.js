@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { auditoriaSql } from './auditoria.js';
 import { avisosSql } from './avisos.js';
+import { espacosSql } from './espacos.js';
 import { pastaSql } from './pasta.js';
 
 // BIGINT (milissegundos e contagens) volta como número em vez de texto.
@@ -49,6 +50,8 @@ const schemaSql = `
   ${avisosSql}
   -- 1.21.0: monitoramento (acessos e atividades), consultado só pelo Administrador.
   ${auditoriaSql}
+  -- 1.28.0: espaços (pastas, listas e documentos).
+  ${espacosSql}
   -- 1.18.0: senha temporária pedida em "Esqueci minha senha". A senha atual continua valendo até esta ser usada.
   CREATE TABLE IF NOT EXISTS password_recovery (uid TEXT PRIMARY KEY, secret TEXT NOT NULL, expires BIGINT NOT NULL);
   CREATE OR REPLACE FUNCTION painel_avisar() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -56,7 +59,7 @@ const schemaSql = `
     PERFORM pg_notify('${changes}', current_schema());
     RETURN NULL;
   END $$;
-  ${[...tables, 'pasta_segura', 'avisos', 'avisos_leitura'].map((table) => `
+  ${[...tables, 'pasta_segura', 'avisos', 'avisos_leitura', 'espacos'].map((table) => `
   DROP TRIGGER IF EXISTS ${table}_avisar ON ${table};
   CREATE TRIGGER ${table}_avisar AFTER INSERT OR UPDATE OR DELETE ON ${table}
     FOR EACH ROW EXECUTE FUNCTION painel_avisar();`).join('')}

@@ -518,6 +518,7 @@ td.campo-cel input[type=checkbox]{width:18px;height:18px;cursor:pointer}
 
 </style>
 <link rel="stylesheet" href="/responsivo.css">
+<link rel="stylesheet" href="/espacos.css">
 </head>
 <body>
 <div id="login" style="display:none"></div>
@@ -623,7 +624,8 @@ function usarSessao(result){
 
 function editando(){
   return document.getElementById('ov').classList.contains('on')||
-    document.activeElement?.matches('#view input,#view select,#view textarea');
+    document.activeElement?.matches('#view input,#view select,#view textarea,#view [contenteditable]')||
+    Boolean(state.esDoc?.sujo&&state.view==='espacos');
 }
 
 function retomarSync(){
@@ -813,7 +815,7 @@ const optU=(sel,blank)=>(blank!==undefined?`<option value="">${blank}</option>`:
 const optOculto=(sel,lista)=>sel&&!lista.some(x=>x.id===sel)?`<option value="${esc(sel)}" selected>Sem acesso a este item</option>`:'';
 const optP=(sel,blank)=>(blank!==undefined?`<option value="">${blank}</option>`:'')+optOculto(sel,db.projetos)+db.projetos.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.nome)}</option>`).join('');
 const optR=(sel,blank)=>(blank!==undefined?`<option value="">${blank}</option>`:'')+optOculto(sel,db.reunioes)+[...db.reunioes].sort((a,b)=>b.data.localeCompare(a.data)).map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${br(r.data)} · ${esc(r.titulo)}</option>`).join('');
-function origemLink(a){const meta=a.metaId&&MT(a.metaId);if(meta)return `${badge('Meta','green')} <a onclick="event.stopPropagation();abrirIndicador('${meta.id}')">${esc(meta.nome)}</a>`;if(a.origem==='Reunião'&&a.reuniaoId){const r=RE(a.reuniaoId);return `${badge('Reunião')}${r?' '+badge(r.tipo,'purple'):''} <a onclick="event.stopPropagation();go('reuniao','${a.reuniaoId}')">${esc(r?r.titulo:'')}</a>`}if(a.origem==='Projeto'&&a.projetoId){const p=PJ(a.projetoId);return `${badge('Projeto')} <a onclick="event.stopPropagation();go('projeto','${a.projetoId}')">${esc(p?p.nome:'')}</a>`}return badge('Avulsa')}
+function origemLink(a){const meta=a.metaId&&MT(a.metaId);if(meta)return `${badge('Meta','green')} <a onclick="event.stopPropagation();abrirIndicador('${meta.id}')">${esc(meta.nome)}</a>`;if(a.origem==='Reunião'&&a.reuniaoId){const r=RE(a.reuniaoId);return `${badge('Reunião')}${r?' '+badge(r.tipo,'purple'):''} <a onclick="event.stopPropagation();go('reuniao','${a.reuniaoId}')">${esc(r?r.titulo:'')}</a>`}if(a.origem==='Projeto'&&a.projetoId){const p=PJ(a.projetoId);return `${badge('Projeto')} <a onclick="event.stopPropagation();go('projeto','${a.projetoId}')">${esc(p?p.nome:'')}</a>`}if(a.listaId&&typeof ES==='function'&&ES(a.listaId))return `${badge('Lista','purple')} <a onclick="event.stopPropagation();fecharModal();esAbrir('${a.listaId}')">${esc(esNomeLista(a.listaId))}</a>`;return badge('Avulsa')}
 function timeline(h){return h&&h.length?`<div class="timeline">${h.map(x=>`<div class="ti"><span class="d">${esc(x.data)}</span><span><b>${esc(abreviarNomesTexto(x.user))}</b> · ${esc(abreviarNomesTexto(x.texto))}</span></div>`).join('')}</div>`:'<div class="empty">Sem registros.</div>'}
 
 /* ===================== Estado e navegação ===================== */
@@ -823,7 +825,7 @@ function filtroPadraoAcoes(){return {q:'',projeto:'',quem:'',origem:'',reuniao:'
 const state={view:'dashboard',id:null,tab:'geral',acaoModo:'lista',projModo:'cards',reuTab:'proximas',dashProj:'',cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()},
   f:filtroPadraoAcoes(),fp:filtroPadraoProjetos(),modalTab:'w'};
 function go(v,id){semBuscasPendentes();alternarMenu(false,false);state.view=v;state.id=id||null;state.tab='geral';if(v==='projeto')state.projAcoesSt=FILTRO_PADRAO_ACOES_PROJ;fecharModal();render();window.scrollTo(0,0)}
-const NAV=[['dashboard','📊','Dashboard'],['avisos','📢','Quadro de avisos'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
+const NAV=[['dashboard','📊','Dashboard'],['avisos','📢','Quadro de avisos'],['projetos','📁','Projetos'],['reunioes','🗓️','Reuniões'],['acoes','✅','Planos de Ação'],['espacos','🧩','Espaços'],['metas','🎯','Gestão de Metas'],['minhas','👤','Minhas ações'],['pasta','🔒','Pasta Segura'],['equipe','👥','Equipe'],['departamentos','🏢','Departamentos'],['estrutura','🗂️','Áreas e Departamentos'],['calendario','📅','Calendário']];
 function renderSide(){
   const minhasAtr=db.acoes.filter(a=>a.quem===ME().id&&stA(a)==='Atrasada').length+minhasSub(ME().id).filter(x=>subAtrasada(x.i)).length;
   const cur={projeto:'projetos',reuniao:'reunioes',departamento:'departamentos'}[state.view]||state.view;
@@ -845,7 +847,8 @@ function render(){
   const v=VIEWS[state.view]||VIEWS.dashboard;
   escCache=null;
   document.getElementById('view').innerHTML=v();
-  if(state.view==='acoes'&&state.acaoModo==='kanban')bindKanban();
+  if((state.view==='acoes'&&state.acaoModo==='kanban')||(state.view==='espacos'&&state.esModo==='quadro'))bindKanban();
+  if(state.view==='espacos')esPosRender();
   adaptarTela(document.getElementById('view'));
   if(psUid!==currentUid)setTimeout(psVerificar,1200);
 }
@@ -1333,6 +1336,7 @@ function abrirAcao(id,preset){
     <label class="f" id="oP" style="${a.origem==='Avulsa'?'display:none':''}">Projeto ${a.origem==='Projeto'?'*':'(opcional)'}<select name="projetoId" ${dis}>${optP(a.projetoId,'—')}</select></label>
     <label class="f" id="oR" style="${a.origem!=='Reunião'?'display:none':''}">Reunião *<select name="reuniaoId" ${dis}>${optR(a.reuniaoId,'—')}</select></label>
     <label class="f">Prioridade<select name="prioridade" ${dis}>${opts(PRIOS,a.prioridade)}</select></label>
+    ${optListasEspaco(a,dis)}
     <label class="f">Status ${!nova&&s==='Atrasada'?'<span class="badge b-red">ATRASADA</span>':''}<select name="status" ${dis}>${opts(ST_ACAO,a.status)}</select>${!nova&&aberta(a)&&subAbertas(a).length?`<span class="small muted">🔒 ${subAbertas(a).length} subação(ões) em aberto: conclua-as antes de concluir a ação.</span>`:''}</label>
     <label class="f">% de conclusão: <b id="pctV">${a.pct}%</b><input type="range" name="pct" min="0" max="100" step="5" value="${a.pct}" ${dis} oninput="document.getElementById('pctV').textContent=this.value+'%'">${dis?'':`<span class="pct-rapido">${[0,25,50,75,100].map(v=>`<button type="button" class="btn sm" onclick="definirPct(${v})">${v}%</button>`).join('')}</span>`}</label>
   </div>${nova?'':camposAcaoForm(a,ed)}</form>`;
@@ -1352,6 +1356,14 @@ function abrirAcao(id,preset){
     ${T.length?`<div class="tabs">${T.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="state.modalTab='${k}';abrirAcao('${a.id}')">${l}</button>`).join('')}</div>`:''}${body}`,
    (t==='w'||nova)&&ed?`${!nova&&isMgr()?`<button class="btn danger" style="margin-right:auto" onclick="excluirAcao('${a.id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarAcao('${a.id}')">${nova?'Criar ação':'Salvar'}</button>`:`<button class="btn" onclick="fecharModal()">Fechar</button>`);
 }
+// 1.28.0: em qual lista de um espaço a ação aparece (opcional).
+function optListasEspaco(a,dis){
+  const ls=(db.espacos||[]).filter(x=>x.tipo==='lista');
+  const conhecida=!a.listaId||ls.some(l=>l.id===a.listaId);
+  if(!ls.length&&conhecida)return '';
+  const grupos=esEspacos().map(e=>[e,ls.filter(l=>l.espacoId===e.id).sort((x,y)=>esNomeLista(x.id).localeCompare(esNomeLista(y.id),'pt-BR'))]).filter(([,l])=>l.length);
+  return `<label class="f">Lista (Espaços)<select name="listaId" ${dis}><option value="">— Nenhuma —</option>${conhecida?'':`<option value="${esc(a.listaId)}" selected>Lista de um espaço que você não vê</option>`}${grupos.map(([e,l])=>`<optgroup label="${esc(e.nome)}">${l.map(x=>`<option value="${x.id}" ${x.id===a.listaId?'selected':''}>${esc(esCaminho(x).slice(1).map(c=>c.nome).join(' › '))}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+}
 function trocarOrigem(v){document.getElementById('oP').style.display=v==='Avulsa'?'none':'';document.getElementById('oR').style.display=v==='Reunião'?'':'none';document.getElementById('oP').firstChild.textContent='Projeto '+(v==='Projeto'?'*':'(opcional)')}
 async function salvarAcao(id){const fm=document.getElementById('fa');const fd=new FormData(fm);const o=Object.fromEntries(fd);o.pct=+o.pct;
   const a0=id?AC(id):null;if(a0){o.quando=a0.quando;if(!o.quem)o.quem=a0.quem}
@@ -1361,9 +1373,11 @@ async function salvarAcao(id){const fm=document.getElementById('fa');const fd=ne
   if(o.origem==='Avulsa'){o.projetoId='';o.reuniaoId=''}if(o.origem==='Projeto')o.reuniaoId='';
   if(o.origem==='Reunião'&&!o.projetoId)o.projetoId=RE(o.reuniaoId)?.projetoId||'';
   if(o.status==='Concluída')o.pct=100;
+  // 1.28.0: lista do espaço (opcional). Sem lista, o campo sai da ação.
+  if(!o.listaId){delete o.listaId;if(a0)delete a0.listaId}
   if(a0&&o.status==='Concluída'&&a0.status!=='Concluída'&&bloqueioSub(a0))return toast(bloqueioSub(a0));
   const cps=a0?lerCamposForm(a0):null;if(cps&&cps.erro)return toast(cps.erro);
-  if(a0){const ch=[];if(a0.status!==o.status)ch.push(`status "${a0.status}" → "${o.status}"`);if(cps&&cps.mudou.length){ch.push(...cps.mudou);if(Object.keys(cps.campos).length)a0.campos=cps.campos;else delete a0.campos}if(a0.pct!==o.pct)ch.push(`conclusão ${a0.pct}% → ${o.pct}%`);if(a0.quem!==o.quem)ch.push(`responsável → ${U(o.quem).nome}`);if(a0.oque!==o.oque)ch.push('descrição');
+  if(a0){const ch=[];if(a0.status!==o.status)ch.push(`status "${a0.status}" → "${o.status}"`);if(cps&&cps.mudou.length){ch.push(...cps.mudou);if(Object.keys(cps.campos).length)a0.campos=cps.campos;else delete a0.campos}if(a0.pct!==o.pct)ch.push(`conclusão ${a0.pct}% → ${o.pct}%`);if(a0.quem!==o.quem)ch.push(`responsável → ${U(o.quem).nome}`);if((a0.listaId||'')!==(o.listaId||''))ch.push(o.listaId?`lista → ${esNomeLista(o.listaId)||'lista de outro espaço'}`:'saiu da lista do espaço');if(a0.oque!==o.oque)ch.push('descrição');
     Object.assign(a0,o);hist(a0,ch.length?'Alterado: '+ch.join(', '):'Ação editada')}
   else db.acoes.push(novaAcao({...o,...state.acaoMeta}));
   if(!await save())return;fecharModal();render();toast(id?'Ação atualizada':'Ação criada')}
@@ -2072,7 +2086,7 @@ async function sair(){
   await conta(async()=>{
     if(currentUid)state.lgEmail=ME().email;
     await api('/api/logout',{});
-    state.f=filtroPadraoAcoes();state.fp=filtroPadraoProjetos();usarSessao({});fecharModal();render();
+    state.f=filtroPadraoAcoes();state.fp=filtroPadraoProjetos();state.esSel=null;state.esDoc=null;state.esAbertos=null;usarSessao({});fecharModal();render();
   });
 }
 function alterarMinhaSenha(){abrirModal('Alterar minha senha',`<form id="fms" class="grid" style="gap:12px;max-width:420px"><label class="f">Senha atual<input name="a" type="password" autocomplete="current-password"></label><label class="f">Nova senha<input name="n1" type="password" autocomplete="new-password"></label><label class="f">Confirme a nova senha<input name="n2" type="password" autocomplete="new-password"></label><div class="small muted">Mínimo de 8 caracteres, com letras e números.</div></form>`,
@@ -2467,7 +2481,7 @@ function avDashboard(){
     ${l.map(a=>`<div class="list-item av-dash-it" style="cursor:pointer" onclick="irAviso('${a.id}')"><span class="av-dash-ic" aria-hidden="true">${a.fixado?'📌':IMPORT[a.importancia][2]}</span><div class="grow"><div class="trunc" style="font-weight:600">${esc(a.titulo)}</div><div class="small muted trunc">${esc(NC(a.autor))} · ${avData(a.criado)}</div></div>${a.importancia!=='normal'?badge(IMPORT[a.importancia][0],IMPORT[a.importancia][1]):''}${a.lido?'':badge('Novo','blue')}</div>`).join('')}</div>`;
 }
 /* ===================== Monitoramento (1.21.0, só Administrador) ===================== */
-const MON_CAT={acesso:['🔑','Acessos','blue'],usuarios:['🔐','Usuários','purple'],projetos:['📁','Projetos','green'],reunioes:['🗓️','Reuniões','blue'],acoes:['✅','Planos de ação','green'],metas:['🎯','Metas','amber'],estrutura:['🗂️','Áreas e departamentos','gray'],avisos:['📢','Avisos','amber'],arquivos:['📎','Arquivos','gray']};
+const MON_CAT={acesso:['🔑','Acessos','blue'],usuarios:['🔐','Usuários','purple'],projetos:['📁','Projetos','green'],reunioes:['🗓️','Reuniões','blue'],acoes:['✅','Planos de ação','green'],metas:['🎯','Metas','amber'],estrutura:['🗂️','Áreas e departamentos','gray'],avisos:['📢','Avisos','amber'],espacos:['🧩','Espaços','purple'],arquivos:['📎','Arquivos','gray']};
 const MON_PER=[['hoje','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['tudo','Todo o histórico'],['custom','Personalizado…']];
 const monFiltroPadrao=()=>({per:'7',de:'',ate:'',uid:'',categoria:'',resultado:'',q:'',pagina:0});
 let monDados=null,monChave='',monCarregando=false,monEm=0,monErro='';
@@ -2498,7 +2512,7 @@ function monAvatar(r){if(r.uid&&db.users.some(u=>u.id===r.uid))return av(r.uid);
 function monAlvo(r){
   if(!r.alvo)return '';
   const t=esc(r.alvo),id=r.alvoId;
-  const link=r.alvoTipo==='projeto'&&PJ(id)?`go('projeto','${id}')`:r.alvoTipo==='reuniao'&&RE(id)?`go('reuniao','${id}')`:r.alvoTipo==='acao'&&db.acoes.some(a=>a.id===id)?`abrirAcao('${id}')`:r.alvoTipo==='meta'&&MT(id)?`abrirIndicador('${id}')`:r.alvoTipo==='usuario'&&db.users.some(u=>u.id===id)?`monPessoa('${id}')`:r.alvoTipo==='aviso'&&AVI(id)?`irAviso('${id}')`:'';
+  const link=r.alvoTipo==='projeto'&&PJ(id)?`go('projeto','${id}')`:r.alvoTipo==='reuniao'&&RE(id)?`go('reuniao','${id}')`:r.alvoTipo==='acao'&&db.acoes.some(a=>a.id===id)?`abrirAcao('${id}')`:r.alvoTipo==='meta'&&MT(id)?`abrirIndicador('${id}')`:r.alvoTipo==='usuario'&&db.users.some(u=>u.id===id)?`monPessoa('${id}')`:r.alvoTipo==='aviso'&&AVI(id)?`irAviso('${id}')`:r.alvoTipo==='espaco'&&ES(id)?`esAbrir('${id}')`:'';
   return link?`<a onclick="${link}">${t}</a>`:`<span>${t}</span>`;
 }
 async function monExportar(){
@@ -2708,6 +2722,7 @@ const VIEWS={balanco:vBalanco,monitoramento:vMonitoramento,avisos:vAvisos,pasta:
 </script>
 <script src="/xlsx.js"></script>
 <script src="/responsivo.js"></script>
+<script src="/espacos.js"></script>
 <script type="module" src="/metas.js"></script>
 </body>
 </html>

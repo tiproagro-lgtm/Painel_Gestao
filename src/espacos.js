@@ -1,0 +1,236 @@
+import { randomBytes } from 'node:crypto';
+import { HttpError, record } from './state.js';
+
+// 1.28.0: Espaços (modelo do ClickUp). Hierarquia: Espaço > Pasta > Lista > Ações, com Documentos em qualquer nível.
+// - Espaço: criado por Gestor ou Administrador. Público (todos veem) ou privado (só as pessoas escolhidas).
+// - Pasta: fica direto no espaço. Lista: no espaço ou numa pasta. Documento: no espaço, numa pasta ou numa lista.
+// - As ações de uma lista são as ações do painel (campo `listaId` na ação), com 5W2H, checklist, prazo e histórico.
+// Os itens ficam numa tabela própria (fora do JSON do workspace). O conteúdo dos documentos só é enviado ao abrir.
+
+export const espacosSql = `
+  CREATE TABLE IF NOT EXISTS espacos (
+    id TEXT PRIMARY KEY, tipo TEXT NOT NULL CHECK (tipo IN ('espaco', 'pasta', 'lista', 'doc')),
+    espaco TEXT NOT NULL, pai TEXT NOT NULL, dados TEXT NOT NULL, conteudo TEXT NOT NULL DEFAULT '',
+    autor TEXT NOT NULL, editado_por TEXT NOT NULL DEFAULT '', criado BIGINT NOT NULL, atualizado BIGINT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS espacos_espaco ON espacos (espaco);
+`;
+
+export const tiposEspaco = ['espaco', 'pasta', 'lista', 'doc'];
+export const coresEspaco = ['#00703c', '#2f9e44', '#0ca678', '#1971c2', '#4263eb', '#7048e8', '#ae3ec9',
+  '#d6336c', '#e03131', '#f76707', '#f59f00', '#8d6e63', '#495057'];
+const limiteEspacos = 200;
+const limiteItens = 5000;
+const limiteMembros = 500;
+export const limiteDocumento = 400_000;
+const reject = (message) => { throw new HttpError(422, message); };
+const deny = (message = 'Seu perfil não permite esta alteração no espaço.') => { throw new HttpError(403, message); };
+const naoExiste = () => { throw new HttpError(404, 'Este item não existe mais. Atualize a página.'); };
+const idPattern = /^es[a-f0-9]{20}$/;
+const controle = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+const pais = { pasta: ['espaco'], lista: ['espaco', 'pasta'], doc: ['espaco', 'pasta', 'lista'] };
+export const rotuloTipo = { espaco: 'espaço', pasta: 'pasta', lista: 'lista', doc: 'documento' };
+
+function texto(value, max, nome, obrigatorio) {
+  if (value === undefined || value === null) value = '';
+  if (typeof value !== 'string' || value.length > max || controle.test(value)) reject(`${nome}: use até ${max} caracteres.`);
+  if (obrigatorio && !value.trim()) reject(`Preencha ${nome.toLowerCase()}.`);
+  return value.trim();
+}
+
+// Texto simples do documento, para o resumo mostrado nas listas.
+export function resumoDocumento(html) {
+  return html.replace(/<(?:br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+const admin = (user) => user.perfil === 'Administrador';
+export const podeCriarEspaco = (user) => admin(user) || user.perfil === 'Gestor';
+// Vê o espaço: administrador, quem criou, espaço público ou pessoa escolhida no espaço privado.
+export const veEspaco = (user, espaco) => admin(user) || espaco.autor === user.id || !espaco.privado ||
+  espaco.membros.includes(user.id);
+// Gerencia o espaço (renomear, cor, quem participa, excluir): quem criou ou administrador.
+const geriEspaco = (user, espaco) => admin(user) || espaco.autor === user.id;
+// Renomeia, move ou exclui pasta, lista ou documento: quem criou, o dono do espaço ou administrador.
+const geriItem = (user, espaco, item) => geriEspaco(user, espaco) || item.autor === user.id;
+const escreve = (user) => user.perfil !== 'Leitor';
+
+function linha(row) {
+  return { id: row.id, tipo: row.tipo, espacoId: row.espaco, pai: row.pai, ...JSON.parse(row.dados),
+    autor: row.autor, editadoPor: row.editado_por, criado: row.criado, atualizado: row.atualizado };
+}
+
+export function espacos(db) {
+  const todos = async () => (await db.all(
+    'SELECT id, tipo, espaco, pai, dados, autor, editado_por, criado, atualizado FROM espacos ORDER BY criado, id')).map(linha);
+
+  async function item(id) {
+    if (typeof id !== 'string' || !idPattern.test(id)) naoExiste();
+    const row = await db.get('SELECT id, tipo, espaco, pai, dados, autor, editado_por, criado, atualizado FROM espacos WHERE id = ?', id);
+    return row ? linha(row) : naoExiste();
+  }
+
+  // Só os espaços que a pessoa vê, com tudo o que há dentro (sem o conteúdo dos documentos).
+  async function listar(state, user) {
+    const pessoas = new Set(state.users.map((row) => row.id));
+    const itens = await todos();
+    const visiveis = new Map(itens.filter((row) => row.tipo === 'espaco' && veEspaco(user, row)).map((row) => [row.id, row]));
+    return itens.filter((row) => visiveis.has(row.espacoId)).map((row) => {
+      const espaco = visiveis.get(row.espacoId);
+      const extra = row.tipo === 'espaco' ? { membros: row.membros.filter((key) => pessoas.has(key)) } : {};
+      return { ...row, ...extra, gerir: row.tipo === 'espaco' ? geriEspaco(user, row) : geriItem(user, espaco, row),
+        criar: escreve(user) };
+    });
+  }
+
+  function limpar(tipo, entrada, state) {
+    const nome = texto(entrada.nome, 120, 'Nome', true);
+    if (tipo === 'espaco') {
+      const pessoas = new Set(state.users.map((row) => row.id));
+      const membros = entrada.membros === undefined ? [] : entrada.membros;
+      if (!Array.isArray(membros) || membros.length > limiteMembros || !membros.every((key) => typeof key === 'string')) {
+        reject('Pessoas do espaço inválidas.');
+      }
+      const unicos = [...new Set(membros)];
+      if (!unicos.every((key) => pessoas.has(key))) reject('Uma das pessoas escolhidas não existe mais. Atualize a página.');
+      const privado = entrada.privado === true;
+      return { nome, descricao: texto(entrada.descricao, 1000, 'Descrição'),
+        cor: coresEspaco.includes(entrada.cor) ? entrada.cor : coresEspaco[0], privado, membros: privado ? unicos : [] };
+    }
+    if (tipo === 'doc') return { nome };
+    return { nome, descricao: texto(entrada.descricao, 1000, 'Descrição') };
+  }
+
+  // Confere se o "pai" escolhido existe, é do mesmo espaço e aceita este tipo de item.
+  async function conferirPai(tipo, espacoId, paiId) {
+    if (paiId === espacoId) return;
+    const pai = await item(paiId).catch(() => reject('A pasta ou lista escolhida não existe mais. Atualize a página.'));
+    if (pai.espacoId !== espacoId || !pais[tipo].includes(pai.tipo)) reject(`Não é possível colocar ${rotuloTipo[tipo] === 'pasta' ? 'uma pasta' : 'este item'} aí.`);
+  }
+
+  async function salvar(state, user, entrada) {
+    if (!record(entrada)) reject('Dados do item inválidos.');
+    const agora = Date.now();
+    if (entrada.id === undefined) {
+      const tipo = tiposEspaco.includes(entrada.tipo) ? entrada.tipo : reject('Tipo de item inválido.');
+      const dados = limpar(tipo, entrada, state);
+      if (!escreve(user)) deny();
+      const id = 'es' + randomBytes(10).toString('hex');
+      const total = Number((await db.get('SELECT count(*) AS n FROM espacos'))?.n || 0);
+      if (total >= limiteItens) reject(`O painel chegou ao limite de ${limiteItens} itens nos espaços.`);
+      let espacoId = id;
+      let pai = '';
+      if (tipo === 'espaco') {
+        if (!podeCriarEspaco(user)) deny('Só gestores e administradores criam espaços.');
+        const n = Number((await db.get("SELECT count(*) AS n FROM espacos WHERE tipo = 'espaco'"))?.n || 0);
+        if (n >= limiteEspacos) reject(`Use até ${limiteEspacos} espaços.`);
+      } else {
+        const espaco = await item(entrada.espacoId);
+        if (espaco.tipo !== 'espaco' || !veEspaco(user, espaco)) naoExiste();
+        espacoId = espaco.id;
+        pai = typeof entrada.pai === 'string' && entrada.pai ? entrada.pai : espaco.id;
+        await conferirPai(tipo, espacoId, pai);
+      }
+      await db.run(`INSERT INTO espacos (id, tipo, espaco, pai, dados, conteudo, autor, editado_por, criado, atualizado)
+        VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?)`, id, tipo, espacoId, pai, JSON.stringify(tipo === 'doc' ? { ...dados, resumo: '' } : dados),
+      user.id, user.id, agora, agora);
+      return { id, tipo, nome: dados.nome, novo: true };
+    }
+    const atual = await item(entrada.id);
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    if (!veEspaco(user, espaco)) naoExiste();
+    if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) {
+      deny(atual.tipo === 'espaco' ? 'Só quem criou o espaço (ou um administrador) altera o espaço.'
+        : `Só quem criou ${rotuloTipo[atual.tipo] === 'pasta' ? 'a pasta' : rotuloTipo[atual.tipo] === 'lista' ? 'a lista' : 'o documento'}, o dono do espaço ou um administrador altera este item.`);
+    }
+    const dados = limpar(atual.tipo, entrada, state);
+    let pai = atual.pai;
+    if (atual.tipo !== 'espaco' && typeof entrada.pai === 'string' && entrada.pai && entrada.pai !== atual.pai) {
+      if (entrada.pai === atual.id) reject('Escolha outro lugar para o item.');
+      await conferirPai(atual.tipo, atual.espacoId, entrada.pai);
+      pai = entrada.pai;
+    }
+    if (atual.tipo === 'doc') dados.resumo = atual.resumo || '';
+    await db.run('UPDATE espacos SET dados = ?, pai = ?, atualizado = ? WHERE id = ?', JSON.stringify(dados), pai, agora, atual.id);
+    return { id: atual.id, tipo: atual.tipo, nome: dados.nome, novo: false, antes: atual };
+  }
+
+  // Exclui o item e tudo o que estiver dentro dele. As ações das listas excluídas continuam em Planos de Ação.
+  async function excluir(user, id) {
+    const atual = await item(id);
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    if (!veEspaco(user, espaco)) naoExiste();
+    if (!(atual.tipo === 'espaco' ? geriEspaco(user, atual) : geriItem(user, espaco, atual))) deny();
+    const itens = (await db.all('SELECT id, tipo, pai FROM espacos WHERE espaco = ?', atual.espacoId));
+    const remover = new Set([atual.id]);
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      for (const row of itens) if (!remover.has(row.id) && remover.has(row.pai)) { remover.add(row.id); mudou = true; }
+    }
+    if (atual.tipo === 'espaco') await db.run('DELETE FROM espacos WHERE espaco = ?', atual.id);
+    else for (const key of remover) await db.run('DELETE FROM espacos WHERE id = ?', key);
+    const listas = itens.filter((row) => row.tipo === 'lista' && remover.has(row.id)).map((row) => row.id);
+    return { item: atual, listas, total: remover.size };
+  }
+
+  async function lerDocumento(user, id) {
+    const atual = await item(id);
+    if (atual.tipo !== 'doc') naoExiste();
+    const espaco = await item(atual.espacoId);
+    if (!veEspaco(user, espaco)) naoExiste();
+    const { conteudo } = await db.get('SELECT conteudo FROM espacos WHERE id = ?', id);
+    return { id, conteudo, atualizado: atual.atualizado, editadoPor: atual.editadoPor };
+  }
+
+  // Grava o conteúdo do documento. `base` é o "atualizado" que a pessoa abriu: se outra pessoa salvou depois, recusa.
+  async function salvarDocumento(user, id, conteudo, base) {
+    const atual = await item(id);
+    if (atual.tipo !== 'doc') naoExiste();
+    const espaco = await item(atual.espacoId);
+    if (!veEspaco(user, espaco)) naoExiste();
+    if (!escreve(user)) deny('O perfil Leitor só lê os documentos.');
+    if (typeof conteudo !== 'string' || conteudo.length > limiteDocumento) {
+      reject(`O documento passou do limite de ${Math.round(limiteDocumento / 1000)} mil caracteres.`);
+    }
+    if (base !== atual.atualizado) {
+      throw new HttpError(409, 'Outra pessoa salvou este documento enquanto você editava. Copie o seu texto, recarregue o documento e aplique de novo.');
+    }
+    const agora = Math.max(Date.now(), atual.atualizado + 1);
+    const { id: _i, tipo: _t, espacoId: _e, pai: _p, autor: _a, editadoPor: _ed, criado: _c, atualizado: _u, ...dados } = atual;
+    dados.resumo = resumoDocumento(conteudo);
+    await db.run('UPDATE espacos SET conteudo = ?, dados = ?, editado_por = ?, atualizado = ? WHERE id = ?',
+      conteudo, JSON.stringify(dados), user.id, agora, id);
+    return { id, atualizado: agora, editadoPor: user.id, nome: atual.nome };
+  }
+
+  // Pessoa excluída do cadastro sai da lista de pessoas dos espaços privados.
+  async function removerUsuario(uid) {
+    for (const row of await db.all("SELECT id, dados FROM espacos WHERE tipo = 'espaco'")) {
+      const dados = JSON.parse(row.dados);
+      if (!dados.membros?.includes(uid)) continue;
+      dados.membros = dados.membros.filter((key) => key !== uid);
+      await db.run('UPDATE espacos SET dados = ? WHERE id = ?', JSON.stringify(dados), row.id);
+    }
+  }
+
+  // Modo demonstração: itens prontos. Cada entrada: { ref, tipo, pai (ref), autor, nome, ..., conteudo }.
+  async function exemplo(entradas) {
+    const ids = new Map();
+    const base = Date.now() - entradas.length * 60_000;
+    for (const [index, entrada] of entradas.entries()) {
+      const { ref, id: fixo, tipo, pai: paiRef, autor, conteudo = '', ...dados } = entrada;
+      const id = fixo || 'es' + randomBytes(10).toString('hex');
+      ids.set(ref, id);
+      const pai = paiRef ? ids.get(paiRef) : '';
+      const espacoId = tipo === 'espaco' ? id : (await db.get('SELECT espaco FROM espacos WHERE id = ?', pai)).espaco;
+      if (tipo === 'doc') dados.resumo = resumoDocumento(conteudo);
+      const quando = base + index * 60_000;
+      await db.run(`INSERT INTO espacos (id, tipo, espaco, pai, dados, conteudo, autor, editado_por, criado, atualizado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, tipo, espacoId, pai, JSON.stringify(dados), conteudo, autor, autor, quando, quando);
+    }
+    return ids;
+  }
+
+  return { listar, salvar, excluir, lerDocumento, salvarDocumento, removerUsuario, exemplo };
+}

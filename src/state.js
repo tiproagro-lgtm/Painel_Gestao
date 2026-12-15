@@ -107,7 +107,9 @@ const schemas = {
     reprogramacoes: list(shape({ de: date, para: date, motivo: required, data: text, user: text })),
     historico: history, criadaEm: date, criadoPor: id, metaId: optional(id), metaMes: optional(month),
     checklist: optional(list(checkItem)),
-    campos: optional(fields)
+    campos: optional(fields),
+    // 1.28.0: lista de um espaço onde a ação aparece (a lista fica na tabela espacos).
+    listaId: optional(id)
   }),
   metas: shape({
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),

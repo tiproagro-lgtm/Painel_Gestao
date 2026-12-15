@@ -6,6 +6,9 @@ export const demoDepartments = {
   'Diretoria': ['Diretoria']
 };
 
+// 1.28.0: ids fixos dos itens de exemplo dos espaços, para ligar as ações às listas.
+const ES = (n) => 'es' + n.toString(16).padStart(20, '0');
+
 export function demoState(){
   const today = new Date();
   const D = (n) => {
@@ -99,6 +102,19 @@ export function demoState(){
   acoes[2].campos={c1:'Treina+ Educação',c2:'Aguardando'};
   acoes[3].campos={c1:'Banco do Brasil / Itaú / Sicredi',c2:'Aprovado',c3:1800,c4:true};
   acoes[4].campos={c2:'Recusado'};
+  // 1.28.0: ações nas listas dos espaços de exemplo (ver demoEspacos).
+  acoes[18].listaId=ES(2);acoes[21].listaId=ES(2);acoes[20].listaId=ES(9);
+  acoes.push(
+    Object.assign(ac('Atualizar cronograma-mestre dos projetos','u1',D(5),'Em andamento','Alta','Avulsa','','',30,{como:'Revisar datas com cada responsável'}),{listaId:ES(2)}),
+    Object.assign(ac('Mapear processo de compras','u2',D(9),'Em andamento','Alta','Avulsa','','',45,{porque:'Muitas compras emergenciais',como:'Entrevistas e fluxograma BPMN'}),{listaId:ES(6)}),
+    Object.assign(ac('Padronizar indicadores de processo','u2',D(-2),'Não iniciada','Média','Avulsa','','',0),{listaId:ES(6)}),
+    Object.assign(ac('Trocar switch do galpão 2','u7',D(3),'Não iniciada','Crítica','Avulsa','','',0,{onde:'Galpão 2',quanto:'R$ 2.400'}),{listaId:ES(9)}),
+    Object.assign(ac('Atualizar antivírus das estações','u7',D(-8),'Concluída','Média','Avulsa','','',100),{listaId:ES(9)}),
+    Object.assign(ac('Publicar portal do colaborador','u3',D(14),'Em andamento','Alta','Avulsa','','',55),{listaId:ES(11)}),
+    Object.assign(ac('Conciliar contas bancárias do mês','u4',D(2),'Em andamento','Alta','Avulsa','','',70),{listaId:ES(13)}),
+    Object.assign(ac('Instalar a nova linha de envase','u6',D(25),'Em andamento','Crítica','Avulsa','','',35,{onde:'Fábrica, linha 2',quanto:'R$ 320.000'}),{listaId:ES(18)}),
+    Object.assign(ac('Treinar operadores da linha 2','u6',D(32),'Não iniciada','Alta','Avulsa','','',0),{listaId:ES(18)})
+  );
   for (const user of users) Object.assign(user, management[user.id]);
   return { users, projetos, reunioes, acoes };
 }
@@ -129,5 +145,35 @@ export function demoAvisos(state) {
     { autor: 'u7', titulo: 'Bem-vindos ao novo quadro de avisos', importancia: 'normal', fixado: true, validade: '',
       texto: 'A partir de hoje os comunicados da empresa ficam aqui. Ao ler, clique em "Li o aviso" para que quem publicou saiba que você está ciente.',
       publico: { ...vazio, todos: true }, lidos: ['u3'] }
+  ];
+}
+
+// 1.28.0: espaços de exemplo (modelo do ClickUp): espaços > pastas > listas > ações, e documentos.
+export function demoEspacos() {
+  const e = (n, nome, cor, autor, x = {}) => ({ ref: n, id: ES(n), tipo: 'espaco', autor, nome, cor, descricao: '', privado: false, membros: [], ...x });
+  const i = (n, tipo, pai, nome, autor, x = {}) => ({ ref: n, id: ES(n), tipo, pai, autor, nome, ...(tipo === 'doc' ? {} : { descricao: '' }), ...x });
+  return [
+    e(1, 'Gestão de Projetos', '#2f9e44', 'u1', { descricao: 'Rotinas do PMO, modelos e documentos dos projetos.' }),
+    i(2, 'lista', 1, 'Rotinas do PMO', 'u1', { descricao: 'Atividades recorrentes do escritório de projetos.' }),
+    i(3, 'pasta', 1, 'Documentos', 'u1'),
+    i(4, 'doc', 3, 'Guia de abertura de projetos', 'u1', { conteudo: '<h1>Guia de abertura de projetos</h1><p>Todo projeto novo passa por <b>três etapas</b> antes do kick-off:</p><ol><li>Termo de abertura aprovado pelo patrocinador</li><li>Equipe e responsável definidos no painel</li><li>Cronograma inicial com marcos</li></ol><h2>Checklist do kick-off</h2><ul data-checklist="1"><li data-feito="1">Convidar a equipe pela aba Reuniões</li><li>Apresentar objetivos e indicadores</li><li>Registrar as ações iniciais no plano 5W2H</li></ul><blockquote>Dúvidas: fale com o PMO.</blockquote>' }),
+    e(5, 'Processos', '#f59f00', 'u1', { descricao: 'Mapeamento e melhoria de processos.' }),
+    i(6, 'lista', 5, 'Processos prioritários', 'u2'),
+    i(7, 'doc', 5, 'Padrão de fluxograma', 'u2', { conteudo: '<h1>Padrão de fluxograma</h1><p>Use a notação <b>BPMN</b> e salve o arquivo no padrão <i>AREA-PROCESSO-vX</i>.</p>' }),
+    e(8, 'TI', '#f76707', 'u3', { descricao: 'Infraestrutura, sistemas e projetos de tecnologia.' }),
+    i(9, 'lista', 8, 'Chamados de infraestrutura', 'u3'),
+    i(10, 'pasta', 8, 'Projetos de TI', 'u3'),
+    i(11, 'lista', 10, 'Sprint atual', 'u3'),
+    i(12, 'pasta', 8, 'Documentos', 'u3'),
+    i(19, 'doc', 12, 'Política de senhas', 'u3', { conteudo: '<h1>Política de senhas</h1><ul><li>Mínimo de 12 caracteres</li><li>Troca a cada 180 dias</li><li>Nunca compartilhe a senha por e-mail ou mensagem</li></ul>' }),
+    e(14, 'Financeiro/Adm', '#4263eb', 'u3'),
+    i(13, 'lista', 14, 'Fechamento mensal', 'u4'),
+    e(15, 'Qualidade', '#7048e8', 'u1'),
+    e(16, 'Diretoria', '#8d6e63', 'u1', { privado: true, membros: ['u8'], descricao: 'Espaço privado da diretoria.' }),
+    i(20, 'doc', 16, 'Pauta estratégica 2027', 'u1', { conteudo: '<h1>Pauta estratégica 2027</h1><p>Rascunho das prioridades para o próximo ano.</p>' }),
+    e(17, 'Fábrica', '#e03131', 'u1'),
+    i(21, 'pasta', 17, 'Documentos', 'u1'),
+    i(22, 'pasta', 17, 'Implantação', 'u1'),
+    i(18, 'lista', 22, 'Linha 2 de envase', 'u6')
   ];
 }
