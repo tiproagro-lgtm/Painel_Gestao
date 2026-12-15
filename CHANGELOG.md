@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.0 · não publicada
+
+- Os **espaços aparecem direto no menu lateral**, numa seção **ESPAÇOS** logo abaixo de Gestão de Metas, no lugar do item "Espaços". Cada espaço mostra a letra e a cor, a setinha abre e fecha as pastas, listas e documentos (com uma linha guia à esquerda), e o item aberto fica destacado.
+- O **+** ao lado de "Espaços" cria um espaço (gestores e administradores). Ao passar o mouse num item aparecem o **⋯** (editar) e, em espaços e pastas, o **+** (criar pasta, lista ou documento ali). Clicar em "Espaços" abre a visão de todos os espaços.
+- O menu ganhou o título **Início** acima do Dashboard, como na referência.
+- No computador a árvore que ficava dentro da página sai (fica só no menu) e o conteúdo usa a largura toda. No celular a página continua com a árvore, e o menu ☰ também mostra os espaços.
+- Só muda o navegador. Sem mudança no servidor ou no banco. Voltar para a 1.28.0 é seguro.
+
 ## 1.28.0 · não publicada
 
 - Nova aba **🧩 Espaços** no menu, logo abaixo de Planos de Ação, inspirada nos espaços do ClickUp. A hierarquia é **Espaço** (uma área ou equipe, como TI ou Fábrica) › **Pasta** (agrupa) › **Lista** (ações) e **Documentos** em qualquer nível (no espaço, numa pasta ou numa lista).
