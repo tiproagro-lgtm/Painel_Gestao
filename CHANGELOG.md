@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.30.0 · não publicada
+
+Layout dos Espaços no modelo do ClickUp, com base nos prints de referência.
+
+- **+ Criar** abre um menu com Lista, Pasta e Documento. As janelas **Criar espaço**, **Criar lista** e **Criar pasta** seguem o ClickUp: ícone e nome (clique no ícone para trocar a cor), descrição opcional, localização, **Tornar privado** com chave e **Compartilhar apenas com** (fotos das pessoas e a lista para escolher).
+- **Criar espaço em 2 passos**: depois de Continuar vem **Defina seu fluxo de trabalho**, com os modelos Iniciante, Equipes de marketing, Gestão de projetos e Suporte e chamados. Cada modelo já traz as visualizações, os status, os recursos e as primeiras listas, e tudo pode ser trocado: **Visualizações padrão** (Lista obrigatória, Quadro opcional), **Status das ações** e **Habilitar recursos** (Prioridade, Progresso, Checklist/subações/anexos e Etiqueta de projeto, como os ClickApps). Num espaço que já existe, o ⚙️ tem o botão **Fluxo de trabalho**.
+- **Permissão padrão** do espaço: Edição total, Editar (padrão, igual a antes) ou Apenas exibição.
+- **Status personalizados** (janela **Editar status**, como o "Editar status de List" do ClickUp): a lista **herda** da pasta ou do espaço, ou usa **status personalizados**, divididos em **Ativos** e **Fechados**. Dá para escolher um modelo, renomear, trocar a cor, reordenar (arrastando ou pelas setas), criar e remover. O primeiro ativo equivale a "Não iniciada", os demais ativos a "Em andamento" e os fechados a "Concluída", então Planos de Ação, Dashboard e relatórios continuam funcionando. O botão **◎ Status** fica na lista, na pasta e no espaço.
+- **Lista agrupada por status**, com o selo colorido de cada grupo, contagem, Concluída/Cancelada recolhidas e **+ Adicionar ação** em cada grupo. Clicar no ícone ou no selo de status de uma ação abre o menu para mudar o status ali mesmo.
+- **Menu do cabeçalho das colunas**: Classificar (dentro dos grupos), Ordenar coluna inteira, Agrupar por esta coluna (status, responsável, data de vencimento ou prioridade), Sem grupos, Mover para o início ou o final, **Calcular** (contar, mais cedo/mais tarde, atrasadas, média/mínimo/máximo do progresso etc., numa linha no fim de cada grupo) e Ocultar coluna. O **⊕** no canto mostra as colunas ocultas e restaura o padrão. Essa arrumação fica guardada no navegador de cada pessoa, para cada lista.
+- **Ação > Subação**: a setinha ao lado da ação abre o checklist e as subações como linhas dentro da lista, com responsável e prazo, e dá para marcar sem abrir a ação.
+- **Quadro** com os status da lista (arrastar o cartão muda o status).
+- **Visão geral** do espaço e da pasta com os cartões **Recentes**, **Documentos**, **Favoritos**, **Pastas** (ou Resumo, na pasta) e **Listas**, com estados vazios e botões Adicionar. Os cartões se reorganizam arrastando pela alça ⠿ (a ordem fica no navegador de cada pessoa). **Favoritos** guardam endereços da web ou itens do espaço para a equipe.
+- Trilha "Espaço / Pasta / Lista" no topo, abas Lista e Quadro, e a janela da ação com uma grade de propriedades (status, responsável, prazo, prioridade, progresso e origem).
+- No menu lateral, **Todos os espaços** e **+ Novo espaço**.
+- Corrigido: depois de abrir uma janela dos Espaços, as outras janelas do painel ficavam com a largura estreita.
+- Banco: sem tabela nova. Os espaços, pastas e listas ganham chaves opcionais no JSON da tabela `espacos` (`permissao`, `status`, `visoes`, `recursos`, `favoritos`) e a ação ganha o campo opcional `etapa` (status personalizado). A 1.29.0 recusa salvar uma ação com `etapa`; por isso o deploy faz um `pg_dump` antes e voltar exige restaurar o dump.
+
 ## 1.29.0 · não publicada
 
 - Os **espaços aparecem direto no menu lateral**, numa seção **ESPAÇOS** logo abaixo de Gestão de Metas, no lugar do item "Espaços". Cada espaço mostra a letra e a cor, a setinha abre e fecha as pastas, listas e documentos (com uma linha guia à esquerda), e o item aberto fica destacado.

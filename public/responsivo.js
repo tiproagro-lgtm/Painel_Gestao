@@ -194,7 +194,7 @@ const colunasSecundarias=new Set(['origem','prioridade','tipo','projeto','organi
 function adaptarTabelas(root,escopo){
   root.querySelectorAll('table').forEach((table,i)=>{
     const cab=table.tHead?.rows[0],body=table.tBodies[0];
-    if(!cab||!body)return;
+    if(!cab||!body||table.hasAttribute('data-livre'))return;
     let moldura=table.parentElement;
     if(!moldura.classList.contains('tbl')){
       moldura=document.createElement('div');

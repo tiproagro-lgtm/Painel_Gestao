@@ -109,7 +109,9 @@ const schemas = {
     checklist: optional(list(checkItem)),
     campos: optional(fields),
     // 1.28.0: lista de um espaço onde a ação aparece (a lista fica na tabela espacos).
-    listaId: optional(id)
+    listaId: optional(id),
+    // 1.30.0: status personalizado da lista (id do status configurado no espaço, na pasta ou na lista).
+    etapa: optional(id)
   }),
   metas: shape({
     id, nome: required, descricao: text, unidade: text, polaridade: oneOf('maior', 'menor', 'igual'),

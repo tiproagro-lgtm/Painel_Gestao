@@ -53,8 +53,63 @@ export const veEspaco = (user, espaco) => admin(user) || espaco.autor === user.i
 // Gerencia o espaço (renomear, cor, quem participa, excluir): quem criou ou administrador.
 const geriEspaco = (user, espaco) => admin(user) || espaco.autor === user.id;
 // Renomeia, move ou exclui pasta, lista ou documento: quem criou, o dono do espaço ou administrador.
-const geriItem = (user, espaco, item) => geriEspaco(user, espaco) || item.autor === user.id;
+// 1.30.0: permissão padrão do espaço para quem não é dono nem administrador (modelo do ClickUp).
+// total: cria, edita, move e exclui qualquer item; editar: cria e edita, e só move/exclui o que criou; ver: só lê.
+export const permissoes = ['total', 'editar', 'ver'];
+const permissao = (espaco) => (permissoes.includes(espaco.permissao) ? espaco.permissao : 'editar');
 const escreve = (user) => user.perfil !== 'Leitor';
+// Cria itens e edita o texto dos documentos dentro do espaço.
+const escreveEm = (user, espaco) => escreve(user) && (geriEspaco(user, espaco) || permissao(espaco) !== 'ver');
+const geriItem = (user, espaco, item) => geriEspaco(user, espaco) ||
+  (escreveEm(user, espaco) && (permissao(espaco) === 'total' || item.autor === user.id));
+
+// 1.30.0: status personalizados (como o "Editar status" do ClickUp). Sem `status`, o item herda da pasta ou do
+// espaço; sem nenhum, valem os status do painel. Ativos: o primeiro equivale a "Não iniciada", os demais a
+// "Em andamento". Fechados equivalem a "Concluída". A ação guarda o id em `etapa`.
+export const coresStatus = ['gray', 'blue', 'purple', 'teal', 'green', 'amber', 'orange', 'red', 'pink'];
+const idStatus = /^[a-z][a-z0-9-]{0,20}$/;
+function limparStatus(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  if (!record(valor) || !Array.isArray(valor.ativos) || !Array.isArray(valor.fechados)) reject('Status inválidos.');
+  if (valor.ativos.length < 1 || valor.ativos.length > 12) reject('Use de 1 a 12 status ativos.');
+  if (valor.fechados.length < 1 || valor.fechados.length > 6) reject('Use de 1 a 6 status fechados.');
+  const ids = new Set();
+  const nomes = new Set();
+  const um = (s) => {
+    if (!record(s) || typeof s.id !== 'string' || !idStatus.test(s.id) || ids.has(s.id)) reject('Status inválidos.');
+    const nome = texto(s.nome, 40, 'Nome do status', true);
+    if (nomes.has(nome.toLowerCase())) reject(`O status "${nome}" aparece duas vezes.`);
+    ids.add(s.id); nomes.add(nome.toLowerCase());
+    return { id: s.id, nome, cor: coresStatus.includes(s.cor) ? s.cor : 'gray' };
+  };
+  return { ativos: valor.ativos.map(um), fechados: valor.fechados.map(um) };
+}
+
+// 1.30.0: visualizações e recursos do espaço (como os ClickApps), e favoritos do espaço ou da pasta.
+export const visoesEspaco = ['lista', 'quadro'];
+export const recursosEspaco = ['prioridade', 'progresso', 'indicadores', 'projeto'];
+const limiteFavoritos = 30;
+function limparVisoes(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  if (!Array.isArray(valor) || !valor.every((v) => visoesEspaco.includes(v))) reject('Visualizações inválidas.');
+  return visoesEspaco.filter((v) => v === 'lista' || valor.includes(v));
+}
+function limparRecursos(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  if (!record(valor)) reject('Recursos inválidos.');
+  return Object.fromEntries(recursosEspaco.map((k) => [k, valor[k] !== false]));
+}
+function limparFavoritos(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  if (!Array.isArray(valor) || valor.length > limiteFavoritos) reject(`Use até ${limiteFavoritos} favoritos.`);
+  return valor.map((f) => {
+    if (!record(f)) reject('Favorito inválido.');
+    const nome = texto(f.nome, 120, 'Nome do favorito', true);
+    const url = texto(f.url, 2000, 'Endereço do favorito', true);
+    if (!/^https?:\/\/[^\s]+$/i.test(url) && !/^#es[a-f0-9]{20}$/.test(url)) reject('Use um endereço que comece com http:// ou https://.');
+    return { nome, url };
+  });
+}
 
 function linha(row) {
   return { id: row.id, tipo: row.tipo, espacoId: row.espaco, pai: row.pai, ...JSON.parse(row.dados),
@@ -80,7 +135,7 @@ export function espacos(db) {
       const espaco = visiveis.get(row.espacoId);
       const extra = row.tipo === 'espaco' ? { membros: row.membros.filter((key) => pessoas.has(key)) } : {};
       return { ...row, ...extra, gerir: row.tipo === 'espaco' ? geriEspaco(user, row) : geriItem(user, espaco, row),
-        criar: escreve(user) };
+        criar: escreveEm(user, espaco) };
     });
   }
 
@@ -96,7 +151,8 @@ export function espacos(db) {
       if (!unicos.every((key) => pessoas.has(key))) reject('Uma das pessoas escolhidas não existe mais. Atualize a página.');
       const privado = entrada.privado === true;
       return { nome, descricao: texto(entrada.descricao, 1000, 'Descrição'),
-        cor: coresEspaco.includes(entrada.cor) ? entrada.cor : coresEspaco[0], privado, membros: privado ? unicos : [] };
+        cor: coresEspaco.includes(entrada.cor) ? entrada.cor : coresEspaco[0], privado, membros: privado ? unicos : [],
+        permissao: permissoes.includes(entrada.permissao) ? entrada.permissao : 'editar' };
     }
     if (tipo === 'doc') return { nome };
     return { nome, descricao: texto(entrada.descricao, 1000, 'Descrição') };
@@ -115,6 +171,16 @@ export function espacos(db) {
     if (entrada.id === undefined) {
       const tipo = tiposEspaco.includes(entrada.tipo) ? entrada.tipo : reject('Tipo de item inválido.');
       const dados = limpar(tipo, entrada, state);
+      const status = tipo === 'doc' ? undefined : limparStatus(entrada.status);
+      if (status) dados.status = status;
+      if (tipo === 'espaco') {
+        const visoes = limparVisoes(entrada.visoes);
+        const recursos = limparRecursos(entrada.recursos);
+        if (visoes) dados.visoes = visoes;
+        if (recursos) dados.recursos = recursos;
+      }
+      const favoritos = tipo === 'espaco' || tipo === 'pasta' ? limparFavoritos(entrada.favoritos) : undefined;
+      if (favoritos) dados.favoritos = favoritos;
       if (!escreve(user)) deny();
       const id = 'es' + randomBytes(10).toString('hex');
       const total = Number((await db.get('SELECT count(*) AS n FROM espacos'))?.n || 0);
@@ -128,6 +194,7 @@ export function espacos(db) {
       } else {
         const espaco = await item(entrada.espacoId);
         if (espaco.tipo !== 'espaco' || !veEspaco(user, espaco)) naoExiste();
+        if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
         espacoId = espaco.id;
         pai = typeof entrada.pai === 'string' && entrada.pai ? entrada.pai : espaco.id;
         await conferirPai(tipo, espacoId, pai);
@@ -152,6 +219,15 @@ export function espacos(db) {
       pai = entrada.pai;
     }
     if (atual.tipo === 'doc') dados.resumo = atual.resumo || '';
+    else {
+      // Sem a chave, mantém os status como estão; null volta a herdar.
+      const status = entrada.status === undefined ? atual.status : limparStatus(entrada.status);
+      if (status) dados.status = status;
+    }
+    // Sem a chave, mantém como está.
+    const manter = (chave, limpa) => { const v = entrada[chave] === undefined ? atual[chave] : limpa(entrada[chave]); if (v) dados[chave] = v; };
+    if (atual.tipo === 'espaco') { manter('visoes', limparVisoes); manter('recursos', limparRecursos); }
+    if (atual.tipo === 'espaco' || atual.tipo === 'pasta') manter('favoritos', limparFavoritos);
     await db.run('UPDATE espacos SET dados = ?, pai = ?, atualizado = ? WHERE id = ?', JSON.stringify(dados), pai, agora, atual.id);
     return { id: atual.id, tipo: atual.tipo, nome: dados.nome, novo: false, antes: atual };
   }
@@ -174,6 +250,20 @@ export function espacos(db) {
     return { item: atual, listas, total: remover.size };
   }
 
+  // Favoritos do espaço ou da pasta: quem pode criar itens no espaço edita.
+  async function salvarFavoritos(user, id, favoritos) {
+    const atual = await item(id);
+    if (atual.tipo !== 'espaco' && atual.tipo !== 'pasta') naoExiste();
+    const espaco = atual.tipo === 'espaco' ? atual : await item(atual.espacoId);
+    if (!veEspaco(user, espaco)) naoExiste();
+    if (!escreveEm(user, espaco)) deny('Neste espaço você tem permissão só para ver.');
+    const { id: _i, tipo: _t, espacoId: _e, pai: _p, autor: _a, editadoPor: _ed, criado: _c, atualizado: _u, ...dados } = atual;
+    const lista = limparFavoritos(favoritos) || [];
+    if (lista.length) dados.favoritos = lista; else delete dados.favoritos;
+    await db.run('UPDATE espacos SET dados = ? WHERE id = ?', JSON.stringify(dados), atual.id);
+    return { id: atual.id, nome: atual.nome, total: lista.length };
+  }
+
   async function lerDocumento(user, id) {
     const atual = await item(id);
     if (atual.tipo !== 'doc') naoExiste();
@@ -189,7 +279,7 @@ export function espacos(db) {
     if (atual.tipo !== 'doc') naoExiste();
     const espaco = await item(atual.espacoId);
     if (!veEspaco(user, espaco)) naoExiste();
-    if (!escreve(user)) deny('O perfil Leitor só lê os documentos.');
+    if (!escreveEm(user, espaco)) deny(escreve(user) ? 'Neste espaço você tem permissão só para ver.' : 'O perfil Leitor só lê os documentos.');
     if (typeof conteudo !== 'string' || conteudo.length > limiteDocumento) {
       reject(`O documento passou do limite de ${Math.round(limiteDocumento / 1000)} mil caracteres.`);
     }
@@ -232,5 +322,5 @@ export function espacos(db) {
     return ids;
   }
 
-  return { listar, salvar, excluir, lerDocumento, salvarDocumento, removerUsuario, exemplo };
+  return { listar, salvar, excluir, salvarFavoritos, lerDocumento, salvarDocumento, removerUsuario, exemplo };
 }

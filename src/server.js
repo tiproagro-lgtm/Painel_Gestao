@@ -793,6 +793,15 @@ async function atender(req, res) {
         return { listas: r.listas, espacos: await espacos.listar(current.state, current.user) };
       }));
     }
+    if (route === 'POST /api/espacos/favoritos') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        const r = await espacos.salvarFavoritos(current.user, body.id, body.favoritos);
+        await audit.registrar(current.user, { categoria: 'espacos', acao: 'Alterou favoritos', alvo: r.nome, alvoTipo: 'espaco', alvoId: r.id,
+          detalhe: `${r.total} favorito(s)` });
+        return { id: r.id, espacos: await espacos.listar(current.state, current.user) };
+      }));
+    }
     if (route === 'POST /api/espacos/documento' || route === 'POST /api/espacos/documento/salvar') {
       return json(res, 200, await transaction(async () => {
         const current = await session(req);

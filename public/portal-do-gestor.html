@@ -1352,7 +1352,7 @@ function abrirAcao(id,preset){
   if(t==='ck'&&!nova)body=checklistAcao(a,ed);
   if(t==='hist'&&!nova)body=timeline(a.historico);
   abrirModal(nova?'Nova ação (5W2H)':`${esc(a.oque)}`,
-   `${nova?'':`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px">${badge(s)} ${badge(a.prioridade)} <span class="small">${origemLink(a)}</span>${!ed?'<span class="small muted">· somente leitura</span>':''}</div>`}
+   `${nova?'':propsAcao(a,s,ed)}
     ${T.length?`<div class="tabs">${T.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="state.modalTab='${k}';abrirAcao('${a.id}')">${l}</button>`).join('')}</div>`:''}${body}`,
    (t==='w'||nova)&&ed?`${!nova&&isMgr()?`<button class="btn danger" style="margin-right:auto" onclick="excluirAcao('${a.id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarAcao('${a.id}')">${nova?'Criar ação':'Salvar'}</button>`:`<button class="btn" onclick="fecharModal()">Fechar</button>`);
 }
@@ -1363,6 +1363,13 @@ function optListasEspaco(a,dis){
   if(!ls.length&&conhecida)return '';
   const grupos=esEspacos().map(e=>[e,ls.filter(l=>l.espacoId===e.id).sort((x,y)=>esNomeLista(x.id).localeCompare(esNomeLista(y.id),'pt-BR'))]).filter(([,l])=>l.length);
   return `<label class="f">Lista (Espaços)<select name="listaId" ${dis}><option value="">— Nenhuma —</option>${conhecida?'':`<option value="${esc(a.listaId)}" selected>Lista de um espaço que você não vê</option>`}${grupos.map(([e,l])=>`<optgroup label="${esc(e.nome)}">${l.map(x=>`<option value="${x.id}" ${x.id===a.listaId?'selected':''}>${esc(esCaminho(x).slice(1).map(c=>c.nome).join(' › '))}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+}
+// 1.30.0: propriedades da ação no topo da janela, em duas colunas (modelo do ClickUp).
+function propsAcao(a,s,ed){
+  const ck=CK(a),prazo=s==='Atrasada'?`<span class="pill-late">${br(a.quando)} · ${-daysTo(a.quando)} dia(s) de atraso</span>`:aberta(a)?`${br(a.quando)} <span class="small muted">· faltam ${daysTo(a.quando)} dia(s)</span>`:br(a.quando);
+  const flag=`<span class="es-flag c-${{'Crítica':'red','Alta':'amber','Média':'blue','Baixa':'gray'}[a.prioridade]||'gray'}"><span aria-hidden="true">⚑</span>${esc(a.prioridade)}</span>`;
+  const p=(ic,l,v)=>`<div class="ac-prop"><span class="ac-prop-l"><span aria-hidden="true">${ic}</span>${l}</span><span class="ac-prop-v">${v}</span></div>`;
+  return `<div class="ac-props">${p('◎','Status',typeof esPropStatus==='function'?esPropStatus(a,s):badge(s))}${p('👤','Responsável',pessoa(a.quem))}${p('📅','Prazo',prazo)}${p('⚑','Prioridade',flag)}${p('▰','Progresso',`<span class="ac-prog">${bar(a.pct,s==='Atrasada'?HEX.red:'')}<b class="small">${a.pct}%</b></span>${ck.length?` <span class="small muted">☑ ${ckFeitas(a)}/${ck.length}</span>`:''}`)}${p('↗','Origem',`<span class="small">${origemLink(a)}</span>`)}</div>${!ed?'<div class="small muted" style="margin:-6px 0 10px">Somente leitura</div>':''}`;
 }
 function trocarOrigem(v){document.getElementById('oP').style.display=v==='Avulsa'?'none':'';document.getElementById('oR').style.display=v==='Reunião'?'':'none';document.getElementById('oP').firstChild.textContent='Projeto '+(v==='Projeto'?'*':'(opcional)')}
 async function salvarAcao(id){const fm=document.getElementById('fa');const fd=new FormData(fm);const o=Object.fromEntries(fd);o.pct=+o.pct;
@@ -2164,7 +2171,7 @@ function vUsuarios(){
     ${[['Ver dashboard, projetos e reuniões','✔','✔','só com vínculo','✔'],['Criar e editar projetos e reuniões','✔','✔','—','—'],['Criar ações','✔','✔','✔','—'],['Editar qualquer ação','✔','✔','só as suas','—'],['Cadastrar equipe e gestores','✔','✔','—','—'],['Gerenciar usuários, senhas e bloqueios','✔','—','—','—']].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td style="text-align:center" class="${c==='✔'?'perm-sim':c==='—'?'perm-nao':'perm-parcial'}">${c==='—'?'<span aria-label="Não">—</span>':c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
    <div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">Registro de acessos</h3><a class="small" onclick="go('monitoramento')">ver monitoramento completo</a></div>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
 /* ===================== Modal e diversos ===================== */
-function abrirModal(t,b,f){document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
+function abrirModal(t,b,f){document.getElementById('modal').className='modal';document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
 function fecharModal(){state.subForm=null;state.colTipo=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal()});
 document.addEventListener('focusout',retomarSync);
