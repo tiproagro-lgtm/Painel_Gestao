@@ -43,7 +43,7 @@ function esAbrir(id){
   const x=ES(id);
   state.esSel=x?x.id:null;state.esFiltro='abertas';state.esBusca='';state.esQa=null;
   if(x){const s=esAbertos();esCaminho(x).slice(0,-1).forEach(p=>s.add(p.id));if(x.tipo!=='doc'&&x.tipo!=='lista')s.add(x.id);esGuardarAbertos()}
-  if(state.view!=='espacos'){go('espacos');}else{render();window.scrollTo(0,0)}
+  if(state.view!=='espacos'){go('espacos');}else{alternarMenu(false,false);render();window.scrollTo(0,0)}
   if(x?.tipo==='doc')esCarregarDoc(x.id);
 }
 function esPodeSair(){
@@ -165,6 +165,25 @@ function esArvore(){
     <div class="es-no t-todos${!state.esSel?' sel':''}" style="--n:0"><span class="es-seta vazia"></span><button type="button" class="es-nome" onclick="esAbrir(null)"><span class="es-av todos" aria-hidden="true">▦</span><span class="es-txt">Todos os espaços</span></button></div>
     ${lista.map(e=>esNo(e,0)).join('')||`<div class="small muted" style="padding:10px 12px">${esPodeCriarEspaco()?'Nenhum espaço ainda. Clique em + para criar o primeiro.':'Nenhum espaço disponível para você ainda.'}</div>`}
   </nav>`;
+}
+
+/* ----- Árvore no menu lateral (1.29.0): seção "Espaços" logo abaixo de Gestão de Metas ----- */
+function esNoLateral(x){
+  const filhos=x.tipo==='doc'?[]:esFilhos(x.id).sort(esOrdem);
+  const aberto=esAbertos().has(x.id),sel=state.view==='espacos'&&state.esSel===x.id;
+  const cnt=x.tipo==='lista'?esAcoesLista(x.id).filter(aberta).length:0;
+  const criar=esPodeEscrever()&&(x.tipo==='espaco'||x.tipo==='pasta');
+  const ic=x.tipo==='espaco'?esAvatar(x):x.tipo==='pasta'?`<span class="es-lat-ic" aria-hidden="true">${aberto&&filhos.length?'📂':'📁'}</span>`:x.tipo==='lista'?`<span class="es-ponto" style="--c:${esc(ES(x.espacoId)?.cor||'')}" aria-hidden="true"></span>`:'<span class="es-lat-ic" aria-hidden="true">📄</span>';
+  return `<div class="es-lat-no t-${x.tipo}${sel?' on':''}">
+    ${filhos.length?`<button type="button" class="es-lat-seta${aberto?' aberta':''}" aria-label="${aberto?'Recolher':'Expandir'} ${esc(x.nome)}" aria-expanded="${aberto}" onclick="esAlternar('${x.id}',event)">▸</button>`:'<span class="es-lat-seta vazia"></span>'}
+    <button type="button" class="es-lat-nome" onclick="esAbrir('${x.id}')" ${sel?'aria-current="page"':''} title="${esc(x.nome)}">${ic}<span class="es-txt">${esc(x.nome)}</span>${x.tipo==='espaco'&&x.privado?'<span class="es-cad" aria-label="privado">🔒</span>':''}${cnt?`<span class="es-lat-cnt" title="Ações em aberto">${cnt}</span>`:''}</button>
+    <span class="es-lat-bts">${x.gerir||x.tipo!=='espaco'?`<button type="button" title="${x.gerir?'Editar':'Detalhes'}" aria-label="${x.gerir?'Editar':'Detalhes de'} ${esc(x.nome)}" onclick="event.stopPropagation();esEditar('${x.id}')">⋯</button>`:''}${criar?`<button type="button" title="Criar aqui" aria-label="Criar em ${esc(x.nome)}" onclick="esMenuCriar('${x.id}',event)">+</button>`:''}</span>
+  </div>${filhos.length&&aberto?`<div class="es-lat-filhos">${filhos.map(esNoLateral).join('')}</div>`:''}`;
+}
+function esMenuLateral(){
+  const lista=esEspacos(),todos=state.view==='espacos'&&!state.esSel;
+  return `<div class="sep es-lat-sep"><button type="button" class="es-lat-titulo${todos?' on':''}" onclick="esAbrir(null)" title="Ver todos os espaços" ${todos?'aria-current="page"':''}>Espaços</button>${esPodeCriarEspaco()?`<button type="button" class="es-lat-mais" title="Novo espaço" aria-label="Novo espaço" onclick="esNovo('espaco')">+</button>`:''}</div>
+    <div class="es-lat" role="group" aria-label="Espaços">${lista.map(esNoLateral).join('')||`<button type="button" class="es-lat-vazio" onclick="esAbrir(null)">${esPodeCriarEspaco()?'+ Criar o primeiro espaço':'Nenhum espaço ainda'}</button>`}</div>`;
 }
 
 /* ----- Conteúdo ----- */

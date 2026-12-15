@@ -121,3 +121,39 @@
   .es-qa #esQaO{flex-basis:100%}
   .es-qa select{flex:1 1 auto}
 }
+
+/* 1.29.0: árvore dos espaços no menu lateral (seção "Espaços", abaixo de Gestão de Metas) */
+.side .es-lat-sep{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-right:4px}
+.es-lat-titulo{border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:0;cursor:pointer}
+.es-lat-titulo:hover,.es-lat-titulo.on{color:#fff}
+.es-lat-mais{width:24px;height:24px;border-radius:6px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.es-lat-mais:hover{background:rgba(255,255,255,.26)}
+.es-lat{display:flex;flex-direction:column;gap:1px}
+.es-lat-no{display:flex;align-items:center;border-radius:8px;min-height:34px;position:relative}
+.es-lat-no:hover{background:rgba(255,255,255,.08)}
+.es-lat-no.on{background:rgba(255,255,255,.16)}
+.es-lat-no.on .es-lat-nome{color:#fff;font-weight:600}
+.es-lat-seta{width:16px;height:26px;flex:none;border:0;background:none;color:var(--side-muted);cursor:pointer;font-size:9px;padding:0;transition:transform .12s}
+.es-lat-seta.aberta{transform:rotate(90deg)}
+.es-lat-seta.vazia{display:inline-block}
+.es-lat-nome{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border:0;background:none;color:var(--side-ink);font:inherit;text-align:left;padding:6px 4px;cursor:pointer}
+.es-lat-no.t-espaco .es-lat-nome{font-weight:500}
+.es-lat-no:not(.t-espaco) .es-lat-nome{font-size:13px}
+.es-lat .es-av{width:22px;height:22px;border-radius:6px;font-size:11px}
+.es-lat .es-ponto{margin:0 6px 0 5px;width:8px;height:8px}
+.es-lat-ic{width:18px;text-align:center;font-size:13px;flex:none;opacity:.9}
+.es-lat-cnt{font-size:11px;color:var(--side-muted);margin-left:auto}
+.es-lat-bts{display:none;gap:1px;position:absolute;right:2px;top:50%;transform:translateY(-50%);background:var(--side-end);border-radius:6px;padding:1px}
+.es-lat-no:hover .es-lat-bts,.es-lat-no:focus-within .es-lat-bts{display:flex}
+.es-lat-bts button{width:22px;height:22px;border:0;border-radius:5px;background:none;color:var(--side-ink);cursor:pointer;font-size:14px;line-height:1}
+.es-lat-bts button:hover{background:rgba(255,255,255,.16)}
+.es-lat-filhos{margin-left:20px;padding-left:6px;border-left:1px solid rgba(255,255,255,.16)}
+.es-lat-vazio{border:1px dashed rgba(255,255,255,.25);background:none;color:var(--side-muted);font:inherit;font-size:13px;border-radius:8px;padding:8px 10px;cursor:pointer;text-align:left}
+@media (min-width:768px){
+  /* No computador a árvore fica no menu lateral; a página mostra só o conteúdo. */
+  .side{overflow-y:auto}
+  .side>*{flex-shrink:0}
+  .es-wrap{grid-template-columns:minmax(0,1fr)}
+  .es-wrap>.es-arvore{display:none}
+}
+@media (hover:none){.es-lat-bts{display:flex;position:static;transform:none;background:none}}
