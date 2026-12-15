@@ -16,7 +16,7 @@ export const auditoriaSql = `
   CREATE INDEX IF NOT EXISTS auditoria_uid ON auditoria (uid, quando DESC);
 `;
 
-export const categorias = ['acesso', 'usuarios', 'projetos', 'reunioes', 'acoes', 'metas', 'estrutura', 'avisos', 'arquivos'];
+export const categorias = ['acesso', 'usuarios', 'projetos', 'reunioes', 'acoes', 'metas', 'estrutura', 'avisos', 'espacos', 'arquivos'];
 const diasGuardados = 400;
 const limiteLinhas = 300_000;
 const porPagina = 30;
@@ -60,7 +60,7 @@ const colecoes = {
     oque: 'O quê', porque: 'Por quê', onde: 'Onde', quando: 'Prazo', quem: 'Responsável', como: 'Como', quanto: 'Quanto',
     origem: 'Origem', projetoId: 'Projeto', reuniaoId: 'Reunião', status: 'Status', prioridade: 'Prioridade', pct: 'Progresso',
     comentarios: 'Comentários', evidencias: 'Evidências', reprogramacoes: 'Reprogramações', metaId: 'Indicador',
-    metaMes: 'Mês do indicador', checklist: 'Checklist', campos: 'Colunas personalizadas' } },
+    metaMes: 'Mês do indicador', checklist: 'Checklist', campos: 'Colunas personalizadas', listaId: 'Lista do espaço' } },
   metas: { categoria: 'metas', tipo: 'meta', nome: (row) => row.nome, campos: {
     nome: 'Nome', descricao: 'Descrição', unidade: 'Unidade', polaridade: 'Polaridade', metaPadrao: 'Meta padrão',
     tolerancia: 'Tolerância', area: 'Área', responsavel: 'Responsável', projetoId: 'Projeto', ativo: 'Situação',

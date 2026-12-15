@@ -52,6 +52,23 @@ Abra [o Painel de Gestão](http://127.0.0.1:3000). Na primeira execução, o ter
 
 Para testar com os exemplos do HTML original, execute `npm.cmd run demo`. O painel mostra as contas de exemplo na tela de entrada e usa o schema `demo`, separado dos dados reais.
 
+## Ambiente de testes
+
+Para testar uma versão nova antes da produção, rode uma segunda cópia do painel com **outro banco** e **outro endereço**, e configure no `.env` dessa cópia:
+
+```dotenv
+AMBIENTE=teste
+PUBLIC_ORIGIN=https://teste-gestao.seudominio.com.br
+DATABASE_URL=postgres://painel_teste:senha@127.0.0.1:5432/painel_teste
+SMTP_HOST=
+SMTP_FROM=
+CALENDAR_RSVP=0
+```
+
+- `AMBIENTE` coloca uma faixa laranja no topo de todas as telas (e `[TESTE]` no título da aba), para ninguém confundir com a produção. Sem essa variável, nada muda.
+- Deixe o SMTP vazio: o banco de testes costuma ser uma cópia da produção, com e-mails reais e convites na fila. Sem SMTP, nenhum e-mail sai do ambiente de testes e a caixa de entrada não é lida (as respostas de calendário continuam indo só para a produção).
+- O banco de testes pode ser recriado a qualquer momento a partir de um `pg_dump` da produção. O que se faz no teste nunca volta para a produção.
+
 ## Operação
 
 - `PORT` define a porta (padrão `3000`). `DATABASE_URL` indica o PostgreSQL.

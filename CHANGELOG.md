@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.28.0 · não publicada
+
+- Nova aba **🧩 Espaços** no menu, logo abaixo de Planos de Ação, inspirada nos espaços do ClickUp. A hierarquia é **Espaço** (uma área ou equipe, como TI ou Fábrica) › **Pasta** (agrupa) › **Lista** (ações) e **Documentos** em qualquer nível (no espaço, numa pasta ou numa lista).
+- À esquerda fica a árvore dos espaços, com a letra e a cor de cada espaço, pastas, listas (com o número de ações em aberto) e documentos. Cada item tem **⋯** (editar ou ver detalhes) e os espaços e pastas têm **+** para criar pasta, lista ou documento ali dentro. A árvore lembra o que ficou aberto ou fechado.
+- **Todos os espaços** mostra um cartão por espaço com pastas, listas, documentos, ações em aberto, atrasadas e progresso. A página do espaço mostra os indicadores, as pastas, as listas e os documentos; a da pasta, suas listas e documentos.
+- **Lista**: as ações são as mesmas ações do painel (5W2H, checklist, subações, prazo, comentários, evidências e histórico), então também aparecem em Planos de Ação, Minhas ações e nas notificações. Há a linha **+ Adicionar ação** (título, responsável e prazo, tecle Enter), o botão **+ Nova ação** (formulário completo), busca, filtro de status (começa em Em aberto) e os modos **☰ Lista** e **▦ Quadro** (arrastar o cartão muda o status).
+- O formulário da ação ganhou o campo **Lista (Espaços)**, para colocar, trocar ou tirar a ação de uma lista. Uma ação de projeto ou reunião também pode ficar numa lista. Em Planos de Ação, a origem mostra a lista com link.
+- **Documentos**: editor de texto com negrito, itálico, sublinhado, riscado, título, subtítulo, listas, **lista de tarefas** (clique na caixinha para marcar), citação, linha e link. Botão **Salvar** (ou Ctrl+S); o rodapé mostra quem editou por último e quando. Se outra pessoa salvou o mesmo documento enquanto você editava, o painel avisa e não sobrescreve. O painel pergunta antes de sair de um documento com alterações não salvas.
+- **Quem vê e quem altera**: espaço **público** (todos do painel) ou **privado** (só as pessoas escolhidas, quem criou e os administradores). Gestores e administradores criam espaços. Quem criou o espaço (ou um administrador) muda nome, cor, descrição e pessoas, ou exclui. Qualquer pessoa que vê o espaço, menos o perfil Leitor, cria pastas, listas e documentos e edita o texto dos documentos. Renomear, mover ou excluir uma pasta, lista ou documento: quem criou, o dono do espaço ou um administrador. O Leitor só lê. O Membro vê nas listas as ações com que tem vínculo (as mesmas regras de Planos de Ação).
+- Excluir um espaço ou pasta exclui o que está dentro. As ações das listas excluídas **não são apagadas**: continuam em Planos de Ação. O painel avisa antes.
+- Criar, editar e excluir espaços, pastas, listas e documentos fica registrado no **Monitoramento** (tipo "Espaços").
+- Funciona no celular (a árvore vira a primeira tela e cada item abre em tela cheia com o botão ‹ para voltar) e nos temas claro e escuro. O modo demonstração vem com espaços de exemplo.
+- Banco: tabela nova `espacos` (criada sozinha na inicialização) e o campo opcional `listaId` na ação, dentro do JSON. A 1.27.0 recusa salvar uma ação que esteja numa lista; por isso o deploy faz um `pg_dump` antes.
+
+## 1.27.0 · não publicada
+
+- **Ambiente de testes**: a variável `AMBIENTE` (por exemplo `AMBIENTE=teste`) marca o painel com uma faixa laranja no topo de todas as telas, inclusive a de entrada, com o texto "TESTE · ambiente de testes, não é a produção" (no celular, só "TESTE"). O título da aba do navegador ganha `[TESTE]` na frente. Sem a variável, a produção fica exatamente como antes.
+- O README explica como montar a cópia de testes: outro banco (cópia da produção), outro endereço e SMTP vazio para nenhum e-mail sair do teste.
+- Sem mudança no banco.
+
 ## 1.26.0 · não publicada
 
 - Na tela de um projeto, a aba **Ações** ganhou **colunas personalizadas**. No fim do cabeçalho da tabela há um botão **+** (Adicionar coluna). A pessoa dá um nome e escolhe o tipo: **Texto**, **Número**, **Data**, **Lista de opções** (com as opções, uma por linha) ou **Sim / Não**.

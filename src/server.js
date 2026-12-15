@@ -6,11 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { databaseSchema, openDatabase } from './db.js';
-import { demoAvisos, demoDepartments, demoState } from './demo.js';
+import { demoAvisos, demoDepartments, demoEspacos, demoState } from './demo.js';
 import { demoGoals } from './demo-goals.js';
 import { accessMail } from './access-mail.js';
 import { auditoria, contexto, diferencas, origem } from './auditoria.js';
 import { quadroDeAvisos } from './avisos.js';
+import { espacos as espacosDb, rotuloTipo as rotuloEspaco } from './espacos.js';
 import { captcha } from './captcha.js';
 import { meetingInvitations, smtpConfig } from './meeting-invitations.js';
 import { pastaSegura } from './pasta.js';
@@ -40,14 +41,28 @@ function packed(content, type) {
   }
   return entry;
 }
-const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'xlsx.js', 'responsivo.css', 'manifest.webmanifest',
+const assets = new Map(['metas.js', 'meta-status.js', 'responsivo.js', 'xlsx.js', 'espacos.js', 'espacos.css', 'responsivo.css', 'manifest.webmanifest',
   'favicon.png', 'logo-branca.png', 'slogan.png', 'icone-180.png', 'icone-192.png', 'icone-512.png'].map((name) =>
   ['/' + name, packed(readFileSync(resolve(root, 'public', name)), assetTypes[name.slice(name.lastIndexOf('.'))])]));
 // Os arquivos estáticos recebem a versão no endereço para poderem ficar em cache no navegador.
-const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js', '/xlsx.js'];
-const html = packed(Buffer.from(versioned.reduce((page, path) =>
+const versioned = ['/responsivo.css', '/responsivo.js', '/metas.js', '/xlsx.js', '/espacos.js', '/espacos.css'];
+// AMBIENTE=teste (ou outro nome) marca a página com uma faixa, para não confundir com a produção.
+const ambiente = String(process.env.AMBIENTE || '').trim().slice(0, 40).replace(/[^\p{L}\p{N} ._-]/gu, '');
+const escapar = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
+function marcarAmbiente(page) {
+  if (!ambiente) return page;
+  const nome = escapar(ambiente.toUpperCase());
+  const faixa = `<div id="faixaAmbiente" role="status" style="position:fixed;left:50%;top:4px;transform:translateX(-50%);` +
+    `z-index:2147483000;pointer-events:none;background:#d97706;color:#fff;font:700 11px/1.2 system-ui,sans-serif;` +
+    `letter-spacing:.06em;padding:3px 12px;border-radius:0 0 8px 8px;opacity:.95;box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:nowrap">` +
+    `${nome}<span class="faixa-ambiente-longa"> · ambiente de testes, não é a produção</span></div>` +
+    `<style>@media (max-width:600px){.faixa-ambiente-longa{display:none}}</style>` +
+    `<div aria-hidden="true" style="position:fixed;inset:0 0 auto 0;height:4px;background:#d97706;z-index:2147483000;pointer-events:none"></div>`;
+  return page.replace('<title>', `<title>[${nome}] `).replace(/<body([^>]*)>/, (tag) => tag + faixa);
+}
+const html = packed(Buffer.from(marcarAmbiente(versioned.reduce((page, path) =>
   page.replaceAll(`"${path}"`, `"${path}?v=${assets.get(path).hash}"`),
-readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8'))), 'text/html; charset=utf-8');
+readFileSync(resolve(root, 'public/portal-do-gestor.html'), 'utf8')))), 'text/html; charset=utf-8');
 
 function sendStatic(req, res, entry, cacheControl) {
   const etag = `"${entry.hash}"`;
@@ -85,6 +100,7 @@ const db = await openDatabase({ schema: databaseSchema(demo), max: process.argv.
 const transaction = (work) => db.transaction(work);
 const pasta = pastaSegura(db);
 const avisos = quadroDeAvisos(db);
+const espacos = espacosDb(db);
 const audit = auditoria(db);
 const today = () => goalDate.format(new Date());
 
@@ -149,6 +165,7 @@ async function initialize() {
   await db.run('INSERT INTO workspace (id, mode, revision, data) VALUES (1, ?, 0, ?)', mode, JSON.stringify(initial));
   for (const user of initial.users) await setCredential(user.id, password, !demo);
   if (demo) await avisos.exemplo(demoAvisos(initial));
+  if (demo) await espacos.exemplo(demoEspacos());
   if (demo) await audit.exemplo(initial);
   return demo ? null : { email: admin.email, generatedPassword: process.env.ADMIN_PASSWORD ? null : password };
 }
@@ -254,6 +271,8 @@ async function publicState(current) {
     data: { ...state, users, lidas, acessos, pasta: await pasta.listar(current.user.id),
       // 1.20.0: só os avisos destinados à pessoa (e os que ela pode editar).
       avisos: await avisos.listar(current.state, current.user, today()),
+      // 1.28.0: só os espaços que a pessoa vê, sem o conteúdo dos documentos.
+      espacos: await espacos.listar(current.state, current.user),
       emailAcesso: mail.enabled, ...await invitations.status({ ...current, state }) } };
 }
 
@@ -465,6 +484,7 @@ function saveState(req, body) {
       await db.run('DELETE FROM reads WHERE uid = ?', uid);
       await pasta.removerUsuario(uid);
       await avisos.removerUsuario(uid);
+      await espacos.removerUsuario(uid);
       await logAccess(user, true, `usuário excluído por ${current.user.nome}`);
     }
     const reads = JSON.parse((await db.get('SELECT data FROM reads WHERE uid = ?', current.user.id))?.data || '[]');
@@ -757,6 +777,31 @@ async function atender(req, res) {
         return { id, avisos: await avisos.listar(current.state, current.user, today()) };
       }));
     }
+    if (route === 'POST /api/espacos/salvar' || route === 'POST /api/espacos/excluir') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        if (route.endsWith('salvar')) {
+          const r = await espacos.salvar(current.state, current.user, body.item);
+          const detalhe = r.antes && r.antes.nome !== r.nome ? `Nome: ${r.antes.nome} → ${r.nome}` : '';
+          await audit.registrar(current.user, { categoria: 'espacos', alvo: r.nome, alvoTipo: 'espaco', alvoId: r.id, detalhe,
+            acao: `${r.novo ? 'Criou' : 'Editou'} ${rotuloEspaco[r.tipo]}` });
+          return { id: r.id, espacos: await espacos.listar(current.state, current.user) };
+        }
+        const r = await espacos.excluir(current.user, body.id);
+        await audit.registrar(current.user, { categoria: 'espacos', alvo: r.item.nome, alvoTipo: 'espaco',
+          acao: `Excluiu ${rotuloEspaco[r.item.tipo]}`, detalhe: r.total > 1 ? `Junto com ${r.total - 1} item(ns) que estavam dentro` : '' });
+        return { listas: r.listas, espacos: await espacos.listar(current.state, current.user) };
+      }));
+    }
+    if (route === 'POST /api/espacos/documento' || route === 'POST /api/espacos/documento/salvar') {
+      return json(res, 200, await transaction(async () => {
+        const current = await session(req);
+        if (route.endsWith('documento')) return espacos.lerDocumento(current.user, body.id);
+        const r = await espacos.salvarDocumento(current.user, body.id, body.conteudo, body.base);
+        await audit.registrar(current.user, { categoria: 'espacos', acao: 'Editou documento', alvo: r.nome, alvoTipo: 'espaco', alvoId: r.id });
+        return { ...r, espacos: await espacos.listar(current.state, current.user) };
+      }));
+    }
     if (route === 'POST /api/auditoria') {
       return json(res, 200, await transaction(async () => {
         const current = await session(req);
@@ -779,7 +824,7 @@ async function atender(req, res) {
     if (route === 'POST /api/demo/reset' && demo) {
       await transaction(async () => {
         if ((await session(req)).user.perfil !== 'Administrador') throw new HttpError(403, 'Acesso restrito à administração.');
-        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM avisos_leitura; DELETE FROM avisos; DELETE FROM auditoria; DELETE FROM workspace');
+        await db.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM reads; DELETE FROM attachments; DELETE FROM access_log; DELETE FROM pasta_segura; DELETE FROM password_recovery; DELETE FROM avisos_leitura; DELETE FROM avisos; DELETE FROM espacos; DELETE FROM auditoria; DELETE FROM workspace');
         await initialize();
       });
       return json(res, 200, { demoUsers }, cookie('', 0));
