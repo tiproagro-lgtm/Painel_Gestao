@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.0 · não publicada
+
+- **+ Novo status** direto na lista, abaixo dos grupos (como o "Adicionar novo grupo" do ClickUp): campo **Nome do status** com o quadradinho de cor, Enter salva e Esc cancela. O status entra como ativo, no fim. Se a lista herdava os status da pasta, do espaço ou do painel, ela passa a ter status próprios (copiados de lá, sem mudar as ações) e ganha o novo. Aparece para quem gerencia a lista, com a lista agrupada por status.
+- **Seletor de cor** com a paleta, **Adicionar cor** (qualquer cor, pelo seletor do navegador) e **Configurações avançadas** (abre o Editar status). O "Adicionar cor" também está no Editar status.
+- Banco: sem chave nova; a cor do status passa a aceitar hexadecimal (#rrggbb). A 1.33.0 troca uma cor livre por cinza ao salvar, sem perder dados.
+
 ## 1.33.0 · não publicada
 
 Organização e segurança dos Espaços, com base na documentação de Espaços do ClickUp.

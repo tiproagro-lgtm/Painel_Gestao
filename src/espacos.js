@@ -88,7 +88,9 @@ function limparStatus(valor) {
     const nome = texto(s.nome, 40, 'Nome do status', true);
     if (nomes.has(nome.toLowerCase())) reject(`O status "${nome}" aparece duas vezes.`);
     ids.add(s.id); nomes.add(nome.toLowerCase());
-    return { id: s.id, nome, cor: coresStatus.includes(s.cor) ? s.cor : 'gray' };
+    // 1.34.0: além da paleta, cor livre em hexadecimal ("Adicionar cor").
+    const cor = coresStatus.includes(s.cor) ? s.cor : typeof s.cor === 'string' && /^#[0-9a-f]{6}$/i.test(s.cor) ? s.cor.toLowerCase() : 'gray';
+    return { id: s.id, nome, cor };
   };
   const ativos = valor.ativos.map(um);
   const lista = feitos.map(um);

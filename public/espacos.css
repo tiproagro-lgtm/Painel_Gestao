@@ -682,3 +682,16 @@ button.es-st-ic:hover{box-shadow:0 0 0 4px var(--soft)}
 .es-link-lista{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer;padding:2px 4px;border-radius:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .es-link-lista:hover{background:var(--soft);text-decoration:underline}
 .es-grupos .es-st{white-space:nowrap}
+
+/* ===== 1.34.0: "+ Novo status" na lista e cor livre ===== */
+.es-novo-st td{padding:8px 12px!important;border-bottom:0!important}
+.es-novo-st-bt{border:0;background:var(--soft);color:var(--muted);font:inherit;font-size:13px;padding:5px 10px;border-radius:7px;cursor:pointer}
+.es-novo-st-bt:hover{color:var(--ink);background:var(--line)}
+.es-novo-st-form{display:flex;align-items:center;gap:8px;max-width:520px;border:1px solid var(--brand);border-radius:9px;padding:4px 6px 4px 8px;background:var(--panel)}
+.es-novo-st-form input{border:0!important;box-shadow:none!important;padding:4px 2px;flex:1;min-width:120px;background:none}
+.es-novo-st-cor{width:18px;height:18px;flex:none;border-radius:5px;border:0;background:var(--sc);cursor:pointer;min-height:0!important;padding:0}
+.es-novo-st-dica{margin-top:6px}
+.es-add-cor{display:flex;align-items:center;gap:8px;padding:4px 10px}
+.es-add-cor label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;font-size:14px;white-space:nowrap;min-width:0}
+.es-add-cor input[type=color]{width:30px!important;min-width:30px;flex:none;height:24px!important;min-height:0!important;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.es-pop .es-add-cor .btn{width:auto!important;flex:none;display:inline-flex;padding:3px 10px;border:1px solid var(--line);background:var(--panel)}

@@ -696,6 +696,9 @@ const esTemVisao=(x,v)=>{const e=esEspDe(x);return !e?.visoes||e.visoes.includes
    A ação guarda o id do status em `etapa`; se ele não existir mais, vale o equivalente do status do painel. */
 const ES_COR_ST={escuro:'#5f6470',gray:'#87909e',purple:'#7c3aed',indigo:'#4c5fd5',blue:'#2f80ed',green:'#0f9d58',
   yellow:'#f2b82c',orange:'#f2711c',red:'#e5484d',pink:'#e8437a',magenta:'#b84fc4',brown:'#a1786a',teal:'#0e9f9a',amber:'#c98a00'};
+// Cor de um status: nome da paleta ou hexadecimal escolhido em "Adicionar cor".
+const esHexSt=c=>ES_COR_ST[c]||(/^#[0-9a-f]{6}$/i.test(c||'')?c:ES_COR_ST.gray);
+function esClaroSt(c){if(c==='gray'||c==='yellow')return true;const h=ES_COR_ST[c]?null:esHexSt(c);if(!h)return false;const n=parseInt(h.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;return (0.299*r+0.587*g+0.114*b)/255>0.68}
 const ES_CORES_ST=['escuro','gray','purple','indigo','blue','green','yellow','orange','red','pink','magenta','brown'];
 const ES_ST_PAINEL={ativos:[{id:'nao-iniciada',nome:'Não iniciada',cor:'gray'},{id:'em-andamento',nome:'Em andamento',cor:'blue'}],fechados:[{id:'concluida',nome:'Concluída',cor:'green'}]};
 const ES_MODELOS_ST={
@@ -731,14 +734,14 @@ function esEtapa(a,cfg){
 }
 // Ícone como no ClickUp: o primeiro ativo é tracejado, os demais vão enchendo; concluídos e fechados com ✓.
 function esIcCs(cfg,s){
-  const cor=ES_COR_ST[s?.cor]||ES_COR_ST.gray;
+  const cor=esHexSt(s?.cor);
   if(!s)return `<i class="es-sti cs canc" style="--sc:${cor}" aria-hidden="true"></i>`;
   if(s.fechado)return `<i class="es-sti cs ok" style="--sc:${cor}" aria-hidden="true"></i>`;
   if(!s.ordem)return `<i class="es-sti cs vazio" style="--sc:${cor}" aria-hidden="true"></i>`;
   const p=Math.round(s.ordem/Math.max(2,s.n||2)*100);
   return `<i class="es-sti cs meio" style="--sc:${cor};--p:${Math.min(85,Math.max(25,p))}%" aria-hidden="true"></i>`;
 }
-const esPillCs=(cfg,s)=>s?`<span class="es-st cs${s.cor==='gray'||s.cor==='yellow'?' claro':''}" style="--sc:${ES_COR_ST[s.cor]||ES_COR_ST.gray}">${esIcCs(cfg,s)}${esc(s.nome.toUpperCase())}</span>`:esStatusPill('Cancelada');
+const esPillCs=(cfg,s)=>s?`<span class="es-st cs${esClaroSt(s.cor)?' claro':''}" style="--sc:${esHexSt(s.cor)}">${esIcCs(cfg,s)}${esc(s.nome.toUpperCase())}</span>`:esStatusPill('Cancelada');
 // Nome e selo do status da ação, para a janela da ação e outras telas.
 function esStatusAcao(a){const l=a.listaId&&ES(a.listaId),cfg=l&&esCfgSt(l);if(!cfg)return null;const s=esEtapa(a,cfg);return {cfg,s,nome:s?s.nome:'Cancelada',pill:esPillCs(cfg,s)}}
 function esPropStatus(a,s){const c=esStatusAcao(a);return c?`${c.pill} <span class="small muted">${c.s?.fechado?'':s==='Atrasada'?'· atrasada':''}</span>`:badge(s)}
@@ -865,7 +868,7 @@ function esSalvarModeloSt(){
 function esExcluirModeloSt(k,ev){ev?.stopPropagation();const meus=esModelosMeus();if(!meus[k]||!confirm(`Excluir o modelo "${meus[k].nome}"?`))return;delete meus[k];try{localStorage.setItem(esChaveModelos(),JSON.stringify(meus))}catch{}esFecharPop();if(state.esStEd?.modelo===k)state.esStEd.modelo='personalizado';esDesenharStatus()}
 function esPaletaSt(g,i,ev){
   ev?.stopPropagation();const s=state.esStEd.cfg[g][i];
-  esPop('cor'+g+i,ev?.currentTarget,`<div class="es-pop-tit">Cor</div><div class="es-paleta-st">${ES_CORES_ST.map(c=>`<button type="button" class="${s.cor===c?'on':''}" style="--sc:${ES_COR_ST[c]}" aria-label="Cor ${c}" onclick="esCorSt('${g}',${i},'${c}')"></button>`).join('')}</div>`,200);
+  esPop('cor'+g+i,ev?.currentTarget,`<div class="es-pop-tit">Cor</div><div class="es-paleta-st">${ES_CORES_ST.map(c=>`<button type="button" class="${s.cor===c?'on':''}" style="--sc:${ES_COR_ST[c]}" aria-label="Cor ${c}" onclick="esCorSt('${g}',${i},'${c}')"></button>`).join('')}</div>${esAddCorHtml(`esCorSt('${g}',${i},this.previousElementSibling.querySelector('input').value)`,s.cor)}`,220);
 }
 function esCorSt(g,i,c){esFecharPop();const s=state.esStEd.cfg[g][i];s.cor=c;state.esStEd.modelo='personalizado';esDesenharStatus()}
 function esMenuItemSt(g,i,ev){
@@ -1269,7 +1272,7 @@ async function esAlternarVisao(lid,k){
 
 // Colunas de status para o Quadro (status da lista ou do painel).
 function esColunasSt(cfg){
-  if(cfg)return [...esTodosSt(cfg).map(s=>({k:s.id,cab:esPillCs(cfg,s),cor:ES_COR_ST[s.cor]||ES_COR_ST.gray,de:a=>esEtapa(a,cfg)?.id===s.id,add:!s.fechado?{etapa:s.id}:null})),
+  if(cfg)return [...esTodosSt(cfg).map(s=>({k:s.id,cab:esPillCs(cfg,s),cor:esHexSt(s.cor),de:a=>esEtapa(a,cfg)?.id===s.id,add:!s.fechado?{etapa:s.id}:null})),
     {k:'Cancelada',cab:esStatusPill('Cancelada'),cor:ES_COR_ST.gray,de:a=>a.status==='Cancelada',add:null,opcional:true}];
   return [['Não iniciada','#87909e',{status:'Não iniciada'}],['Em andamento','#5b4bd5',{status:'Em andamento'}],['Concluída','#1e8e50',null],['Cancelada','#87909e',null]].map(([s,cor,add])=>({k:s,cab:esStatusPill(s),cor,de:a=>a.status===s,add,opcional:s==='Cancelada'}));
 }
@@ -1320,7 +1323,7 @@ function esGantt(x,as,cfg){
     <div class="es-gt-rolar"><div style="width:${n*z}px;position:relative"><div class="es-gt-cab es-gt-dias${z<30?' mes':''}">${cab}</div>
       <div class="es-gt-hoje" style="left:${hoje*z+z/2}px" title="Hoje"></div>
       ${linhas.map(a=>{const s=Math.min(dia(a.criadaEm&&a.criadaEm<=a.quando?a.criadaEm:a.quando),dia(a.quando))-ini,e=dia(a.quando)-ini,st=cfg?esEtapa(a,cfg):null;
-        const cor=cfg?(ES_COR_ST[st?.cor]||ES_COR_ST.gray):{'Atrasada':'#cf3c3c','Em andamento':'#5b4bd5','Não iniciada':'#87909e','Concluída':'#1e8e50','Cancelada':'#adb5bd'}[stA(a)];
+        const cor=cfg?(esHexSt(st?.cor)):{'Atrasada':'#cf3c3c','Em andamento':'#5b4bd5','Não iniciada':'#87909e','Concluída':'#1e8e50','Cancelada':'#adb5bd'}[stA(a)];
         return `<div class="es-gt-linha"><button type="button" class="es-gt-barra${stA(a)==='Atrasada'?' late':''}" style="left:${s*z+2}px;width:${Math.max(z-4,(e-s+1)*z-4)}px;--sc:${cor}" onclick="abrirAcao('${a.id}')" title="${esc(a.oque)}: ${br(a.criadaEm||a.quando)} → ${br(a.quando)} · ${a.pct}%"><i style="width:${a.pct}%"></i><span>${esc(a.oque)}</span></button></div>`}).join('')}
     </div></div></div>`;
 }
@@ -1364,7 +1367,7 @@ function esVerLista(x){
   let corpo='';
   if(modo==='lista'){
     const ordenadas=esOrdenar(as,v,cfg);
-    const grupos=esGruposLista(x,ordenadas,v,cfg,pode).map(g=>{
+    let grupos=esGruposLista(x,ordenadas,v,cfg,pode).map(g=>{
       if(!g.it.length&&!g.add)return '';
       const fechado=g.cab&&esGrupoFechado(x.id,g.k,g.fechadoPadrao);
       const kj=esc(JSON.stringify(g.k));
@@ -1373,6 +1376,8 @@ function esVerLista(x){
       return `<tbody class="es-grupo">${g.cab?`<tr class="es-grupo-topo"><td colspan="${n}"><div class="es-grupo-cab"><button type="button" class="es-grupo-bt" aria-expanded="${!fechado}" onclick='esAlternarGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao})'><span class="es-seta-g${fechado?'':' aberta'}" aria-hidden="true">▸</span>${g.cab}<span class="muted small">${g.it.length}</span></button>
         <button type="button" class="es-grupo-mais" title="Opções do grupo" aria-label="Opções do grupo" onclick='esMenuGrupo(${JSON.stringify(x.id)},${kj},${!!g.fechadoPadrao},event)'>⋯</button>${g.add?`<button type="button" class="es-grupo-mais" title="Adicionar ação neste grupo" aria-label="Adicionar ação neste grupo" onclick='esAbrirQa(${JSON.stringify(x.id)},${kj},${esc(JSON.stringify(g.add))})'>+</button>`:''}</div></td></tr>`:''}
         ${fechado?'':linhas+(g.add?esAddLinha(x,g,g.add,n,cfg):'')+esLinhaCalc(g.it,cols,v,cfg)}</tbody>`}).join('');
+    // 1.34.0: "+ Novo status" abaixo dos grupos (como o "Adicionar novo grupo" do ClickUp).
+    if(!agg&&v.grupo==='status'&&x.gerir&&canEdit())grupos+=esLinhaNovoSt(x,n);
     corpo=`<div class="card es-tabela es-grupos"><button type="button" class="es-th-mais" onclick="state.esCampos=state.esCampos==='${x.id}'?null:'${x.id}';render()" title="Explorar campos e colunas" aria-label="Explorar campos e colunas">⊕</button><table data-livre><thead><tr>${esTh(x.id,'nome',v)}${cols.map(c=>esTh(x.id,c,v)).join('')}</tr></thead>${grupos||`<tbody><tr><td colspan="${n}" class="empty">${todas.length?'Nenhuma ação com esses filtros.':agg?'Nenhuma ação nas listas daqui.':'Nenhuma ação nesta lista.'}</td></tr></tbody>`}</table></div>`;
   }else if(modo==='quadro')corpo=esQuadro(x,as,cfg,pode);
   else if(modo==='calendario')corpo=esCalendario(x,as,cfg,pode);
@@ -1397,6 +1402,38 @@ function esVerLista(x){
     <div class="small muted es-resumo-lista">${agg?`Todas as ações de ${listasAgg.length} lista(s) ${x.tipo==='espaco'?'do espaço':'da pasta'}${mistos?' (as listas têm status diferentes; aqui valem os do painel)':''} · `:''}${as.length} ação(ões) · ${todas.filter(aberta).length} em aberto${filtros.length?` · <span class="es-chip-estado">${filtros.join(' · ')} <button type="button" onclick="esDescartarVis('${x.id}')" title="Voltar à visualização salva">×</button></span>`:''}</div>
     <div class="es-lista-corpo${state.esCampos===x.id&&modo==='lista'?' com-campos':''}">${corpo}${state.esCampos===x.id&&modo==='lista'?esPainelCampos(x,v):''}</div>
     ${restrito?'<div class="small muted" style="margin-top:8px">Você vê as ações da lista sob sua responsabilidade, criadas por você ou dos projetos e reuniões de que participa.</div>':''}`;
+}
+/* ----- Novo status direto na lista (1.34.0) ----- */
+// Bloco "Adicionar cor" dos seletores: cor livre (hexadecimal) com o seletor do navegador.
+function esAddCorHtml(acao,atual){const hex=/^#[0-9a-f]{6}$/i.test(atual||'')?atual:'#4c5fd5';
+  return `<hr><div class="es-add-cor"><span class="es-pop-ic" aria-hidden="true">+</span><label>Adicionar cor <input type="color" value="${hex}" aria-label="Escolher outra cor"></label><button type="button" class="btn sm" onclick="${acao}">Usar</button></div>`}
+function esLinhaNovoSt(x,n){
+  const e=state.esNovoSt?.lista===x.id?state.esNovoSt:null;
+  if(!e)return `<tbody class="es-grupo es-novo-st"><tr><td colspan="${n}"><button type="button" class="es-novo-st-bt" title="Adicionar novo grupo" onclick="state.esNovoSt={lista:'${x.id}',nome:'',cor:'indigo'};render();setTimeout(()=>document.getElementById('esNovoStNome')?.focus())">+ Novo status</button></td></tr></tbody>`;
+  return `<tbody class="es-grupo es-novo-st"><tr><td colspan="${n}"><form class="es-novo-st-form" onsubmit="event.preventDefault();esCriarStLista('${x.id}')">
+    <button type="button" class="es-novo-st-cor" style="--sc:${esHexSt(e.cor)}" onclick="esCorNovoSt(event)" title="Cor do status" aria-label="Cor do status"></button>
+    <input id="esNovoStNome" maxlength="40" placeholder="Nome do status" value="${esc(e.nome)}" oninput="state.esNovoSt.nome=this.value" onkeydown="if(event.key==='Escape'){state.esNovoSt=null;render()}" aria-label="Nome do status">
+    <button type="button" class="btn sm" onclick="state.esNovoSt=null;render()">Cancelar</button><button class="btn sm es-escuro">Salvar</button></form>
+    <div class="small muted es-novo-st-dica">${esCfgSt(x)&&esFonteSt(x)===x?'Entra como status ativo, no fim da lista.':'A lista passa a ter status próprios (copiados de '+(esFonteSt(x)?esc(esFonteSt(x).nome):'o painel')+') e ganha este novo.'} Enter salva, Esc cancela.</div></td></tr></tbody>`;
+}
+function esCorNovoSt(ev){
+  ev.stopPropagation();const e=state.esNovoSt;if(!e)return;
+  esPop('novost',ev.currentTarget,`<div class="es-pop-tit">Cor</div><div class="es-paleta-st">${ES_CORES_ST.map(c=>`<button type="button" class="${e.cor===c?'on':''}" style="--sc:${ES_COR_ST[c]}" aria-label="Cor ${c}" onclick="esDefCorNovoSt('${c}')"></button>`).join('')}</div>${esAddCorHtml(`esDefCorNovoSt(this.previousElementSibling.querySelector('input').value)`,e.cor)}<hr>${esOpPop(`esFecharPop();state.esNovoSt=null;esEditarStatus('${e.lista}')`,'⚙','Configurações avançadas','Ativos, concluídos, fechados e modelos')}`,230);
+}
+function esDefCorNovoSt(c){esFecharPop();if(!state.esNovoSt)return;state.esNovoSt.cor=c;render();setTimeout(()=>{const i=document.getElementById('esNovoStNome');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}})}
+async function esCriarStLista(lid){
+  const x=ES(lid),e=state.esNovoSt;if(!x||!e)return;
+  const nome=(document.getElementById('esNovoStNome')?.value||e.nome||'').trim().replace(/\s+/g,' ');
+  if(!nome)return toast('Dê um nome para o status');
+  const proprio=x.status&&esFonteSt(x)===x;
+  const base=JSON.parse(JSON.stringify(proprio?x.status:(esCfgSt(x)||ES_ST_PAINEL)));
+  base.feitos=base.feitos||[];
+  if(base.ativos.concat(base.feitos,base.fechados).some(s=>s.nome.toLowerCase()===nome.toLowerCase()))return toast(`Já existe o status "${nome}"`);
+  if(base.ativos.length>=12)return toast('Use até 12 status ativos. Em Configurações avançadas dá para reorganizar.');
+  base.ativos.push({id:esIdSt(),nome,cor:e.cor||'indigo'});
+  if(!base.feitos.length)delete base.feitos;
+  const r=await esEnviar('salvar',{item:{id:x.id,tipo:x.tipo,nome:x.nome,descricao:x.descricao||'',status:base}});if(!r)return;
+  state.esNovoSt=null;render();toast(proprio?`Status "${nome}" criado.`:`Status "${nome}" criado. A lista agora tem status próprios.`);
 }
 async function esAdicionarRapido(lid){
   const o=document.getElementById('esQaO').value.trim(),quem=document.getElementById('esQaQ').value,quando=document.getElementById('esQaD').value;
