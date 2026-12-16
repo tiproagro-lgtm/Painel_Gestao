@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.37.0 · não publicada
+
+- **Menu lateral mais largo** no computador: de cerca de 236 px para cerca de 296 px numa tela de 1440 px (entre 240 e 296 px, conforme a tela). Os nomes dos espaços, pastas e listas cortam menos.
+- **Largura ajustável**: arraste a borda direita do menu (entre 220 e 420 px). A largura fica guardada neste navegador; duplo clique na borda volta ao padrão.
+- Sem mudança no banco.
+
 ## 1.36.0 · não publicada
 
 Criação de ação no modelo do ClickUp (a partir dos vídeos enviados).

@@ -480,3 +480,20 @@ function atualizarFab(){
   if(Math.abs(y-ultimaRolagem)>6||y<=80||fim){fab.classList.toggle('fab-compacto',compacto);ultimaRolagem=y}
 }
 addEventListener('scroll',atualizarFab,{passive:true});
+
+/* 1.37.0: largura do menu lateral (arraste a borda; duplo clique volta ao padrão). Fica guardada neste navegador. */
+(function(){
+  const MIN=220,MAX=420,raiz=document.documentElement;
+  let salvo=+localStorage.getItem('sideW')||0;
+  if(salvo)raiz.style.setProperty('--side-w',Math.min(MAX,Math.max(MIN,salvo))+'px');
+  const al=document.createElement('div');al.className='side-ajuste';al.title='Arraste para mudar a largura do menu (duplo clique volta ao padrão)';al.setAttribute('aria-hidden','true');
+  const medir=()=>{const sd=document.getElementById('side'),vis=!!(sd&&sd.offsetParent!==null&&sd.getBoundingClientRect().width>0&&sd.childElementCount);al.hidden=!vis;if(vis)raiz.style.setProperty('--side-w-px',sd.getBoundingClientRect().right+'px')};
+  const iniciar=()=>{document.body.appendChild(al);medir()};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+  addEventListener('resize',medir);setInterval(medir,1500);
+  al.addEventListener('pointerdown',e=>{e.preventDefault();al.setPointerCapture(e.pointerId);al.classList.add('on');document.body.classList.add('side-arrastando');
+    const mover=ev=>{const w=Math.round(Math.min(MAX,Math.max(MIN,ev.clientX)));raiz.style.setProperty('--side-w',w+'px');raiz.style.setProperty('--side-w-px',w+'px');salvo=w};
+    const fim=()=>{al.classList.remove('on');document.body.classList.remove('side-arrastando');al.removeEventListener('pointermove',mover);al.removeEventListener('pointerup',fim);if(salvo)localStorage.setItem('sideW',salvo);medir()};
+    al.addEventListener('pointermove',mover);al.addEventListener('pointerup',fim)});
+  al.addEventListener('dblclick',()=>{localStorage.removeItem('sideW');salvo=0;raiz.style.removeProperty('--side-w');setTimeout(medir,30)});
+})();

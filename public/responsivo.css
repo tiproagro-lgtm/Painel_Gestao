@@ -148,7 +148,7 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 }
 /* 1024 px · tablet horizontal e notebook */
 @media (min-width:1024px){
-  .app{grid-template-columns:clamp(12.5rem,18.44vw,14.75rem) minmax(0,1fr)}
+  .app{grid-template-columns:var(--side-w,clamp(15rem,21vw,18.5rem)) minmax(0,1fr)}
   .side{position:sticky;inset:0 auto auto 0;width:auto;height:100vh;z-index:21;visibility:visible;transform:none}
   .side .logo{padding-right:8px}
   .mobile-only,.menu-sombra,.btn-filtros,.colunas-toggle{display:none!important}
@@ -413,3 +413,14 @@ pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .tabela-adaptada .tabela-acoes-proj tbody tr > td:nth-child(2) { white-space: normal !important; min-width: 170px; max-width: 220px; }
   .tabela-adaptada .tabela-acoes-proj tbody td.campo-cel { min-width: 130px; }
 }
+
+/* 1.37.0: menu lateral mais largo, com ajuste de largura arrastando a borda */
+.side-ajuste{display:none}
+@media (min-width:1024px){
+  .side-ajuste{display:block;position:fixed;top:0;bottom:0;left:calc(var(--side-w-px,0px) - 4px);width:8px;cursor:col-resize;z-index:22;touch-action:none}
+  .side-ajuste::after{content:"";position:absolute;inset:0 3px;background:transparent;transition:background .15s}
+  .side-ajuste:hover::after,.side-ajuste.on::after{background:var(--accent,#f5c400)}
+  body.side-arrastando{cursor:col-resize;user-select:none}
+  body.modal-aberto .side-ajuste{display:none}
+}
+.side-ajuste[hidden]{display:none!important}
