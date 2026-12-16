@@ -1135,7 +1135,8 @@ function esLinhaCalc(it,cols,v,cfg){
 // Cabeçalho da coluna: abre o menu (classificar, ordenar a coluna inteira, agrupar, mover, calcular, ocultar).
 function esTh(lid,c,v){
   const t=c==='nome'?'Nome':ES_COLS[c].t,o=v.ordenar?.col===c?v.ordenar.dir:'';
-  return `<th class="es-c-${c}"${c!=='nome'?` style="width:${ES_COLS[c].w}px"`:''}><button type="button" class="es-th${o?' on':''}" onclick="esMenuColuna('${lid}','${c}',event)" aria-haspopup="menu">${t}${o?`<span aria-label="${o==='asc'?'crescente':'decrescente'}">${o==='asc'?' ↑':' ↓'}</span>`:''}${v.grupo===c?' <span class="es-th-g" title="Agrupado por esta coluna">▤</span>':''}<span class="es-th-seta" aria-hidden="true">⌄</span></button></th>`;
+  const arr=c!=='nome'?` draggable="true" ondragstart="esColArrastar(event,'${c}')" ondragover="esColSobre(event)" ondragleave="this.classList.remove('es-col-alvo')" ondrop="esColSoltar(event,'${lid}','${c}')" ondragend="document.querySelectorAll('.es-col-alvo').forEach(e=>e.classList.remove('es-col-alvo'))"`:'';
+  return `<th class="es-c-${c}"${c!=='nome'?` style="width:${ES_COLS[c].w}px"`:''}${arr}><button type="button" class="es-th${o?' on':''}" onclick="esMenuColuna('${lid}','${c}',event)" aria-haspopup="menu">${t}${o?`<span aria-label="${o==='asc'?'crescente':'decrescente'}">${o==='asc'?' ↑':' ↓'}</span>`:''}${v.grupo===c?' <span class="es-th-g" title="Agrupado por esta coluna">▤</span>':''}<span class="es-th-seta" aria-hidden="true">⌄</span></button></th>`;
 }
 function esMenuColuna(lid,c,ev){
   ev?.stopPropagation();const v=esVis(lid),o=v.ordenar?.col===c?v.ordenar.dir:'';
@@ -1156,6 +1157,13 @@ function esMenuColuna(lid,c,ev){
 }
 function esClassificar(lid,c,dir,inteira){const v=esVis(lid);v.ordenar=dir?{col:c,dir}:null;if(inteira)v.grupo='nenhum';esGuardarVis(lid,v)}
 function esAgrupar(lid,g){const v=esVis(lid);v.grupo=g;esGuardarVis(lid,v)}
+// 1.36.0: arrastar o cabeçalho para mudar a ordem das colunas (fica na visualização da pessoa, como o menu Mover).
+function esColArrastar(ev,c){ev.dataTransfer.setData('text/es-col',c);ev.dataTransfer.effectAllowed='move'}
+function esColSobre(ev){if(![...ev.dataTransfer.types].includes('text/es-col'))return;ev.preventDefault();ev.currentTarget.classList.add('es-col-alvo')}
+function esColSoltar(ev,lid,alvo){ev.preventDefault();ev.currentTarget.classList.remove('es-col-alvo');const c=ev.dataTransfer.getData('text/es-col');if(!c||c===alvo)return;
+  const v=esVis(lid),vis=esColsVisiveis(v,ES(lid)).filter(x=>x!==c),i=vis.indexOf(alvo);if(i<0)return;
+  const r=ev.currentTarget.getBoundingClientRect(),depois=ev.clientX>r.left+r.width/2;vis.splice(i+(depois?1:0),0,c);
+  v.ordem=[...vis,...v.ordem.filter(x=>!vis.includes(x))];esGuardarVis(lid,v);toast('Coluna movida. Use "Salvar visualização" para manter para todos.')}
 function esMoverCol(lid,c,onde){const v=esVis(lid);v.ordem=v.ordem.filter(x=>x!==c);if(onde==='inicio')v.ordem.unshift(c);else v.ordem.push(c);esGuardarVis(lid,v)}
 function esCalc(lid,c,fn){const v=esVis(lid);if(fn)v.calc[c]=fn;else delete v.calc[c];esGuardarVis(lid,v)}
 function esOcultarCol(lid,c,ocultar,manterPop){const v=esVis(lid);

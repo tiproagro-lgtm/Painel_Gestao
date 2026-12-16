@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.36.0 · não publicada
+
+Criação de ação no modelo do ClickUp (a partir dos vídeos enviados).
+
+- **Nova janela compacta de criação** em todos os botões de nova ação (Nova ação, + Ação da lista, Calendário, projeto, meta). Ela tem as abas **Ação**, **Lembrete** e **Documento**, um seletor de **local** com busca (Avulsa, listas dos espaços, projetos, reuniões), o **nome** grande, a **descrição** e os campos em chips: **Status** (com os status da lista), **Responsável** (busca por pessoa), **Data de vencimento** (Hoje, Amanhã, Esta sexta, Em 1 semana… ou outra data), **Prioridade**, **Etiquetas** e **⋯**.
+- Os **Campos 5W2H** (por quê, onde, quanto) ficam escondidos até você pedir. **Abrir formulário completo** leva ao formulário de antes, com o que já foi preenchido.
+- **Anexar** um arquivo já na criação.
+- **Criar ação ⌄** tem as opções **Criar e abrir** e **Criar e começar outra**, que mantém o local, o responsável e o prazo. Enter cria e Shift+Enter cria e começa outra.
+- Depois de criar, a janela fecha e a ação aparece na lista na hora, com um aviso "Ação criada · Abrir".
+- Se você fechar com texto escrito, a janela pergunta antes de descartar.
+- **Colunas da lista**: dá para arrastar o cabeçalho e mudar a ordem, como no ClickUp. A ordem fica na sua visualização até você usar "Salvar visualização".
+- Banco: sem mudança.
+
 ## 1.35.0 · não publicada
 
 Janela da ação no modelo do ClickUp (abre ao clicar em qualquer ação existente).

@@ -1317,6 +1317,152 @@ function imprimirAcoes(){const as=acoesFiltradas();document.getElementById('prin
   document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),500)}
 
 function novaAcao(o){const a=Object.assign({id:uid('a'),oque:'',porque:'',onde:'',quando:D(7),quem:'',como:'',quanto:'',origem:'Avulsa',projetoId:'',reuniaoId:'',status:'Não iniciada',prioridade:'Média',pct:0,comentarios:[],evidencias:[],reprogramacoes:[],historico:[],criadaEm:HOJE,criadoPor:ME().id},o);hist(a,`Ação criada e atribuída a ${U(a.quem).nome}`);return a}
+/* 1.36.0: criar ação no modelo do ClickUp (janela compacta, campos em chips). */
+const AC_PRIO_COR={'Crítica':'red','Alta':'amber','Média':'blue','Baixa':'gray'};
+function acNova(preset){
+  const p=preset||{};
+  state.acaoMeta=p.metaId?{metaId:p.metaId,metaMes:p.metaMes}:null;
+  state.acNova={oque:p.oque||'',como:p.como||'',porque:p.porque||'',onde:p.onde||'',quanto:p.quanto||'',quem:p.quem||ME().id,quando:p.quando||D(7),
+    prioridade:p.prioridade||'Média',status:p.status==='Em andamento'?'Em andamento':'Não iniciada',etapa:p.etapa||'',etiquetas:[...(p.etiquetas||[])],
+    projetoId:p.projetoId||'',reuniaoId:p.reuniaoId||'',listaId:p.listaId||'',origem:p.origem||'',mais:!!(p.porque||p.onde||p.quanto),arquivo:null};
+  if(state.acNova.reuniaoId&&!state.acNova.projetoId)state.acNova.projetoId=RE(state.acNova.reuniaoId)?.projetoId||'';
+  acNovaDesenhar(true);
+}
+const acNovaLista=()=>{const n=state.acNova;return n.listaId&&typeof ES==='function'?ES(n.listaId):null};
+const acNovaCfg=()=>{const l=acNovaLista();return l?esCfgSt(l):null};
+function acNovaLocal(){const n=state.acNova,l=acNovaLista(),meta=state.acaoMeta&&MT(state.acaoMeta.metaId);
+  const partes=[];
+  if(l)partes.push(['☰',esCaminho(l).slice(-2).map(c=>c.nome).join(' / ')]);
+  if(n.reuniaoId&&RE(n.reuniaoId))partes.push(['🗓',RE(n.reuniaoId).titulo||'Reunião']);
+  else if(n.projetoId&&PJ(n.projetoId))partes.push(['📁',PJ(n.projetoId).nome]);
+  if(meta)partes.push(['🎯',meta.nome]);
+  return partes.length?partes:[['✅','Avulsa (sem vínculo)']];
+}
+function acNovaChip(k,ic,txt,vazio,onclick,extra=''){return `<button type="button" class="ac-chip-op${vazio?' vazio':''}" data-k="${k}" onclick="${onclick}" ${extra}><span aria-hidden="true">${ic}</span>${txt}</button>`}
+function acNovaDesenhar(focar){
+  const n=state.acNova;if(!n)return;
+  const cfg=acNovaCfg(),u=n.quem&&U(n.quem);
+  const st=cfg?esPillCs(cfg,esEtapa({status:n.status,etapa:n.etapa},cfg)):esStatusPill(n.status);
+  const prazoTxt=n.quando?`${br(n.quando)}${n.quando<HOJE?' · no passado':''}`:'Data de vencimento';
+  const chips=[
+    `<button type="button" class="ac-chip-st" onclick="acNovaPop('st',event)" aria-label="Status">${st}</button>`,
+    acNovaChip('quem',u?av(n.quem):'👤',u?esc(NC(n.quem)):'Responsável',!u,"acNovaPop('quem',event)"),
+    acNovaChip('quando','📅',prazoTxt,!n.quando,"acNovaPop('quando',event)"),
+    `<button type="button" class="ac-chip-op ac-prio-chip c-${AC_PRIO_COR[n.prioridade]||'gray'}" onclick="acNovaPop('prio',event)"><span aria-hidden="true">⚑</span>${esc(n.prioridade)}</button>`,
+    (n.etiquetas.length?`<button type="button" class="ac-chip-op" onclick="acNovaPop('etq',event)">${n.etiquetas.map(t=>`<span class="es-etq" style="--tc:${esCorTag(t)}">${esc(t)}</span>`).join('')}</button>`:acNovaChip('etq','🏷','Etiquetas',true,"acNovaPop('etq',event)")),
+    `<button type="button" class="ac-chip-op ac-chip-mais" onclick="acNovaPop('mais',event)" aria-label="Mais campos" title="Mais campos">⋯</button>`];
+  const local=acNovaLocal().map(([ic,t])=>`<span aria-hidden="true">${ic}</span>${esc(t)}`).join('<span class="muted" aria-hidden="true">·</span>');
+  const temDoc=!!acNovaLista();
+  const body=`<div class="ac-nova">
+    <div class="ac-nova-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" class="on">Ação</button><button type="button" role="tab" aria-selected="false" onclick="acNovaOutro('lembrete')">Lembrete</button><button type="button" role="tab" aria-selected="false" ${temDoc?'':'title="Escolha uma lista de um espaço para criar um documento nela"'} onclick="acNovaOutro('doc')">Documento</button><span class="grow"></span><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div>
+    <div class="ac-nova-local"><button type="button" class="ac-chip-op" onclick="acNovaPop('local',event)" aria-label="Onde a ação fica">${local}<span aria-hidden="true" class="muted">⌄</span></button><span class="ac-chip">◉ Ação</span></div>
+    <input id="acNovaO" class="ac-nova-nome" maxlength="500" placeholder="Nome da ação" value="${esc(n.oque)}" oninput="state.acNova.oque=this.value" onkeydown="acNovaTecla(event)" aria-label="Nome da ação">
+    <textarea id="acNovaC" class="ac-nova-desc" maxlength="5000" placeholder="Adicione uma descrição: como fazer, passos…" oninput="state.acNova.como=this.value;this.style.height='auto';this.style.height=Math.max(64,this.scrollHeight)+'px'" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();acNovaCriar()}" aria-label="Descrição">${esc(n.como)}</textarea>
+    <div class="ac-nova-chips">${chips.join('')}</div>
+    <div class="ac-nova-campos"><div class="small muted">Campos</div>
+      ${n.mais?`<div class="ac-nova-5w">
+        <label class="f">Por quê<textarea maxlength="2000" rows="2" oninput="state.acNova.porque=this.value" placeholder="Justificativa">${esc(n.porque)}</textarea></label>
+        <label class="f">Onde<input maxlength="300" value="${esc(n.onde)}" oninput="state.acNova.onde=this.value" placeholder="Local / área"></label>
+        <label class="f">Quanto<input maxlength="100" inputmode="decimal" value="${esc(n.quanto)}" oninput="state.acNova.quanto=this.value" placeholder="Custo estimado, ex.: 5.000"></label></div>`
+      :`<div class="ac-nova-bts"><button type="button" class="ac-chip-op" onclick="state.acNova.mais=true;acNovaDesenhar();document.querySelector('.ac-nova-5w textarea')?.focus()">Mostrar campos 5W2H (por quê, onde, quanto)</button><button type="button" class="ac-chip-op" onclick="acNovaCompleto()">Abrir formulário completo</button></div>`}
+    </div>
+    <div class="ac-nova-rodape">
+      <label class="ac-chip-op ac-nova-anexo" title="Anexar arquivo (até 5 MB)"><span aria-hidden="true">📎</span>${n.arquivo?esc(n.arquivo.name):'Anexar'}<input type="file" hidden onchange="acNovaAnexo(this)"></label>
+      <span class="grow"></span><span class="small muted ac-nova-dica">Ctrl+Enter cria</span>
+      <span class="ac-nova-criar"><button type="button" class="btn pri" onclick="acNovaCriar()">Criar ação</button><button type="button" class="btn pri ac-nova-seta" aria-label="Mais opções de criação" onclick="acNovaPop('criar',event)">⌄</button></span>
+    </div></div>`;
+  const ov=document.getElementById('ov'),md=document.getElementById('modal');
+  state.acAberta=null;md.className='modal ac-nova-modal';md.innerHTML=`<h2 id="modal-titulo" class="sr-only">Nova ação</h2>${body}`;
+  if(!ov.classList.contains('on')){ov.classList.add('on');abrirAcessibilidadeModal()}
+  const d=document.getElementById('acNovaC');if(d&&d.scrollHeight>64)d.style.height=d.scrollHeight+'px';
+  if(focar)setTimeout(()=>document.getElementById('acNovaO')?.focus(),20);
+}
+function acNovaTecla(ev){
+  if(ev.key==='Enter'){ev.preventDefault();acNovaCriar(ev.shiftKey?'outra':'')}
+}
+// Popovers dos chips.
+function acNovaPop(k,ev){
+  ev?.stopPropagation();const n=state.acNova,bt=ev?.currentTarget,cfg=acNovaCfg();
+  const busca=(ph)=>`<div class="ac-pop-busca"><input type="search" placeholder="${ph}" oninput="const q=this.value.toLowerCase().trim();document.querySelectorAll('#esPop [data-q]').forEach(b=>b.hidden=!!q&&!b.dataset.q.includes(q));document.querySelectorAll('#esPop .ac-pop-g').forEach(g=>g.hidden=![...g.querySelectorAll('[data-q]')].some(b=>!b.hidden))" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('#esPop [data-q]:not([hidden])')?.click()}"></div>`;
+  const op=(fn,ic,t,on,q,sub='')=>`<button type="button" role="menuitem" class="${on?'on':''}" data-q="${esc((q||t).toLowerCase())}" onclick="${fn}"><span class="es-pop-ic" aria-hidden="true">${ic}</span><span><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${on?'<span class="ac-pop-ok" aria-hidden="true">✓</span>':''}</button>`;
+  let html='',w=260;
+  if(k==='st'){
+    const l=cfg?esTodosSt(cfg).filter(s=>!s.fechado):null,cur=cfg?esEtapa({status:n.status,etapa:n.etapa},cfg):null;
+    html=busca('Pesquisar…')+`<div class="ac-pop-g"><div class="es-pop-grupo">Status</div>${cfg?l.map(s=>op(`acNovaDef({status:'${s.ordem?'Em andamento':'Não iniciada'}',etapa:'${s.id}'})`,esIcCs(cfg,s),s.nome.toUpperCase(),cur?.id===s.id,s.nome)).join('')
+      :['Não iniciada','Em andamento'].map(s=>op(`acNovaDef({status:'${s}',etapa:''})`,esStIc(s),s.toUpperCase(),n.status===s,s)).join('')}</div>`;
+  }else if(k==='quem'){
+    const us=db.users.filter(u=>u.ativo!==false).sort((a,b)=>(b.id===ME().id)-(a.id===ME().id)||a.nome.localeCompare(b.nome,'pt-BR'));
+    html=busca('Buscar pessoa…')+`<div class="ac-pop-g"><div class="es-pop-grupo">Pessoas</div><div class="es-pop-rolar">${us.map(u=>op(`acNovaDef({quem:'${u.id}'})`,av(u.id),u.id===ME().id?u.nome+' (eu)':u.nome,n.quem===u.id,u.nome+' '+(u.area||''),u.area||'')).join('')}</div></div>`;w=290;
+  }else if(k==='quando'){
+    const d=new Date(HOJE+'T12:00:00'),add=x=>{const t=new Date(d);t.setDate(t.getDate()+x);return t.toISOString().slice(0,10)};
+    const dow=d.getDay(),sexta=add(((5-dow)+7)%7||7),seg=add(((8-dow)%7)||7);
+    const rap=[['Hoje',HOJE],['Amanhã',add(1)],['Esta sexta',sexta],['Próxima segunda',seg],['Em 1 semana',add(7)],['Em 2 semanas',add(14)],['Em 1 mês',add(30)]];
+    html=`<div class="es-pop-tit">Data de vencimento</div>${rap.map(([t,v])=>`<button type="button" role="menuitem" class="${n.quando===v?'on':''}" onclick="acNovaDef({quando:'${v}'})"><span class="grow"><b>${t}</b></span><span class="small muted">${br(v)}</span></button>`).join('')}<hr><div class="ac-pop-form"><label class="f">Outra data<input type="date" value="${n.quando||''}" onchange="if(this.value)acNovaDef({quando:this.value})"></label></div>`;w=250;
+  }else if(k==='prio'){
+    html=`<div class="es-pop-tit">Prioridade</div>${PRIOS.map(p=>`<button type="button" role="menuitem" class="${n.prioridade===p?'on':''}" onclick="acNovaDef({prioridade:'${p}'})"><span class="es-flag c-${AC_PRIO_COR[p]||'gray'}" aria-hidden="true">⚑</span><span><b>${p}</b></span>${n.prioridade===p?'<span class="ac-pop-ok" aria-hidden="true">✓</span>':''}</button>`).join('')}`;w=200;
+  }else if(k==='etq'){
+    const todas=[...new Set([...db.acoes.flatMap(y=>y.etiquetas||[]),...n.etiquetas])].sort((x,y)=>x.localeCompare(y,'pt-BR'));
+    html=`<div class="es-pop-tit">Etiquetas</div><form onsubmit="event.preventDefault();acNovaEtq(this.t.value,true);this.t.value=''" class="es-pop-form"><input name="t" type="text" maxlength="30" placeholder="Buscar ou criar etiqueta…" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#esPop .es-pop-chk').forEach(e=>e.hidden=!e.dataset.t.includes(q))"></form>
+      <div class="es-pop-rolar">${todas.map(t=>`<label class="es-pop-chk" data-t="${esc(t.toLowerCase())}"><input type="checkbox" ${n.etiquetas.includes(t)?'checked':''} onchange="acNovaEtq(${esc(JSON.stringify(t))},this.checked,true)"> <span class="es-etq" style="--tc:${esCorTag(t)}">${esc(t)}</span></label>`).join('')||'<div class="small muted" style="padding:6px 10px">Nenhuma etiqueta ainda. Digite e tecle Enter.</div>'}</div>`;
+  }else if(k==='local'){
+    const ls=(typeof ESI==='function'?ESI():[]).filter(x=>x.tipo==='lista'&&!esArquivado(x)&&esCaminho(x).length>1);
+    const grupos=typeof esEspacos==='function'?esEspacos().map(e=>[e,ls.filter(l=>l.espacoId===e.id)]).filter(([,l])=>l.length):[];
+    const proj=db.projetos.filter(p=>p.status!=='Cancelado').sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    const reu=db.reunioes.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,15);
+    html=busca('Buscar lista, projeto ou reunião…')+
+      `<div class="ac-pop-g">${op(`acNovaDef({listaId:'',projetoId:'',reuniaoId:'',etapa:''})`,'✅','Avulsa (sem vínculo)',!n.listaId&&!n.projetoId&&!n.reuniaoId,'avulsa sem vinculo')}</div>
+      <div class="es-pop-rolar">${grupos.map(([e,l])=>`<div class="ac-pop-g"><div class="es-pop-grupo">${esc(e.nome)}</div>${l.map(x=>op(`acNovaDef({listaId:'${x.id}',etapa:''})`,'☰',esCaminho(x).slice(1).map(c=>c.nome).join(' / '),n.listaId===x.id,e.nome+' '+esCaminho(x).map(c=>c.nome).join(' '))).join('')}</div>`).join('')}
+      ${proj.length?`<div class="ac-pop-g"><div class="es-pop-grupo">Projetos</div>${proj.map(p=>op(`acNovaDef({projetoId:'${p.id}',reuniaoId:''})`,'📁',p.nome,n.projetoId===p.id&&!n.reuniaoId,p.nome)).join('')}</div>`:''}
+      ${reu.length?`<div class="ac-pop-g"><div class="es-pop-grupo">Reuniões</div>${reu.map(r=>op(`acNovaDef({reuniaoId:'${r.id}',projetoId:'${r.projetoId||''}'})`,'🗓',r.titulo||'Reunião',n.reuniaoId===r.id,(r.titulo||'')+' '+br(r.data),r.data?br(r.data):'')).join('')}</div>`:''}</div>
+      <div class="small muted" style="padding:6px 10px">A ação pode ficar numa lista e, ao mesmo tempo, num projeto ou reunião.</div>`;w=330;
+  }else if(k==='mais'){
+    html=`${esOpPop(`esFecharPop();state.acNova.mais=!state.acNova.mais;acNovaDesenhar()`,'✎',state.acNova.mais?'Esconder campos 5W2H':'Campos 5W2H','Por quê, onde e quanto')}${esOpPop(`esFecharPop();acNovaCompleto()`,'▤','Formulário completo','O formulário 5W2H de antes')}`;w=240;
+  }else if(k==='criar'){
+    html=`${esOpPop(`esFecharPop();acNovaCriar('abrir')`,'↗','Criar e abrir','Abre a janela da ação criada')}${esOpPop(`esFecharPop();acNovaCriar('outra')`,'＋','Criar e começar outra','Mantém o local, o responsável e o prazo')}`;w=250;
+  }
+  esPop('acn'+k,bt,html,w);
+}
+function acNovaDef(o){esFecharPop();const n=state.acNova;Object.assign(n,o);
+  // Lista com outros status: volta para o primeiro.
+  if('listaId' in o&&!o.etapa){n.etapa='';n.status='Não iniciada'}
+  acNovaDesenhar();setTimeout(()=>document.getElementById('acNovaO')?.focus(),10)}
+function acNovaEtq(v,on,manter){const t=(v||'').trim().replace(/\s+/g,' ').slice(0,30);if(!t)return;const l=new Set(state.acNova.etiquetas);
+  if(on){if(l.size>=10)return toast('Use até 10 etiquetas');l.add(t)}else l.delete(t);state.acNova.etiquetas=[...l];
+  if(!manter)esFecharPop();acNovaDesenhar()}
+function acNovaAnexo(inp){const f=inp.files[0];if(!f)return;if(f.size>5*1024*1024){inp.value='';return toast('Cada arquivo pode ter até 5 MB.')}state.acNova.arquivo=f;acNovaDesenhar()}
+function acNovaOutro(t){const n=state.acNova;
+  if(t==='lembrete'){fecharModal();lemAbrir();const i=document.querySelector('#fm [name=titulo]');if(i&&n?.oque){i.value=n.oque}const d=document.querySelector('#fm [name=texto]');if(d&&n?.como)d.value=n.como;return}
+  if(t==='doc'){const l=acNovaLista();if(!l)return toast('Escolha primeiro uma lista de um espaço no seletor de local.');fecharModal();esNovo('doc',l.id);const i=document.querySelector('#modal input[name=nome],#modal input');if(i&&n?.oque)i.value=n.oque}
+}
+function acNovaCompleto(){const n=state.acNova;const meta=state.acaoMeta;
+  abrirAcaoForm(null,{oque:n.oque,como:n.como,porque:n.porque,onde:n.onde,quanto:n.quanto,quem:n.quem,quando:n.quando||D(7),prioridade:n.prioridade,status:n.status,
+    origem:n.reuniaoId?'Reunião':n.projetoId?'Projeto':'Avulsa',projetoId:n.projetoId,reuniaoId:n.reuniaoId,listaId:n.listaId,...(meta||{})})}
+async function acNovaCriar(modo){
+  const n=state.acNova;if(!n)return;
+  const oque=(document.getElementById('acNovaO')?.value||n.oque).trim();
+  if(!oque){document.getElementById('acNovaO')?.focus();return toast('Escreva o nome da ação')}
+  if(!n.quem)return acNovaPop('quem',{currentTarget:document.querySelector('[data-k=quem]'),stopPropagation(){}}),toast('Escolha o responsável');
+  if(!n.quando)return acNovaPop('quando',{currentTarget:document.querySelector('[data-k=quando]'),stopPropagation(){}}),toast('Escolha a data de vencimento');
+  if(state.acNovaSalvando)return;
+  const cfg=acNovaCfg();let status=n.status,pct=status==='Em andamento'?10:0,extra={};
+  if(cfg&&n.etapa){const s=esTodosSt(cfg).find(y=>y.id===n.etapa);if(s&&!s.fechado){extra.etapa=s.id;if(s.ordem>0){status='Em andamento';pct=10}else status='Não iniciada'}}
+  if(n.listaId)extra.listaId=n.listaId;if(n.etiquetas.length)extra.etiquetas=[...n.etiquetas];
+  const origem=n.reuniaoId?'Reunião':n.projetoId?'Projeto':'Avulsa';
+  const a=novaAcao({oque,como:n.como.trim(),porque:n.porque.trim(),onde:n.onde.trim(),quanto:n.quanto.trim(),quem:n.quem,quando:n.quando,prioridade:n.prioridade,status,pct,origem,projetoId:n.projetoId||'',reuniaoId:n.reuniaoId||'',...extra,...(state.acaoMeta||{})});
+  let blob=null;if(n.arquivo){const arquivoId=uid('f');a.evidencias.push({nome:n.arquivo.name,tam:(n.arquivo.size/1024).toFixed(0)+' KB',data:br(HOJE),user:ME().nome,arquivoId});hist(a,`Evidência "${n.arquivo.name}" anexada`);blob={id:arquivoId,blob:n.arquivo}}
+  db.acoes.push(a);state.acNovaSalvando=true;
+  const bt=document.querySelector('.ac-nova-criar .btn');if(bt){bt.disabled=true;bt.textContent='Criando…'}
+  let ok=false;try{ok=await (blob?save(false,blob):save())}finally{state.acNovaSalvando=false}
+  if(!ok){db.acoes=db.acoes.filter(x=>x.id!==a.id);if(bt){bt.disabled=false;bt.textContent='Criar ação'}return}
+  render();
+  if(modo==='outra'){Object.assign(n,{oque:'',como:'',porque:'',onde:'',quanto:'',etiquetas:[],arquivo:null});acNovaDesenhar(true);return toast('Ação criada. Pode escrever a próxima.')}
+  state.acNova=null;
+  if(modo==='abrir'){fecharModal(true);return abrirAcao(a.id)}
+  fecharModal(true);acToastCriada(a.id);
+  // Destaca a ação recém-criada na tela, quando ela aparece.
+  setTimeout(()=>{const el=document.querySelector(`[data-id="${a.id}"],[data-acao="${a.id}"]`);if(el){el.classList.add('ac-recem');el.scrollIntoView({block:'nearest'})}},60);
+}
+function acToastCriada(id){const e=document.getElementById('toast');e.innerHTML=`Ação criada <button type="button" class="ac-toast-bt" onclick="document.getElementById('toast').classList.remove('on');abrirAcao('${id}')">Abrir</button>`;e.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove('on'),5000)}
 function abrirAcaoForm(id,preset){
   const nova=!id;const a=nova?Object.assign({id:'',oque:'',porque:'',onde:'',quando:D(7),quem:ME().perfil==='Membro'?ME().id:'',como:'',quanto:'',origem:'Avulsa',projetoId:'',reuniaoId:'',status:'Não iniciada',prioridade:'Média',pct:0,comentarios:[],evidencias:[],reprogramacoes:[],historico:[]},preset||{}):AC(id);
   if(!a)return;if(nova)state.modalTab='w';state.acaoMeta=nova&&preset?.metaId?{metaId:preset.metaId,metaMes:preset.metaMes}:null;
@@ -1359,7 +1505,7 @@ function abrirAcaoForm(id,preset){
 }
 /* 1.35.0: janela da ação no modelo do ClickUp (conteúdo à esquerda, comentários e atividade à direita). */
 function abrirAcao(id,preset){
-  if(!id)return abrirAcaoForm(id,preset);
+  if(!id)return acNova(preset);
   const a=AC(id);if(!a)return;
   // Ao redesenhar a mesma ação (checklist, comentário, prazo), guarda o que ainda não foi salvo e a rolagem.
   const ov=document.getElementById('ov'),mesma=ov.classList.contains('on')&&state.acAberta===id&&document.getElementById('fa');
@@ -2340,7 +2486,8 @@ function vUsuarios(){
    <div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">Registro de acessos</h3><a class="small" onclick="go('monitoramento')">ver monitoramento completo</a></div>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
 /* ===================== Modal e diversos ===================== */
 function abrirModal(t,b,f){state.acAberta=null;document.getElementById('modal').className='modal';document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
-function fecharModal(forcar){const md=document.getElementById('modal');if(forcar!==true&&md?.classList.contains('ac-sujo')&&document.getElementById('ov').classList.contains('on')&&!confirm('Descartar as alterações que ainda não foram salvas nesta ação?'))return;state.acAberta=null;state.subForm=null;state.colTipo=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
+function fecharModal(forcar){const md=document.getElementById('modal');if(forcar!==true&&md?.classList.contains('ac-sujo')&&document.getElementById('ov').classList.contains('on')&&!confirm('Descartar as alterações que ainda não foram salvas nesta ação?'))return;
+  if(forcar!==true&&state.acNova&&md?.classList.contains('ac-nova-modal')&&(state.acNova.oque.trim()||state.acNova.como.trim())&&!confirm('Descartar a ação que você começou a escrever?'))return;state.acAberta=null;state.acNova=null;state.subForm=null;state.colTipo=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('esPop')){document.getElementById('esPop').remove();return}fecharModal()});
 document.addEventListener('focusout',retomarSync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestSync(true)});

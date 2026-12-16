@@ -836,3 +836,54 @@ button.es-st-ic:hover{box-shadow:0 0 0 4px var(--soft)}
 .ac-compor-bts{justify-content:flex-end}
 .ac-compor-bts .small{margin-right:auto}
 @media (max-width:767px){.ac-acoes :is(button,label)>.small{display:none}.ac-acoes :is(button,label){text-align:left}}
+/* 1.36.0: criar ação (janela compacta no modelo do ClickUp) */
+.ac-nova-modal .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#modal.ac-nova-modal{width:min(720px,100%);max-width:none;margin-top:6vh;overflow:visible}
+.ac-nova{display:flex;flex-direction:column}
+.ac-nova-tabs{display:flex;align-items:center;gap:4px;padding:10px 14px 0;border-bottom:1px solid var(--line)}
+.ac-nova-tabs [role=tab]{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);padding:8px 10px 10px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ac-nova-tabs [role=tab].on{color:var(--ink);border-bottom-color:var(--brand)}
+.ac-nova-tabs [role=tab]:hover{color:var(--ink)}
+.ac-nova-tabs .x{margin-left:4px}
+.ac-nova-local{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 20px 0}
+.ac-nova-local .ac-chip-op{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#modal.ac-nova-modal input.ac-nova-nome{border:0!important;box-shadow:none!important;background:none!important;font-size:22px!important;font-weight:700;padding:12px 20px 4px!important;color:var(--ink);width:100%}
+#modal.ac-nova-modal input.ac-nova-nome:focus{outline:0}
+#modal.ac-nova-modal input.ac-nova-nome::placeholder{font-weight:600}
+#modal.ac-nova-modal textarea.ac-nova-desc{border:0!important;box-shadow:none!important;background:none!important;padding:6px 20px!important;min-height:64px;resize:none;font-size:15px!important;color:var(--ink)}
+#modal.ac-nova-modal textarea.ac-nova-desc:focus{outline:0}
+.ac-nova-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 20px 4px}
+.ac-chip-op{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:13px;border-radius:7px;padding:4px 9px;cursor:pointer;min-height:30px;line-height:1.2}
+.ac-chip-op:hover{background:var(--soft)}
+.ac-chip-op.vazio{color:var(--muted)}
+.ac-chip-op .av{width:20px;height:20px;font-size:9px}
+.ac-chip-op .es-etq{margin:0}
+.ac-chip-st{border:0;background:none;padding:0;cursor:pointer;font:inherit}
+.ac-prio-chip.c-red{color:var(--red)}.ac-prio-chip.c-amber{color:var(--amber)}.ac-prio-chip.c-blue{color:var(--blue)}.ac-prio-chip.c-gray{color:var(--muted)}
+.ac-chip-mais{font-weight:700;letter-spacing:1px}
+.ac-nova-campos{padding:12px 20px 14px;display:flex;flex-direction:column;gap:6px}
+.ac-nova-bts{display:flex;gap:6px;flex-wrap:wrap}
+.ac-nova-bts .ac-chip-op{background:var(--soft);border-color:transparent}
+.ac-nova-5w{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.ac-nova-5w textarea{min-height:0}
+.ac-nova-rodape{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--soft);border-radius:0 0 14px 14px}
+.ac-nova-anexo{max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ac-nova-criar{display:inline-flex}
+.ac-nova-criar .btn:first-child{border-radius:8px 0 0 8px}
+.ac-nova-criar .ac-nova-seta{border-radius:0 8px 8px 0;border-left:1px solid rgba(255,255,255,.35);padding-left:9px;padding-right:9px}
+.ac-toast-bt{margin-left:10px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-weight:700;border-radius:6px;padding:2px 10px;cursor:pointer}
+.ac-recem{animation:acRecem 2.4s ease-out}
+@keyframes acRecem{0%,40%{background:color-mix(in srgb,var(--brand) 18%,transparent)}100%{background:transparent}}
+.es-pop button .grow{flex:1}
+@media (max-width:767px){
+  #modal.ac-nova-modal{margin-top:0;height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow-y:auto}
+  .ac-nova{flex:1}
+  .ac-nova-campos{flex:1}
+  .ac-nova-5w{grid-template-columns:1fr}
+  .ac-nova-rodape{border-radius:0;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .ac-nova-dica{display:none}
+  #modal.ac-nova-modal input.ac-nova-nome{font-size:20px!important}
+}
+.toast.on:has(.ac-toast-bt){pointer-events:auto}
+.es-grupos th[draggable=true]{cursor:grab}.es-grupos th.es-col-alvo{box-shadow:inset 3px 0 0 var(--brand)}
+.es-pop button>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
