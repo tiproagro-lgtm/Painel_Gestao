@@ -849,7 +849,7 @@ function render(){
   document.getElementById('view').innerHTML=v();
   if((state.view==='acoes'&&state.acaoModo==='kanban')||(state.view==='espacos'&&state.esModo==='quadro'))bindKanban();
   if(state.view==='espacos')esPosRender();if(typeof esLigarLateral==='function')esLigarLateral();
-  if(typeof esAbrirDoLink==='function')esAbrirDoLink();
+  if(typeof esAbrirDoLink==='function')esAbrirDoLink();acAbrirDoLink();
   adaptarTela(document.getElementById('view'));
   if(psUid!==currentUid)setTimeout(psVerificar,1200);
 }
@@ -1317,7 +1317,7 @@ function imprimirAcoes(){const as=acoesFiltradas();document.getElementById('prin
   document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),500)}
 
 function novaAcao(o){const a=Object.assign({id:uid('a'),oque:'',porque:'',onde:'',quando:D(7),quem:'',como:'',quanto:'',origem:'Avulsa',projetoId:'',reuniaoId:'',status:'Não iniciada',prioridade:'Média',pct:0,comentarios:[],evidencias:[],reprogramacoes:[],historico:[],criadaEm:HOJE,criadoPor:ME().id},o);hist(a,`Ação criada e atribuída a ${U(a.quem).nome}`);return a}
-function abrirAcao(id,preset){
+function abrirAcaoForm(id,preset){
   const nova=!id;const a=nova?Object.assign({id:'',oque:'',porque:'',onde:'',quando:D(7),quem:ME().perfil==='Membro'?ME().id:'',como:'',quanto:'',origem:'Avulsa',projetoId:'',reuniaoId:'',status:'Não iniciada',prioridade:'Média',pct:0,comentarios:[],evidencias:[],reprogramacoes:[],historico:[]},preset||{}):AC(id);
   if(!a)return;if(nova)state.modalTab='w';state.acaoMeta=nova&&preset?.metaId?{metaId:preset.metaId,metaMes:preset.metaMes}:null;
   const ed=canEdit()&&canEditAcao(a);const dis=ed?'':'disabled';const s=stA(a);
@@ -1357,13 +1357,175 @@ function abrirAcao(id,preset){
     ${T.length?`<div class="tabs">${T.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="state.modalTab='${k}';abrirAcao('${a.id}')">${l}</button>`).join('')}</div>`:''}${body}`,
    (t==='w'||nova)&&ed?`${!nova&&isMgr()?`<button class="btn danger" style="margin-right:auto" onclick="excluirAcao('${a.id}')">Excluir</button>`:''}<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarAcao('${a.id}')">${nova?'Criar ação':'Salvar'}</button>`:`<button class="btn" onclick="fecharModal()">Fechar</button>`);
 }
+/* 1.35.0: janela da ação no modelo do ClickUp (conteúdo à esquerda, comentários e atividade à direita). */
+function abrirAcao(id,preset){
+  if(!id)return abrirAcaoForm(id,preset);
+  const a=AC(id);if(!a)return;
+  // Ao redesenhar a mesma ação (checklist, comentário, prazo), guarda o que ainda não foi salvo e a rolagem.
+  const ov=document.getElementById('ov'),mesma=ov.classList.contains('on')&&state.acAberta===id&&document.getElementById('fa');
+  const antes=mesma?acFotoForm():null;
+  if(!mesma)state.acLado='com';
+  acJanela(a);
+  if(antes)acRestaurarForm(antes);
+}
+function acFotoForm(){const fm=document.getElementById('fa'),v={};
+  fm.querySelectorAll('[name]').forEach(e=>{v[e.name]=e.value});
+  fm.querySelectorAll('[data-campo]').forEach(e=>{v['@'+e.dataset.campo]=e.type==='checkbox'?e.checked:e.value});
+  return {v,sujo:fm.dataset.sujo==='1',rolar:document.querySelector('.ac-main')?.scrollTop||0,rolarLado:document.querySelector('.ac-feed')?.scrollTop,abertos:[...document.querySelectorAll('.ac-sec')].map(d=>d.open)}}
+function acRestaurarForm(f){const fm=document.getElementById('fa');if(!fm)return;
+  if(f.sujo){fm.querySelectorAll('[name]').forEach(e=>{if(e.name in f.v&&!e.disabled)e.value=f.v[e.name]});
+    fm.querySelectorAll('[data-campo]').forEach(e=>{const k='@'+e.dataset.campo;if(k in f.v&&!e.disabled){if(e.type==='checkbox')e.checked=f.v[k];else e.value=f.v[k]}});
+    const a=AC(state.acAberta);if(a){acAtualizarPill(a);const p=fm.querySelector('[name=pct]');if(p)document.getElementById('pctV').textContent=p.value+'%';if(fm.origem)trocarOrigem(fm.origem.value)}
+    acSujo()}
+  document.querySelectorAll('.ac-sec').forEach((d,i)=>{if(f.abertos[i]!==undefined)d.open=f.abertos[i]});
+  const m=document.querySelector('.ac-main');if(m)m.scrollTop=f.rolar;
+  const fd=document.querySelector('.ac-feed');if(fd&&f.rolarLado!==undefined)fd.scrollTop=f.rolarLado}
+function acSujo(){const fm=document.getElementById('fa');if(!fm||fm.dataset.sujo==='1')return;fm.dataset.sujo='1';document.getElementById('modal')?.classList.add('ac-sujo')}
+// Caminho mostrado no topo: espaço / pasta / lista, ou projeto / reunião / meta.
+function acMigalha(a){
+  const l=a.listaId&&typeof ES==='function'&&ES(a.listaId);
+  if(l)return esCaminho(l).map((c,i)=>`<span class="ac-mig-it">${i?'<span class="ac-mig-sep" aria-hidden="true">/</span>':''}${c.tipo==='espaco'?`<span class="es-ic-esp" style="--ec:${esc(c.cor||'#64748b')}" aria-hidden="true">${esc((c.nome||'?')[0].toUpperCase())}</span>`:c.tipo==='pasta'?'<span aria-hidden="true">📁</span>':'<span aria-hidden="true">☰</span>'}${esc(c.nome)}${c.privado?' <span aria-hidden="true">🔒</span>':''}</span>`).join('');
+  const meta=a.metaId&&MT(a.metaId),p=a.projetoId&&PJ(a.projetoId),r=a.reuniaoId&&RE(a.reuniaoId);
+  const partes=meta?[['🎯','Metas'],['',meta.nome]]:r?[['🗓','Reuniões'],['',r.titulo||'Reunião']]:p?[['📁','Projetos'],['',p.nome]]:[['✅','Planos de ação'],['','Avulsa']];
+  return partes.map(([ic,t],i)=>`<span class="ac-mig-it">${i?'<span class="ac-mig-sep" aria-hidden="true">/</span>':''}${ic?`<span aria-hidden="true">${ic}</span>`:''}${esc(t)}</span>`).join('');
+}
+// Status escolhido na janela (ainda não salvo): campos ocultos status/etapa.
+function acCfgSt(a){const fm=document.getElementById('fa'),lid=fm?.listaId?fm.listaId.value:a.listaId,l=lid&&typeof ES==='function'&&ES(lid);return l?esCfgSt(l):null}
+function acPill(a,status,etapa){const cfg=acCfgSt(a);if(cfg)return esPillCs(cfg,esEtapa({status,etapa},cfg));return typeof esStatusPill==='function'?esStatusPill(status):badge(status)}
+function acAtualizarPill(a){const fm=document.getElementById('fa'),b=document.getElementById('acStPill');if(!fm||!b)return;b.innerHTML=acPill(a,fm.status.value,fm.etapa?.value||'');
+  const ok=document.getElementById('acStOk');if(ok)ok.classList.toggle('on',fm.status.value==='Concluída')}
+function acMenuSt(id,ev){
+  ev?.stopPropagation();const a=AC(id),fm=document.getElementById('fa');if(!a||!fm)return;
+  const cfg=acCfgSt(a),atualSt=fm.status.value,atualEt=fm.etapa?.value||'';
+  const op=(st,et,ic,nome,on)=>`<button type="button" role="menuitem" class="${on?'on':''}" data-q="${esc(nome.toLowerCase())}" onclick="acDefSt('${id}','${st}','${et}')"><span class="es-pop-ic" aria-hidden="true">${ic}</span><span><b>${esc(nome.toUpperCase())}</b></span>${on?'<span class="ac-pop-ok" aria-hidden="true">✓</span>':''}</button>`;
+  let grupos;
+  if(cfg){const todos=esTodosSt(cfg),cur=esEtapa({status:atualSt,etapa:atualEt},cfg);
+    grupos=[['Status',todos.filter(s=>s.grupo!=='fechados').map(s=>op(s.fechado?'Concluída':s.ordem?'Em andamento':'Não iniciada',s.id,esIcCs(cfg,s),s.nome,cur?.id===s.id))],
+      ['Fechado',[...todos.filter(s=>s.grupo==='fechados').map(s=>op('Concluída',s.id,esIcCs(cfg,s),s.nome,cur?.id===s.id)),op('Cancelada','',esStIc('Cancelada'),'Cancelada',atualSt==='Cancelada')]]];
+  }else grupos=[['Status',['Não iniciada','Em andamento','Concluída'].map(s=>op(s,'',esStIc(s),s,atualSt===s))],['Fechado',[op('Cancelada','',esStIc('Cancelada'),'Cancelada',atualSt==='Cancelada')]]];
+  const filtro=`const q=this.value.toLowerCase().trim();document.querySelectorAll('#esPop [data-q]').forEach(b=>b.hidden=!!q&&!b.dataset.q.includes(q));document.querySelectorAll('#esPop .ac-pop-g').forEach(g=>g.hidden=![...g.querySelectorAll('[data-q]')].some(b=>!b.hidden))`;
+  esPop('acst'+id,ev?.currentTarget,`<div class="ac-pop-busca"><input type="search" placeholder="Pesquisar…" aria-label="Pesquisar status" oninput="${filtro}" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('#esPop [data-q]:not([hidden])')?.click()}"></div>
+    ${grupos.map(([t,l])=>`<div class="ac-pop-g"><div class="es-pop-grupo">${t}</div>${l.join('')}</div>`).join('')}`,250);
+}
+function acDefSt(id,st,et){
+  esFecharPop();const a=AC(id),fm=document.getElementById('fa');if(!a||!fm)return;
+  if(st==='Concluída'&&a.status!=='Concluída'&&bloqueioSub(a))return toast(bloqueioSub(a));
+  const pct=fm.querySelector('[name=pct]');
+  if(st==='Não iniciada'&&+pct.value>0&&acCfgSt(a))st='Em andamento';
+  fm.status.value=st;if(fm.etapa)fm.etapa.value=st==='Cancelada'?'':et;
+  if(st==='Concluída'){pct.value=100;document.getElementById('pctV').textContent='100%'}
+  else if(st==='Em andamento'&&+pct.value===0&&et){pct.value=10;document.getElementById('pctV').textContent='10%'}
+  acAtualizarPill(a);acSujo();
+}
+// Botão ✓ ao lado do status: conclui (primeiro status concluído/fechado da lista).
+function acConcluirRapido(id){const a=AC(id),cfg=acCfgSt(a);const fm=document.getElementById('fa');if(fm.status.value==='Concluída')return acMenuSt(id,{currentTarget:document.getElementById('acStPill'),stopPropagation(){}});
+  const s=cfg?((cfg.feitos||[])[0]||cfg.fechados[0]):null;acDefSt(id,'Concluída',s?s.id:'')}
+// Prazo: o painel exige motivo para reprogramar.
+function acPrazo(id,ev){
+  ev?.stopPropagation();const a=AC(id);if(!a)return;const ed=canEdit()&&canEditAcao(a),s=stA(a);
+  const reps=a.reprogramacoes||[];
+  esPop('acpz'+id,ev?.currentTarget,`<div class="es-pop-tit">Prazo: ${br(a.quando)}</div><div class="small ${s==='Atrasada'?'pill-late':'muted'}" style="padding:0 10px 6px">${s==='Atrasada'?(-daysTo(a.quando))+' dia(s) de atraso':aberta(a)?'faltam '+daysTo(a.quando)+' dia(s)':esc(s)}</div>
+    ${ed&&aberta(a)?`<div class="ac-pop-form"><label class="f">Novo prazo<input type="date" id="rpD" value="${a.quando>HOJE?a.quando:D(7)}"></label><label class="f">Motivo (obrigatório)<textarea id="rpM" placeholder="Por que o prazo precisa mudar?"></textarea></label><button type="button" class="btn pri sm" onclick="reprogramar('${id}')">Reprogramar</button></div>`:''}
+    ${reps.length?`<div class="es-pop-grupo">Reprogramações (${reps.length})</div><div class="es-pop-rolar">${reps.slice().reverse().map(r=>`<div class="ac-pop-rep"><b>${br(r.de)} → ${br(r.para)}</b><span class="small muted">${esc(r.data)} · ${esc(abreviarNomesTexto(r.user))}</span><span class="small">${esc(r.motivo)}</span></div>`).join('')}</div>`:''}`,290);
+}
+function acEtiquetas(id,ev){if(typeof esMenuEtiquetas==='function')esMenuEtiquetas(id,ev)}
+function acSecao(chave,foco){const d=document.querySelector(`.ac-sec[data-sec="${chave}"]`);if(!d)return;d.hidden=false;d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'});if(foco)setTimeout(()=>document.getElementById(foco)?.focus(),60)}
+function acLado(id,k){state.acLado=k;abrirAcao(id)}
+function acCompartilhar(id){esCopiar(location.origin+location.pathname+'#acao='+encodeURIComponent(id))}
+function acMenuMais(id,ev){
+  ev?.stopPropagation();const a=AC(id);if(!a)return;
+  esPop('acmais'+id,ev?.currentTarget,`${esOpPop(`esFecharPop();acCompartilhar('${id}')`,'🔗','Copiar link')}${a.projetoId&&PJ(a.projetoId)?esOpPop(`esFecharPop();fecharModal();go('projeto','${a.projetoId}')`,'📁','Abrir o projeto'):''}${a.listaId&&typeof ES==='function'&&ES(a.listaId)?esOpPop(`esFecharPop();fecharModal();go('espacos');esAbrir('${a.listaId}')`,'☰','Abrir a lista'):''}${canEdit()&&isMgr()?'<hr>'+esOpPop(`esFecharPop();if(confirm('Excluir esta ação? Esta operação não pode ser desfeita.'))excluirAcao('${id}')`,'🗑','Excluir ação'):''}`,230);
+}
+// Abre a ação do link #acao=<id> depois de entrar.
+function acAbrirDoLink(){
+  if(state.acLinkVisto)return;const m=/^#acao=([\w-]{1,60})$/.exec(location.hash||'');if(!m||!ME())return;
+  state.acLinkVisto=true;history.replaceState(null,'',location.pathname+location.search);
+  setTimeout(()=>{if(AC(m[1]))abrirAcao(m[1]);else toast('Você não tem acesso a essa ação ou ela foi excluída.')});
+}
+function acComentarios(a,ed){
+  const lista=a.comentarios.map((c,k)=>{const sb=subDoComentario(a,k);return `<div class="ac-com">${av(c.user)}<div class="grow"><div class="ac-com-cab"><b>${esc(NC(c.user))}</b> <span class="small muted">${esc(c.data)}</span></div><div class="ac-com-txt">${esc(c.texto)}</div>
+      ${sb?`<button type="button" class="sub-tag${sb.feita?' feita':subAtrasada(sb)?' atrasada':''}" onclick="acSecao('ck')" title="Ver no checklist">↳ Subação ${sb.feita?'concluída ✓':subAtrasada(sb)?'atrasada':'em aberto'}${!sb.feita&&subResumo(sb)?' · '+[sb.resp?esc(NC(sb.resp)):'',sb.prazo?'até '+br(sb.prazo):''].filter(Boolean).join(' · '):''}</button>`
+       :ed&&aberta(a)?(state.subForm?.id===a.id&&state.subForm.k===k?formSubacao(a,k):`<button type="button" class="btn sm sub-criar" onclick="abrirFormSub('${a.id}',${k})">↳ Tornar subação</button>`):''}</div></div>`}).join('');
+  return lista||`<div class="ac-vazio"><div class="ac-vazio-ic" aria-hidden="true">💬</div><b>Envie o primeiro comentário</b><span class="small muted">Comente, peça uma atualização ou transforme um comentário em subação.</span></div>`;
+}
+function acAtividade(a){
+  const h=a.historico||[];
+  return h.length?`<div class="ac-ativ">${h.map(x=>`<div class="ac-ativ-it"><span class="ac-ativ-txt"><b>${esc(abreviarNomesTexto(x.user))}</b> ${esc(abreviarNomesTexto(x.texto))}</span><span class="small muted">${esc(x.data)}</span></div>`).join('')}</div>`:'<div class="ac-vazio"><b>Sem atividade registrada.</b></div>';
+}
+function acJanela(a){
+  const id=a.id,ed=canEdit()&&canEditAcao(a),dis=ed?'':'disabled',s=stA(a),ck=CK(a),cfg=a.listaId&&typeof ES==='function'&&ES(a.listaId)?esCfgSt(ES(a.listaId)):null;
+  const pop=document.getElementById('esPop');if(pop&&/^ac(pz|st|mais)/.test(pop.dataset.de||''))pop.remove();
+  const lado=state.acLado==='ativ'?'ativ':'com';
+  // Seções pedidas por outras telas (ex.: clique numa subação abre no checklist).
+  const pedido=state.modalTab;state.modalTab='w';
+  const p=(ic,l,v,cls='')=>`<div class="ac-prop ${cls}"><span class="ac-prop-l"><span class="ac-prop-ic" aria-hidden="true">${ic}</span>${l}</span><span class="ac-prop-v">${v}</span></div>`;
+  const restante=s==='Atrasada'?`<span class="pill-late">${-daysTo(a.quando)} dia(s) de atraso</span>`:aberta(a)?`${daysTo(a.quando)} dia(s)`:`<span class="muted">${esc(s)}</span>`;
+  const flagCor={'Crítica':'red','Alta':'amber','Média':'blue','Baixa':'gray'}[a.prioridade]||'gray';
+  const subs=SUB(a),subAb=subAbertas(a).length;
+  const colA=[
+    p('◎','Status',`<span class="ac-st"><button type="button" class="ac-st-bt" id="acStPill" ${ed?`onclick="acMenuSt('${id}',event)"`:'disabled'} aria-label="Mudar status">${acPill(a,a.status,a.etapa||'')}</button>${ed?`<button type="button" class="ac-st-ok${a.status==='Concluída'?' on':''}" id="acStOk" title="Concluir" aria-label="Marcar como concluída" onclick="acConcluirRapido('${id}')">✓</button>`:''}${s==='Atrasada'?'<span class="badge b-red">ATRASADA</span>':''}</span>
+      <input type="hidden" name="status" value="${esc(a.status)}">${cfg?`<input type="hidden" name="etapa" value="${esc(a.etapa||'')}">`:''}`),
+    p('📅','Datas',`<span class="ac-datas"><span class="ac-data" title="Criada em">${a.criadaEm?br(a.criadaEm):'Início'}</span><span class="muted" aria-hidden="true">→</span><button type="button" class="ac-data ac-data-bt${s==='Atrasada'?' late':''}" onclick="acPrazo('${id}',event)" title="Prazo (clique para reprogramar)">📅 ${br(a.quando)}</button>${a.reprogramacoes.length?`<span class="small muted" title="Reprogramações">↻${a.reprogramacoes.length}</span>`:''}</span>`),
+    p('▰','Progresso',`<span class="ac-pct"><input type="range" name="pct" min="0" max="100" step="5" value="${a.pct}" ${dis} aria-label="Percentual de conclusão" oninput="document.getElementById('pctV').textContent=this.value+'%'"><b id="pctV" class="small">${a.pct}%</b></span>`),
+    p('⏱','Tempo restante',restante)];
+  const colB=[
+    p('👤','Responsável',`<select name="quem" class="ac-sel" ${dis||(!isMgr()?'disabled':'')} aria-label="Responsável">${optU(a.quem,'Selecione…')}</select>`),
+    p('⚑','Prioridade',`<span class="ac-prio c-${flagCor}"><select name="prioridade" class="ac-sel" ${dis} aria-label="Prioridade" onchange="this.parentNode.className='ac-prio c-'+({'Crítica':'red','Alta':'amber','Média':'blue','Baixa':'gray'}[this.value]||'gray')">${opts(PRIOS,a.prioridade)}</select></span>`),
+    p('☰','Lista',optListasEspaco(a,dis,true)||'<span class="muted small">Nenhum espaço criado</span>'),
+    p('🏷','Etiquetas',`<span class="ac-etqs">${typeof esTags==='function'?esTags(a):''}${ed&&typeof esMenuEtiquetas==='function'?`<button type="button" class="ac-vazio-bt" onclick="acEtiquetas('${id}',event)">${(a.etiquetas||[]).length?'+':'Vazio'}</button>`:(a.etiquetas||[]).length?'':'<span class="muted">Vazio</span>'}</span>`)];
+  const campo=(ic,l,inp)=>`<div class="ac-campo"><span class="ac-campo-l"><span aria-hidden="true">${ic}</span>${l}</span><span class="ac-campo-v">${inp}</span></div>`;
+  const evid=a.evidencias||[];
+  const main=`<form id="fa" onsubmit="return false" oninput="acSujo()" onchange="acSujo()">
+    <div class="ac-tipo"><span class="ac-chip">◉ Ação</span>${ck.length?`<button type="button" class="ac-chip ac-chip-bt" onclick="acSecao('ck')" title="Checklist e subações">☑ ${ckFeitas(a)}/${ck.length}</button>`:''}${subAb?`<span class="ac-chip" title="Subações em aberto">↳ ${subAb} em aberto</span>`:''}${!ed?'<span class="ac-chip muted">Somente leitura</span>':''}</div>
+    <textarea name="oque" class="ac-titulo" rows="1" maxlength="500" ${dis} aria-label="Ação (o quê)" placeholder="Nome da ação" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" onkeydown="if(event.key==='Enter')event.preventDefault()">${esc(a.oque)}</textarea>
+    <div class="ac-props"><div class="ac-props-col">${colA.join('')}</div><div class="ac-props-col">${colB.join('')}</div></div>
+    ${!aberta(a)||!subAb?'':`<div class="small muted ac-aviso">🔒 ${subAb} subação(ões) em aberto: conclua-as antes de concluir a ação.</div>`}
+    <label class="ac-desc"><span class="sr-only">Descrição (como fazer)</span><textarea name="como" ${dis} placeholder="${ed?'Adicione uma descrição: método, passos, como fazer…':'Sem descrição.'}" oninput="this.style.height='auto';this.style.height=Math.max(70,this.scrollHeight)+'px'">${esc(a.como)}</textarea></label>
+    <details class="ac-sec" data-sec="campos" open><summary>Campos <span class="small muted">5W2H e vínculos</span></summary>
+      ${campo('?','Por quê',`<textarea name="porque" ${dis} rows="2" placeholder="Justificativa">${esc(a.porque)}</textarea>`)}
+      ${campo('📍','Onde',`<input name="onde" value="${esc(a.onde)}" ${dis} placeholder="Local / área">`)}
+      ${campo('$','Quanto',`<input name="quanto" value="${esc(a.quanto)}" ${dis} inputmode="decimal" placeholder="Custo estimado, ex.: 5.000">`)}
+      <div class="ac-vinc grid g3" id="acVinc">
+        <label class="f">Origem *<select name="origem" ${dis} onchange="trocarOrigem(this.value)">${opts(['Projeto','Reunião','Avulsa'],a.origem)}</select></label>
+        <label class="f" id="oP" style="${a.origem==='Avulsa'?'display:none':''}">Projeto ${a.origem==='Projeto'?'*':'(opcional)'}<select name="projetoId" ${dis}>${optP(a.projetoId,'—')}</select></label>
+        <label class="f" id="oR" style="${a.origem!=='Reunião'?'display:none':''}">Reunião *<select name="reuniaoId" ${dis}>${optR(a.reuniaoId,'—')}</select></label>
+      </div>
+      ${camposAcaoForm(a,ed)}
+    </details>
+  </form>
+  <details class="ac-sec" data-sec="ck" ${ck.length||pedido==='ck'?'open':'hidden'}><summary>Checklist e subações ${ck.length?`<span class="small muted">${ckFeitas(a)} de ${ck.length} feitas${subs.length?` · ${subs.length} subação(ões)`:''}</span>`:''}</summary>${checklistAcao(a,ed)}</details>
+  <details class="ac-sec" data-sec="ev" ${evid.length?'open':'hidden'}><summary>Anexos <span class="small muted">${evid.length}</span></summary>
+    ${evid.map(e=>`<div class="list-item"><span>📎</span><div class="grow"><b>${fileName(e)}</b><div class="small muted">${esc(e.tam)} · ${esc(e.data)} · ${esc(abreviarNomesTexto(e.user))}</div></div></div>`).join('')}</details>
+  ${ed?`<div class="ac-acoes">
+    <button type="button" onclick="acSecao('ck','ckTxt')"><span aria-hidden="true">☑</span>Criar checklist / adicionar tarefa</button>
+    <button type="button" onclick="document.getElementById('cTxt')?.focus()"><span aria-hidden="true">↳</span>Adicionar subação <span class="small muted">(comente e use "Tornar subação")</span></button>
+    <button type="button" onclick="acSecao('campos');document.querySelector('#fa [name=origem]')?.focus()"><span aria-hidden="true">🔗</span>Vincular a projeto, reunião ou lista</button>
+    <label class="ac-acoes-arq"><span aria-hidden="true">📎</span>Anexar arquivo<input type="file" hidden onchange="addEvid('${id}',this)"></label>
+    ${aberta(a)?`<button type="button" onclick="acPrazo('${id}',{currentTarget:document.querySelector('.ac-data-bt'),stopPropagation(){}})"><span aria-hidden="true">↻</span>Reprogramar prazo</button>`:''}
+  </div>`:''}`;
+  const criada=a.criadaEm?`Criada em ${br(a.criadaEm)}${a.criadoPor?' por '+esc(NC(a.criadoPor)):''}`:'';
+  const side=`<div class="ac-lado-cab"><div class="ac-lado-tabs" role="tablist"><button type="button" role="tab" aria-selected="${lado==='com'}" class="${lado==='com'?'on':''}" onclick="acLado('${id}','com')">Comentários${a.comentarios.length?` <span class="ac-n">${a.comentarios.length}</span>`:''}</button><button type="button" role="tab" aria-selected="${lado==='ativ'}" class="${lado==='ativ'?'on':''}" onclick="acLado('${id}','ativ')">Atividade</button></div><span class="small muted">${criada}</span></div>
+    <div class="ac-feed">${lado==='com'?acComentarios(a,ed):acAtividade(a)}</div>
+    ${canEdit()&&lado==='com'?`<div class="ac-compor"><textarea id="cTxt" rows="2" placeholder="Escreva um comentário…" aria-label="Escreva um comentário" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();comentar('${id}')}"></textarea><div class="ac-compor-bts"><span class="small muted">Enter envia · Shift+Enter quebra linha</span><button type="button" class="btn pri sm" onclick="comentar('${id}')">Enviar</button></div></div>`:''}`;
+  abrirModal(`<span class="ac-migalha">${acMigalha(a)}</span><span class="sr-only"> · ${esc(a.oque)}</span>`,
+    `<div class="ac-grade"><div class="ac-main">${main}</div><aside class="ac-lado" aria-label="Comentários e atividade">${side}</aside></div>`,
+    ed?`<span class="ac-nao-salvo small" aria-live="polite">Alterações não salvas</span><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarAcao('${id}')">Salvar</button>`:`<button class="btn" onclick="fecharModal()">Fechar</button>`);
+  state.acAberta=id;const md=document.getElementById('modal');md.classList.add('ac-modal');
+  md.querySelector('.mh .x')?.insertAdjacentHTML('beforebegin',`<button type="button" class="btn sm ac-topo-bt" onclick="acCompartilhar('${id}')" title="Copiar link da ação">🔗 <span>Compartilhar</span></button><button type="button" class="btn sm ac-topo-bt" aria-label="Mais opções" title="Mais opções" onclick="acMenuMais('${id}',event)">⋯</button>`);
+  const t=md.querySelector('.ac-titulo');if(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+  const dsc=md.querySelector('.ac-desc textarea');if(dsc&&dsc.scrollHeight>70)dsc.style.height=dsc.scrollHeight+'px';
+  if(pedido==='ck')setTimeout(()=>acSecao('ck'),30);
+  if(pedido==='com'||state.subForm)document.getElementById('sfResp')?.scrollIntoView({block:'nearest'});
+  if(lado==='com'){const f=md.querySelector('.ac-feed');if(f&&!state.subForm)f.scrollTop=f.scrollHeight}
+}
 // 1.28.0: em qual lista de um espaço a ação aparece (opcional).
-function optListasEspaco(a,dis){
+function optListasEspaco(a,dis,soSelect){
   const ls=(db.espacos||[]).filter(x=>x.tipo==='lista');
   const conhecida=!a.listaId||ls.some(l=>l.id===a.listaId);
   if(!ls.length&&conhecida)return '';
   const grupos=esEspacos().map(e=>[e,ls.filter(l=>l.espacoId===e.id).sort((x,y)=>esNomeLista(x.id).localeCompare(esNomeLista(y.id),'pt-BR'))]).filter(([,l])=>l.length);
-  return `<label class="f">Lista (Espaços)<select name="listaId" ${dis}><option value="">— Nenhuma —</option>${conhecida?'':`<option value="${esc(a.listaId)}" selected>Lista de um espaço que você não vê</option>`}${grupos.map(([e,l])=>`<optgroup label="${esc(e.nome)}">${l.map(x=>`<option value="${x.id}" ${x.id===a.listaId?'selected':''}>${esc(esCaminho(x).slice(1).map(c=>c.nome).join(' › '))}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  const sel=`<select name="listaId" ${dis} ${soSelect?'class="ac-sel" aria-label="Lista do espaço" onchange="acAtualizarPill(AC(state.acAberta))"':''}><option value="">— Nenhuma —</option>${conhecida?'':`<option value="${esc(a.listaId)}" selected>Lista de um espaço que você não vê</option>`}${grupos.map(([e,l])=>`<optgroup label="${esc(e.nome)}">${l.map(x=>`<option value="${x.id}" ${x.id===a.listaId?'selected':''}>${esc(esCaminho(x).slice(1).map(c=>c.nome).join(' › '))}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  return soSelect?sel:`<label class="f">Lista (Espaços)${sel}</label>`;
 }
 // 1.30.0: propriedades da ação no topo da janela, em duas colunas (modelo do ClickUp).
 function propsAcao(a,s,ed){
@@ -1383,12 +1545,17 @@ async function salvarAcao(id){const fm=document.getElementById('fa');const fd=ne
   if(o.status==='Concluída')o.pct=100;
   // 1.28.0: lista do espaço (opcional). Sem lista, o campo sai da ação.
   if(!o.listaId){delete o.listaId;if(a0)delete a0.listaId}
+  // 1.35.0: status personalizado escolhido na janela da ação.
+  let etapaTxt='';if('etapa' in o){if(a0&&(a0.etapa||'')!==o.etapa&&typeof esEtapa==='function'){const l=o.listaId&&ES(o.listaId),cfg=l&&esCfgSt(l),n=cfg&&esEtapa({status:o.status,etapa:o.etapa},cfg);if(n)etapaTxt=n.nome}
+    if(!o.etapa){delete o.etapa;if(a0)delete a0.etapa}}
   if(a0&&o.status==='Concluída'&&a0.status!=='Concluída'&&bloqueioSub(a0))return toast(bloqueioSub(a0));
   const cps=a0?lerCamposForm(a0):null;if(cps&&cps.erro)return toast(cps.erro);
-  if(a0){const ch=[];if(a0.status!==o.status)ch.push(`status "${a0.status}" → "${o.status}"`);if(cps&&cps.mudou.length){ch.push(...cps.mudou);if(Object.keys(cps.campos).length)a0.campos=cps.campos;else delete a0.campos}if(a0.pct!==o.pct)ch.push(`conclusão ${a0.pct}% → ${o.pct}%`);if(a0.quem!==o.quem)ch.push(`responsável → ${U(o.quem).nome}`);if((a0.listaId||'')!==(o.listaId||''))ch.push(o.listaId?`lista → ${esNomeLista(o.listaId)||'lista de outro espaço'}`:'saiu da lista do espaço');if(a0.oque!==o.oque)ch.push('descrição');
+  if(a0){const ch=[];if(a0.status!==o.status)ch.push(`status "${a0.status}" → "${etapaTxt||o.status}"`);else if(etapaTxt)ch.push(`status → "${etapaTxt}"`);if(a0.como!==o.como&&o.como!==undefined)ch.push('descrição (como)');if(cps&&cps.mudou.length){ch.push(...cps.mudou);if(Object.keys(cps.campos).length)a0.campos=cps.campos;else delete a0.campos}if(a0.pct!==o.pct)ch.push(`conclusão ${a0.pct}% → ${o.pct}%`);if(a0.quem!==o.quem)ch.push(`responsável → ${U(o.quem).nome}`);if((a0.listaId||'')!==(o.listaId||''))ch.push(o.listaId?`lista → ${esNomeLista(o.listaId)||'lista de outro espaço'}`:'saiu da lista do espaço');if(a0.oque!==o.oque)ch.push('título');
     Object.assign(a0,o);hist(a0,ch.length?'Alterado: '+ch.join(', '):'Ação editada')}
   else db.acoes.push(novaAcao({...o,...state.acaoMeta}));
-  if(!await save())return;fecharModal();render();toast(id?'Ação atualizada':'Ação criada')}
+  if(!await save())return;
+  if(id&&document.getElementById('modal').classList.contains('ac-modal')){fm.dataset.sujo='0';render();abrirAcao(id);return toast('Ação atualizada')}
+  fecharModal();render();toast(id?'Ação atualizada':'Ação criada')}
 async function reprogramar(id){const a=AC(id),d=document.getElementById('rpD').value,m=document.getElementById('rpM').value.trim();
   if(!d)return toast('Informe o novo prazo');if(!m)return toast('O motivo da reprogramação é obrigatório');if(d===a.quando)return toast('O novo prazo é igual ao atual');
   a.reprogramacoes.push({de:a.quando,para:d,motivo:m,data:br(HOJE),user:ME().nome});hist(a,`Prazo reprogramado de ${br(a.quando)} para ${br(d)}. Motivo: ${m}`);a.quando=d;if(!await save())return;render();abrirAcao(id);toast('Prazo reprogramado')}
@@ -1461,7 +1628,7 @@ function ckMover(id,k,d){const a=AC(id),l=CK(a),p=l.findIndex(x=>x.id===k),q=p+d
 function ckUsarPct(id){const a=AC(id),p=ckPct(a);const ch=[`conclusão ${a.pct}% → ${p}%`];a.pct=p;
   if(a.status==='Não iniciada'&&p>0){a.status='Em andamento';ch.push('status "Não iniciada" → "Em andamento"')}hist(a,'Alterado pelo checklist: '+ch.join(', '));ckSalvar(id).then(()=>toast('% de conclusão atualizado'))}
 function ckConcluir(id){const a=AC(id);hist(a,`Status alterado de "${stA(a)}" para "Concluída" (checklist completo)`);a.status='Concluída';a.pct=100;ckSalvar(id).then(()=>toast('Ação concluída 🎉'))}
-async function excluirAcao(id){db.acoes=db.acoes.filter(x=>x.id!==id);if(!await save())return;fecharModal();render();toast('Ação excluída')}
+async function excluirAcao(id){db.acoes=db.acoes.filter(x=>x.id!==id);if(!await save())return;fecharModal(true);render();toast('Ação excluída')}
 
 /* ===================== Minhas ações ===================== */
 function vMinhas(){const me=ME();const m=db.acoes.filter(a=>a.quem===me.id);
@@ -2172,9 +2339,9 @@ function vUsuarios(){
     ${[['Ver dashboard, projetos e reuniões','✔','✔','só com vínculo','✔'],['Criar e editar projetos e reuniões','✔','✔','—','—'],['Criar ações','✔','✔','✔','—'],['Editar qualquer ação','✔','✔','só as suas','—'],['Cadastrar equipe e gestores','✔','✔','—','—'],['Gerenciar usuários, senhas e bloqueios','✔','—','—','—']].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td style="text-align:center" class="${c==='✔'?'perm-sim':c==='—'?'perm-nao':'perm-parcial'}">${c==='—'?'<span aria-label="Não">—</span>':c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
    <div class="card"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">Registro de acessos</h3><a class="small" onclick="go('monitoramento')">ver monitoramento completo</a></div>${db.acessos.slice(0,12).map(a=>`<div class="list-item small"><span>${a.ok?'✅':'⛔'}</span><div class="grow trunc"><b>${esc(a.uid?NC(a.uid):a.email)}</b> · ${esc(abreviarNomesTexto(a.det))}</div><span class="muted">${esc(a.data)}</span></div>`).join('')||'<div class="muted small">Nenhum acesso registrado ainda.</div>'}</div></div>`}
 /* ===================== Modal e diversos ===================== */
-function abrirModal(t,b,f){document.getElementById('modal').className='modal';document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
-function fecharModal(){state.subForm=null;state.colTipo=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal()});
+function abrirModal(t,b,f){state.acAberta=null;document.getElementById('modal').className='modal';document.getElementById('modal').innerHTML=`<div class="mh"><h2 id="modal-titulo">${t}</h2><button type="button" class="x" aria-label="Fechar janela" onclick="fecharModal()">×</button></div><div class="mb">${b}</div>${f?`<div class="mf">${f}</div>`:''}`;document.getElementById('ov').classList.add('on');abrirAcessibilidadeModal()}
+function fecharModal(forcar){const md=document.getElementById('modal');if(forcar!==true&&md?.classList.contains('ac-sujo')&&document.getElementById('ov').classList.contains('on')&&!confirm('Descartar as alterações que ainda não foram salvas nesta ação?'))return;state.acAberta=null;state.subForm=null;state.colTipo=null;document.getElementById('ov').classList.remove('on');document.getElementById('modal').replaceChildren();state.modalTab='w';fecharAcessibilidadeModal();retomarSync()}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('esPop')){document.getElementById('esPop').remove();return}fecharModal()});
 document.addEventListener('focusout',retomarSync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestSync(true)});
 function rerenderKeep(inp){const pos=inp.selectionStart,ph=inp.placeholder;render();const n=[...document.querySelectorAll('#view input[type=search]')].find(i=>i.placeholder===ph);if(n){n.focus();n.setSelectionRange(pos,pos)}}

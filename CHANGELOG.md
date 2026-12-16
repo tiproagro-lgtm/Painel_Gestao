@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.35.0 · não publicada
+
+Janela da ação no modelo do ClickUp (abre ao clicar em qualquer ação existente).
+
+- **Janela larga em duas partes**: à esquerda o conteúdo da ação, à direita **Comentários** e **Atividade** (histórico), com a caixa "Escreva um comentário" fixa embaixo (Enter envia, Shift+Enter quebra linha) e o estado vazio "Envie o primeiro comentário". No celular vira uma coluna só.
+- **Topo** com o caminho da ação (espaço / pasta / lista, ou projeto / reunião / meta), **Compartilhar** (copia o link `#acao=<id>`, que abre a ação depois de entrar) e **⋯** (copiar link, abrir o projeto ou a lista, excluir).
+- **Título grande editável** e etiquetas de tipo (Ação, checklist feito/total, subações em aberto, somente leitura).
+- **Campos em duas colunas**: Status, Datas (criada → prazo), Progresso e Tempo restante de um lado; Responsável, Prioridade, Lista e Etiquetas do outro.
+- **Seletor de status com busca**, status ativos com os ícones coloridos e a seção **Fechado** separada; botão ✓ conclui a ação. Respeita os status personalizados da lista.
+- **Prazo** abre um balão com a reprogramação (motivo continua obrigatório) e a lista de reprogramações.
+- **Descrição** (o "Como" do 5W2H), seção recolhível **Campos** (Por quê, Onde, Quanto, Origem/Projeto/Reunião e as colunas do projeto), **Checklist e subações**, **Anexos** e os atalhos Criar checklist, Adicionar subação, Vincular, Anexar arquivo e Reprogramar prazo.
+- Salvar mantém a janela aberta. O que ainda não foi salvo fica guardado quando a janela se redesenha (marcar tarefa, comentar, anexar, mudar etiqueta) e há aviso antes de fechar com alterações pendentes.
+- A janela de **Nova ação** continua a mesma.
+- Banco: sem mudança (usa as chaves que já existem). Voltar para a 1.34.0 não exige restaurar dump.
+
 ## 1.34.0 · não publicada
 
 - **+ Novo status** direto na lista, abaixo dos grupos (como o "Adicionar novo grupo" do ClickUp): campo **Nome do status** com o quadradinho de cor, Enter salva e Esc cancela. O status entra como ativo, no fim. Se a lista herdava os status da pasta, do espaço ou do painel, ela passa a ter status próprios (copiados de lá, sem mudar as ações) e ganha o novo. Aparece para quem gerencia a lista, com a lista agrupada por status.

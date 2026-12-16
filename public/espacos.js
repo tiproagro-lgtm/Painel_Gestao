@@ -1106,7 +1106,7 @@ function esMenuEtiquetas(aid,ev){
 async function esAlternarEtiqueta(aid,t,on){
   const a=AC(aid);if(!a)return;const l=new Set(a.etiquetas||[]);if(on){if(l.size>=10)return toast('Use até 10 etiquetas');l.add(t)}else l.delete(t);
   if(l.size)a.etiquetas=[...l];else delete a.etiquetas;hist(a,`Etiqueta "${t}" ${on?'adicionada':'removida'}`);
-  if(!await save())return;render();
+  if(!await save())return;render();if(state.acAberta===aid&&document.getElementById('modal')?.classList.contains('ac-modal'))abrirAcao(aid);
 }
 async function esNovaEtiqueta(aid,v){const t=(v||'').trim().replace(/\s+/g,' ').slice(0,30);if(!t)return;esFecharPop();await esAlternarEtiqueta(aid,t,true)}
 
